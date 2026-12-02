@@ -2,21 +2,14 @@ package lol.purple.samsa;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
-import android.graphics.Canvas;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -57,12 +50,13 @@ public class MainActivity extends Activity {
     Audio audio;
     Game game;
     GameView gameView;
-    FrameLayout root, overlay;
+    FrameLayout overlay;
     LinearLayout scrMenu, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings;
-    TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, btnShock;
+    TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, btnShock, btnFire, hudWeapon;
     View hpFill, xpFill;
     LinearLayout levelCards, deathStats, shopList, friendsList;
     TextView waveBanner;
+    Typeface fontReg, fontBold;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,12 +67,16 @@ public class MainActivity extends Activity {
         w.setNavigationBarColor(BG1);
         w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        fontReg = Typeface.createFromAsset(getAssets(), "fonts/glyde_sans_regular.ttf");
+        fontBold = Typeface.createFromAsset(getAssets(), "fonts/glyde_sans_semibold.ttf");
+
         prefs = new Prefs(this);
         audio = new Audio();
         audio.enabled = prefs.sound();
         game = new Game();
-        game.skin = prefs.skin();
-        game.qualityCap = prefs.quality() == 1 ? 420 : 160;
+        game.weapon = prefs.weapon();
+        game.wskin = prefs.wskin();
+        game.qualityCap = prefs.quality() == 1 ? 500 : 180;
         game.listener = new Game.Listener() {
             @Override public void onLevelUp(final List<Integer> offers) {
                 runOnUiThread(() -> showLevelUp(offers));
@@ -100,17 +98,15 @@ public class MainActivity extends Activity {
                     }
                 });
             }
-            @Override public void onCoin() {}
             @Override public void onSound(final String name) {
                 if (audio.enabled) audio.play(name);
             }
         };
 
         gameView = new GameView(this, game);
-        root = new FrameLayout(this);
+        FrameLayout root = new FrameLayout(this);
         root.addView(gameView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
         overlay = new FrameLayout(this);
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -160,6 +156,8 @@ public class MainActivity extends Activity {
         LinearLayout[] all = {scrMenu, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings};
         for (LinearLayout s : all) s.setVisibility(s == target ? View.VISIBLE : View.GONE);
         btnShock.setVisibility(target == scrHud ? View.VISIBLE : View.GONE);
+        btnFire.setVisibility(target == scrHud ? View.VISIBLE : View.GONE);
+        if (target != scrHud) game.firing = false;
     }
 
     void buildMenu() {
@@ -169,7 +167,7 @@ public class MainActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        c.setPadding(dp(24), dp(60), dp(24), dp(40));
+        c.setPadding(dp(24), dp(56), dp(24), dp(40));
         sv.addView(c);
         scrMenu.addView(sv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -182,12 +180,12 @@ public class MainActivity extends Activity {
             }
         });
         logo.setClipToOutline(true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(110), dp(110));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(112), dp(112));
         lp.bottomMargin = dp(16);
         c.addView(logo, lp);
 
-        c.addView(center("САМСА", 40, TXT, true));
-        TextView sub = tx("Треугольное нашествие", 15, SUB, false);
+        c.addView(center("САМСА", 38, TXT, true));
+        TextView sub = tx("Треугольное нашествие от первого лица", 14.5f, SUB, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -199,7 +197,7 @@ public class MainActivity extends Activity {
         ver.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vlp.bottomMargin = dp(28);
+        vlp.bottomMargin = dp(26);
         c.addView(ver, vlp);
 
         c.addView(menuBtn("\u25B6  ИГРАТЬ", ACCENT, 0xFF1B1226, v -> {
@@ -230,8 +228,7 @@ public class MainActivity extends Activity {
 
         hudWave = tx("Волна 1", 15, TXT, true);
         top.addView(hudWave);
-        LinearLayout spacer = new LinearLayout(this);
-        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        top.addView(new LinearLayout(this), new LinearLayout.LayoutParams(0, 1, 1f));
         hudCoins = tx("\uD83E\uDD5F 0", 15, GOLD, true);
         top.addView(hudCoins);
         TextView menu = tx("  \u2630", 18, SUB, true);
@@ -244,29 +241,22 @@ public class MainActivity extends Activity {
         scrHud.addView(top, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
 
-        // HP
         LinearLayout hpRow = new LinearLayout(this);
         hpRow.setOrientation(LinearLayout.HORIZONTAL);
         hpRow.setGravity(Gravity.CENTER_VERTICAL);
-        hpRow.addView(tx("❤", 12, 0xFFFF6B7A, true));
+        hpRow.addView(tx("\u2764", 12, 0xFFFF6B7A, true));
         FrameLayout hpBar = new FrameLayout(this);
         hpBar.setBackground(pill(0x33FFFFFF, 0));
         hpFill = new View(this);
-        GradientDrawable hfb = new GradientDrawable();
-        hfb.setCornerRadius(dp(999));
-        hfb.setColor(0xFFFF5D6C);
-        hpFill.setBackground(hfb);
-        hpBar.addView(hpFill, new FrameLayout.LayoutParams(dp(160), dp(12)));
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(170), dp(12));
-        hlp.leftMargin = dp(8);
-        hpRow.addView(hpBar, hlp);
+        hpFill.setBackground(solid(0xFFFF5D6C, dp(999)));
+        hpBar.addView(hpFill, new FrameLayout.LayoutParams(dp(150), dp(11)));
+        hpRow.addView(hpBar, new LinearLayout.LayoutParams(dp(160), dp(11)));
         hudHp = tx("100", 11, SUB, false);
         hudHp.setPadding(dp(8), 0, 0, 0);
         hpRow.addView(hudHp);
         scrHud.addView(hpRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // XP
         LinearLayout xpRow = new LinearLayout(this);
         xpRow.setOrientation(LinearLayout.HORIZONTAL);
         xpRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -275,33 +265,54 @@ public class MainActivity extends Activity {
         FrameLayout xpBar = new FrameLayout(this);
         xpBar.setBackground(pill(0x33FFFFFF, 0));
         xpFill = new View(this);
-        GradientDrawable xfb = new GradientDrawable();
-        xfb.setCornerRadius(dp(999));
-        xfb.setColor(ACCENT);
-        xpFill.setBackground(xfb);
-        xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(120), dp(8)));
-        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(dp(130), dp(8));
-        xlp.leftMargin = dp(8);
-        xpRow.addView(xpBar, xlp);
+        xpFill.setBackground(solid(ACCENT, dp(999)));
+        xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(110), dp(7)));
+        xpRow.addView(xpBar, new LinearLayout.LayoutParams(dp(120), dp(7)));
         LinearLayout.LayoutParams xl2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         xl2.topMargin = dp(6);
         scrHud.addView(xpRow, xl2);
 
-        // кнопка шок-волны
-        btnShock = tx("\u25CE ШОК", 13, 0xFF1B1226, true);
+        hudWeapon = tx("", 11, SUB, true);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wl.topMargin = dp(8);
+        scrHud.addView(hudWeapon, wl);
+
+        // кнопка огня (удержание)
+        btnFire = tx("\u25CF", 26, 0xFF1B1226, true);
+        btnFire.setGravity(Gravity.CENTER);
+        GradientDrawable fb = new GradientDrawable();
+        fb.setShape(GradientDrawable.OVAL);
+        fb.setColor(ACCENT);
+        btnFire.setBackground(fb);
+        btnFire.setOnTouchListener((view, ev) -> {
+            if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+                game.firing = true;
+                view.animate().scaleX(.9f).scaleY(.9f).setDuration(70).start();
+            } else if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                game.firing = false;
+                view.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
+            }
+            return true;
+        });
+        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(dp(88), dp(88), Gravity.BOTTOM | Gravity.END);
+        fl.rightMargin = dp(18);
+        fl.bottomMargin = dp(22);
+        overlay.addView(btnFire, fl);
+        btnFire.setVisibility(View.GONE);
+
+        btnShock = tx("\u25CE", 18, 0xFF1B1226, true);
         btnShock.setGravity(Gravity.CENTER);
         GradientDrawable sb = new GradientDrawable();
-        sb.setCornerRadius(dp(20));
+        sb.setShape(GradientDrawable.OVAL);
         sb.setColor(GREEN);
         btnShock.setBackground(sb);
-        btnShock.setPadding(dp(18), dp(11), dp(18), dp(11));
         btnShock.setOnClickListener(v -> game.tapShock());
-        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-        bl.rightMargin = dp(16);
-        bl.bottomMargin = dp(24);
-        overlay.addView(btnShock, bl);
+        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(dp(62), dp(62), Gravity.BOTTOM | Gravity.END);
+        sl.rightMargin = dp(118);
+        sl.bottomMargin = dp(36);
+        overlay.addView(btnShock, sl);
         btnShock.setVisibility(View.GONE);
     }
 
@@ -333,7 +344,7 @@ public class MainActivity extends Activity {
         c.setPadding(dp(24), 0, dp(24), 0);
         scrDeath.addView(c, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        c.addView(center("\uD83E\uDD5F САМСЫ ПОБЕДИЛИ", 24, 0xFFFF6B7A, true));
+        c.addView(center("\uD83E\uDD5F САМСЫ ПОБЕДИЛИ", 23, 0xFFFF6B7A, true));
         deathStats = new LinearLayout(this);
         deathStats.setOrientation(LinearLayout.VERTICAL);
         deathStats.setGravity(Gravity.CENTER);
@@ -355,7 +366,6 @@ public class MainActivity extends Activity {
     void buildShop() {
         scrShop.setBackground(orbsBg());
         LinearLayout head = header("\uD83D\uDED2 Магазин");
-        head.setOnClickListener(v -> showMenu());
         scrShop.addView(head);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -370,7 +380,6 @@ public class MainActivity extends Activity {
     void buildFriends() {
         scrFriends.setBackground(orbsBg());
         LinearLayout head = header("\uD83D\uDC65 Друзья");
-        head.setOnClickListener(v -> showMenu());
         scrFriends.addView(head);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -385,7 +394,6 @@ public class MainActivity extends Activity {
     void buildSettings() {
         scrSettings.setBackground(orbsBg());
         LinearLayout head = header("\u2699 Настройки");
-        head.setOnClickListener(v -> showMenu());
         scrSettings.addView(head);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -403,7 +411,7 @@ public class MainActivity extends Activity {
         c.addView(toggleRow("\u26A1 Вибрация", prefs.vibra(), v -> prefs.setVibra(v)));
         c.addView(toggleRow("\u2728 Мощная графика", prefs.quality() == 1, v -> {
             prefs.setQuality(v ? 1 : 0);
-            game.qualityCap = v ? 420 : 160;
+            game.qualityCap = v ? 500 : 180;
         }));
 
         c.addView(sectionLabel("КОД РАЗРАБОТЧИКА"));
@@ -421,10 +429,7 @@ public class MainActivity extends Activity {
         codeRow.addView(code, new LinearLayout.LayoutParams(0, dp(48), 1f));
         TextView apply = tx("OK", 14, 0xFF1B1226, true);
         apply.setGravity(Gravity.CENTER);
-        GradientDrawable ab = new GradientDrawable();
-        ab.setCornerRadius(dp(16));
-        ab.setColor(GREEN);
-        apply.setBackground(ab);
+        apply.setBackground(solid(GREEN, dp(16)));
         apply.setPadding(dp(20), dp(12), dp(20), dp(12));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -438,6 +443,8 @@ public class MainActivity extends Activity {
             if (code.getText().toString().trim().equalsIgnoreCase("purple")) {
                 prefs.setDev(true);
                 prefs.setCoins(prefs.coins() + 9999);
+                for (String[] w : Game.WEAPONS) prefs.ownWeapon(w[0]);
+                for (String[] s : Game.WSKINS) prefs.ownWSkin(s[0]);
                 toast("\u2728 Код принят! Всё открыто +9999 монет");
                 audio.play("level");
             } else {
@@ -449,7 +456,8 @@ public class MainActivity extends Activity {
         c.addView(actionRow("\u2191 Проверить обновления", v -> checkUpdates(false)));
         c.addView(actionRow("\u267B Сбросить прогресс", v -> {
             prefs.reset();
-            game.skin = "purple";
+            game.weapon = "fork";
+            game.wskin = "classic";
             toast("Прогресс сброшен");
             showMenu();
         }));
@@ -462,66 +470,127 @@ public class MainActivity extends Activity {
         c.addView(about, alp2);
     }
 
-    // ---------- магазин / друзья ----------
-
-    static final String[][] SKINS = {
-            {"purple", "Фиолетовый", "#A855F7", "0"},
-            {"gold", "Золотой", "#FFD24A", "149"},
-            {"neon", "Неон", "#39FF6A", "199"},
-            {"ice", "Ледяной", "#6BD5FF", "199"},
-            {"fire", "Огненный", "#FF7A3D", "249"},
-            {"chef", "Шеф-повар", "#F2F2FF", "299"},
-    };
+    // ---------- магазин: оружие, скины оружия, донат ----------
 
     void refreshShop() {
         shopList.removeAllViews();
         boolean dev = prefs.dev();
-        List<String> owned = prefs.ownedSkins();
-        for (String[] sk : SKINS) {
-            LinearLayout card = card();
-            card.setGravity(Gravity.CENTER_VERTICAL);
+        List<String> ownW = prefs.ownedWeapons();
+        List<String> ownS = prefs.ownedWSkins();
+
+        shopList.addView(sectionLabel("ОРУЖИЕ"));
+        for (final String[] w : Game.WEAPONS) {
+            LinearLayout card = shopCard(w[1], w[2], dev || ownW.contains(w[0]) ? "Открыто" : (w[3].equals("0") ? "Бесплатно" : w[3] + " монет"));
+            boolean isOwned = dev || ownW.contains(w[0]) || w[3].equals("0");
+            if (prefs.weapon().equals(w[0])) {
+                card.addView(shopBtn("Выбран", 0x33FFFFFF, SUB, null));
+            } else if (isOwned) {
+                card.addView(shopBtn("Выбрать", ACCENT, 0xFF1B1226, v -> {
+                    prefs.setWeapon(w[0]);
+                    game.weapon = w[0];
+                    audio.play("click");
+                    refreshShop();
+                }));
+            } else {
+                card.addView(shopBtn("Купить", GREEN, 0xFF1B1226, v -> {
+                    if (prefs.coins() >= Integer.parseInt(w[3])) {
+                        prefs.setCoins(prefs.coins() - Integer.parseInt(w[3]));
+                        prefs.ownWeapon(w[0]);
+                        prefs.setWeapon(w[0]);
+                        game.weapon = w[0];
+                        audio.play("coin");
+                        toast("Куплено: " + w[1]);
+                        refreshShop();
+                    } else {
+                        audio.play("hurt");
+                        toast("Не хватает монет (нужно " + w[3] + ", есть " + prefs.coins() + ")");
+                    }
+                }));
+            }
+        }
+
+        shopList.addView(sectionLabel("СКИНЫ ОРУЖИЯ"));
+        for (final String[] s : Game.WSKINS) {
+            LinearLayout card = shopCard(s[1], "Внешний вид оружия", dev || ownS.contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " монет"));
             View dot = new View(this);
             GradientDrawable dd = new GradientDrawable();
             dd.setShape(GradientDrawable.OVAL);
-            dd.setColor(android.graphics.Color.parseColor(sk[2]));
+            dd.setColor(android.graphics.Color.parseColor(s[2]));
             dot.setBackground(dd);
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(44), dp(44));
-            dlp.rightMargin = dp(14);
-            card.addView(dot, dlp);
-
-            LinearLayout mid = new LinearLayout(this);
-            mid.setOrientation(LinearLayout.VERTICAL);
-            mid.addView(tx(sk[1], 15, TXT, true));
-            TextView price = tx(dev || owned.contains(sk[0]) ? "Открыт" : (sk[3].equals("0") ? "Бесплатно" : sk[3] + " монет"), 12, SUB, false);
-            price.setPadding(0, dp(3), 0, 0);
-            mid.addView(price);
-            card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            boolean isOwned = dev || owned.contains(sk[0]) || sk[3].equals("0");
-            TextView btn;
-            if (prefs.skin().equals(sk[0])) {
-                btn = tx("Выбран", 12, SUB, true);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(34), dp(34));
+            dlp.rightMargin = dp(12);
+            card.addView(dot, 1, dlp);
+            boolean isOwned = dev || ownS.contains(s[0]) || s[3].equals("0");
+            if (prefs.wskin().equals(s[0])) {
+                card.addView(shopBtn("Выбран", 0x33FFFFFF, SUB, null));
             } else if (isOwned) {
-                btn = tx("Выбрать", 12, 0xFF1B1226, true);
-                btn.setBackground(solid(ACCENT, dp(15)));
-                btn.setOnClickListener(v -> {
-                    prefs.setSkin(sk[0]);
-                    game.skin = sk[0];
+                card.addView(shopBtn("Выбрать", ACCENT, 0xFF1B1226, v -> {
+                    prefs.setWskin(s[0]);
+                    game.wskin = s[0];
                     audio.play("click");
                     refreshShop();
-                });
+                }));
             } else {
-                btn = tx("Купить", 12, 0xFF1B1226, true);
-                btn.setBackground(solid(GOLD, dp(15)));
-                btn.setOnClickListener(v -> showBuyError());
+                card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> {
+                    if (prefs.coins() >= Integer.parseInt(s[3])) {
+                        prefs.setCoins(prefs.coins() - Integer.parseInt(s[3]));
+                        prefs.ownWSkin(s[0]);
+                        prefs.setWskin(s[0]);
+                        game.wskin = s[0];
+                        audio.play("coin");
+                        toast("Куплено: " + s[1]);
+                        refreshShop();
+                    } else {
+                        audio.play("hurt");
+                        toast("Не хватает монет (нужно " + s[3] + ", есть " + prefs.coins() + ")");
+                    }
+                }));
             }
-            btn.setGravity(Gravity.CENTER);
-            btn.setPadding(dp(15), dp(8), dp(15), dp(8));
-            card.addView(btn);
         }
-        TextView note = tx("Донат временно недоступен — покупки за монеты тоже. Код разработчика открывает всё!", 11.5f, SUB, false);
-        note.setPadding(dp(6), dp(10), dp(6), 0);
+
+        shopList.addView(sectionLabel("ДОНАТ"));
+        String[][] DONATE = {
+                {"Пакет 1000 монет", "Быстрый старт", "99\u20BD"},
+                {"Пакет 5000 монет", "Золотой запас", "299\u20BD"},
+                {"Все скины разом", "Полная коллекция", "499\u20BD"},
+        };
+        for (final String[] d : DONATE) {
+            LinearLayout card = shopCard(d[0], d[1], d[2]);
+            card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> showBuyError()));
+        }
+
+        TextView note = tx("Монеты зарабатываются в бою. Донат пока недоступен — но код разработчика открывает всё ;)", 11.5f, SUB, false);
+        note.setPadding(dp(6), dp(12), dp(6), 0);
         shopList.addView(note);
+    }
+
+    LinearLayout shopCard(String title, String desc, String price) {
+        LinearLayout card = card();
+        shopList.addView(card);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.addView(tx(title, 15, TXT, true));
+        TextView d = tx(desc, 12, SUB, false);
+        d.setPadding(0, dp(2), 0, 0);
+        mid.addView(d);
+        TextView p = tx(price, 11.5f, GOLD, true);
+        p.setPadding(0, dp(4), 0, 0);
+        mid.addView(p);
+        card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return card;
+    }
+
+    TextView shopBtn(String text, int fill, int textColor, View.OnClickListener clk) {
+        TextView b = tx(text, 12, textColor, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(solid(fill, dp(15)));
+        b.setPadding(dp(15), dp(8), dp(15), dp(8));
+        if (clk != null) {
+            b.setOnClickListener(clk);
+            pressFx(b);
+        }
+        return b;
     }
 
     void showBuyError() {
@@ -540,13 +609,11 @@ public class MainActivity extends Activity {
             String name = parts[0];
             String lvl = parts.length > 1 ? parts[1] : "1";
             LinearLayout card = card();
+            friendsList.addView(card);
             card.setGravity(Gravity.CENTER_VERTICAL);
             TextView av = tx(name.substring(0, 1), 17, TXT, true);
             av.setGravity(Gravity.CENTER);
-            GradientDrawable ab = new GradientDrawable();
-            ab.setShape(GradientDrawable.OVAL);
-            ab.setColor(0x33A855F7);
-            av.setBackground(ab);
+            av.setBackground(solid(0x33A855F7, dp(999)));
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(46), dp(46));
             alp.rightMargin = dp(12);
             card.addView(av, alp);
@@ -608,15 +675,28 @@ public class MainActivity extends Activity {
     // ---------- игровые события ----------
 
     void startGame() {
-        game.skin = prefs.skin();
+        game.weapon = prefs.weapon();
+        game.wskin = prefs.wskin();
         game.start();
+        hudWeapon.setText(weaponTitle() + " · " + skinTitle());
         showOnly(scrHud);
         showBanner("Волна 1");
+    }
+
+    String weaponTitle() {
+        for (String[] w : Game.WEAPONS) if (w[0].equals(game.weapon)) return w[1];
+        return "";
+    }
+
+    String skinTitle() {
+        for (String[] s : Game.WSKINS) if (s[0].equals(game.wskin)) return s[1];
+        return "";
     }
 
     void showMenu() {
         game.paused = true;
         game.running = false;
+        game.firing = false;
         showOnly(scrMenu);
     }
 
@@ -669,16 +749,16 @@ public class MainActivity extends Activity {
                 hudLevel.setText("Ур. " + game.level);
                 hudHp.setText((int) game.hp + "/" + (int) game.hpMax);
                 float hpFrac = game.hpMax > 0 ? game.hp / game.hpMax : 0;
-                hpFill.getLayoutParams().width = Math.max(dp(2), (int) (dp(160) * hpFrac));
+                hpFill.getLayoutParams().width = Math.max(dp(2), (int) (dp(150) * hpFrac));
                 hpFill.requestLayout();
                 float xpFrac = game.xpNeed > 0 ? (float) game.xp / game.xpNeed : 0;
-                xpFill.getLayoutParams().width = Math.max(dp(2), (int) (dp(120) * xpFrac));
+                xpFill.getLayoutParams().width = Math.max(dp(2), (int) (dp(110) * xpFrac));
                 xpFill.requestLayout();
                 if (game.shockCd > 0) {
-                    btnShock.setText("\u25CE " + (int) Math.ceil(game.shockCd));
+                    btnShock.setText("" + (int) Math.ceil(game.shockCd));
                     btnShock.setAlpha(0.55f);
                 } else {
-                    btnShock.setText("\u25CE ШОК");
+                    btnShock.setText("\u25CE");
                     btnShock.setAlpha(1f);
                 }
             }
@@ -698,6 +778,7 @@ public class MainActivity extends Activity {
         super.onPause();
         overlay.removeCallbacks(hudTick);
         game.paused = true;
+        game.firing = false;
     }
 
     // ---------- обновления (GitHub) ----------
@@ -751,7 +832,7 @@ public class MainActivity extends Activity {
         go.setBackground(solid(ACCENT, dp(15)));
         go.setPadding(dp(18), dp(10), dp(18), dp(10));
         row.addView(go);
-        ((LinearLayout) body).addView(row);
+        body.addView(row);
         AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         later.setOnClickListener(v -> d.dismiss());
@@ -794,7 +875,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    // ---------- UI-хелперы ----------
+    // ---------- UI-хелперы (Air-стиль, Glyde Sans) ----------
 
     LinearLayout header(String title) {
         LinearLayout h = new LinearLayout(this);
@@ -823,14 +904,14 @@ public class MainActivity extends Activity {
         b.setOnClickListener(clk);
         pressFx(b);
         LinearLayout wrap = new LinearLayout(this);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+        b.setLayoutParams(blp);
         wrap.addView(b);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         wlp.topMargin = dp(11);
         wrap.setLayoutParams(wlp);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        b.setLayoutParams(blp);
         return wrap;
     }
 
@@ -846,7 +927,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(10);
-        shopList.addView(l, lp);
+        l.setLayoutParams(lp);
         return l;
     }
 
@@ -926,7 +1007,7 @@ public class MainActivity extends Activity {
         t.setText(text);
         t.setTextSize(sp);
         t.setTextColor(color);
-        t.setTypeface(bold ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        t.setTypeface(bold ? fontBold : fontReg);
         return t;
     }
 
@@ -978,7 +1059,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "1.0";
+            return "1.1";
         }
     }
 

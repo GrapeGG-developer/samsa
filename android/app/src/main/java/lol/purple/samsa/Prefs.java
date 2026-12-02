@@ -63,6 +63,50 @@ public class Prefs {
         }
     }
 
+    public String weapon() { return sp.getString("weapon", "fork"); }
+
+    public void setWeapon(String s) { sp.edit().putString("weapon", s).apply(); }
+
+    public String wskin() { return sp.getString("wskin", "classic"); }
+
+    public void setWskin(String s) { sp.edit().putString("wskin", s).apply(); }
+
+    public java.util.List<String> ownedWeapons() {
+        java.util.List<String> out = new ArrayList<>();
+        for (String s : sp.getString("ownedW", "fork").split(",")) {
+            if (!s.isEmpty()) out.add(s);
+        }
+        return out;
+    }
+
+    public void ownWeapon(String s) {
+        java.util.List<String> l = ownedWeapons();
+        if (!l.contains(s)) {
+            l.add(s);
+            StringBuilder sb = new StringBuilder();
+            for (String x : l) sb.append(x).append(',');
+            sp.edit().putString("ownedW", sb.toString()).apply();
+        }
+    }
+
+    public java.util.List<String> ownedWSkins() {
+        java.util.List<String> out = new ArrayList<>();
+        for (String s : sp.getString("ownedWS", "classic").split(",")) {
+            if (!s.isEmpty()) out.add(s);
+        }
+        return out;
+    }
+
+    public void ownWSkin(String s) {
+        java.util.List<String> l = ownedWSkins();
+        if (!l.contains(s)) {
+            l.add(s);
+            StringBuilder sb = new StringBuilder();
+            for (String x : l) sb.append(x).append(',');
+            sp.edit().putString("ownedWS", sb.toString()).apply();
+        }
+    }
+
     public List<String> friends() {
         List<String> out = new ArrayList<>();
         String f = sp.getString("friends", "");
