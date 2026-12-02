@@ -16,6 +16,7 @@ public class GameView extends GLSurfaceView {
         setEGLContextClientVersion(3);
         renderer = new lol.purple.samsa.Renderer();
         renderer.game = g;
+        lol.purple.samsa.Renderer.assets = c.getAssets();
         setRenderer(renderer);
         setRenderMode(RENDERMODE_CONTINUOUSLY);
     }

@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         fontBold = Typeface.createFromAsset(getAssets(), "fonts/glyde_sans_semibold.ttf");
 
         prefs = new Prefs(this);
-        audio = new Audio();
+        audio = new Audio(this);
         audio.enabled = prefs.sound();
         game = new Game();
         game.weapon = prefs.weapon();
@@ -197,8 +197,26 @@ public class MainActivity extends Activity {
         ver.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vlp.bottomMargin = dp(26);
+        vlp.bottomMargin = dp(16);
         c.addView(ver, vlp);
+
+        ImageView art = new ImageView(this);
+        try {
+            android.graphics.Bitmap abmp = android.graphics.BitmapFactory.decodeStream(getAssets().open("textures/menu_art.png"));
+            art.setImageBitmap(abmp);
+        } catch (Exception ignored) {
+        }
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
+            }
+        });
+        art.setClipToOutline(true);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(168));
+        alp.bottomMargin = dp(18);
+        c.addView(art, alp);
 
         c.addView(menuBtn("\u25B6  ИГРАТЬ", ACCENT, 0xFF1B1226, v -> {
             audio.play("click");
@@ -680,6 +698,7 @@ public class MainActivity extends Activity {
         game.start();
         hudWeapon.setText(weaponTitle() + " · " + skinTitle());
         showOnly(scrHud);
+        audio.music("battle");
         showBanner("Волна 1");
     }
 
@@ -698,6 +717,7 @@ public class MainActivity extends Activity {
         game.running = false;
         game.firing = false;
         showOnly(scrMenu);
+        audio.music("menu");
     }
 
     void showLevelUp(final List<Integer> offers) {
@@ -729,7 +749,8 @@ public class MainActivity extends Activity {
         deathStats.addView(center("Убито самс: " + game.kills, 14, SUB, false));
         deathStats.addView(center("Монет заработано: " + game.runCoins, 14, GOLD, false));
         showOnly(scrDeath);
-        audio.play("boom");
+        audio.play("death");
+        audio.music("menu");
     }
 
     void showBanner(final String text) {
