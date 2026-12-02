@@ -34,6 +34,14 @@ jobs:
           cp release/app-release.apk "Samsa-${GITHUB_REF_NAME}-release.apk"
           cp debug/app-debug.apk "Samsa-${GITHUB_REF_NAME}-debug.apk"
 
+      - name: Upload artifact (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Samsa-APKs
+          path: android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
       - name: Upload to Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
