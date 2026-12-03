@@ -44,7 +44,7 @@ public class JoystickView extends View {
     }
 
     boolean active() {
-        return game != null && game.state == 1 && !game.paused;
+        return game != null && game.running && !game.paused && !game.dead;
     }
 
     @Override
