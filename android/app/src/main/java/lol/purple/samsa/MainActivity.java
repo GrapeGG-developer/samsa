@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
         };
 
         gameView = new GameView(this, game);
+        lol.purple.samsa.Renderer.assets = getAssets();
         FrameLayout root = new FrameLayout(this);
         root.addView(gameView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

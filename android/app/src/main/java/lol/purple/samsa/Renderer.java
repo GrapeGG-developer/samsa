@@ -30,7 +30,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     // текстуры (assets/textures)
     static android.content.res.AssetManager assets;
     int progTex;
-    int texWhite, texFloor, texSky, texSamsa;
+    int texWhite, texFloor, texWall, texSky, texSamsa;
     int texMetal, texGold, texNeon, texIce, texFire;
 
     @Override
@@ -49,6 +49,7 @@ public class Renderer implements GLSurfaceView.Renderer {
         texWhite = makeTex(wb, false);
         wb.recycle();
         texFloor = loadTex("floor.png", true);
+        texWall = loadTex("wall.png", true);
         texSky = loadTex("sky.png", false);
         texSamsa = loadTex("samsa.png", true);
         texMetal = loadTex("metal.png", true);
@@ -124,11 +125,24 @@ public class Renderer implements GLSurfaceView.Renderer {
 
         float[] vp = multiply(proj, view);
 
-        // тарелка
+        // пол арены
         setLit(vp);
-        float[] plate = identity();
-        scale(plate, 1.18f, 1, 1.18f);
-        drawMeshTex(vaoDisc, discN, vp, plate, 1, 1, 1, 0, 0, 0.16f, texFloor, ex, ey, ez);
+        float[] floor = identity();
+        scale(floor, 15.4f, 1, 15.4f);
+        drawMeshTex(vaoDisc, discN, vp, floor, 1, 1, 1, 0, 0, 0.15f, texFloor, ex, ey, ez);
+
+        // стена по кругу
+        float[] wall = trs(0, 1.7f, 0, 0, 1);
+        scale(wall, 27.6f, 3.4f, 27.6f);
+        drawMeshTex(vaoCyl, cylN, vp, wall, 0.94f, 0.92f, 1f, 0.22f, 1, 0.22f, texWall, ex, ey, ez);
+
+        // колонны
+        for (int ci = 0; ci < 8; ci++) {
+            double ca = Math.PI * 2 * ci / 8 + 0.39;
+            float[] pm = trs((float) Math.cos(ca) * 9.7f, 1.75f, (float) Math.sin(ca) * 9.7f, 0, 1);
+            scale(pm, 1.55f, 3.5f, 1.55f);
+            drawMeshTex(vaoCyl, cylN, vp, pm, 1, 1, 1, 0.18f, 1, 0.35f, texWall, ex, ey, ez);
+        }
 
         if (game != null) drawWorld(vp, ex, ey, ez);
 
@@ -223,13 +237,13 @@ public class Renderer implements GLSurfaceView.Renderer {
         GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT);
         float[] pvm = new float[16];
         float aspect = proj[5] / proj[0];
-        perspective(pvm, 58f, aspect, 0.05f, 20f);
+        perspective(pvm, 58f, Math.max(1.15f, aspect), 0.05f, 20f);
         float[] vv = identity();
 
         float kick = game.viewKick;
         float sway = (float) Math.sin(game.bobPhase) * 0.012f;
         float swayY = (float) Math.abs(Math.cos(game.bobPhase * 0.5)) * 0.01f;
-        float ox = 0.30f + sway, oy = -0.26f + swayY - kick * 0.03f, oz = -0.52f + kick * 0.06f;
+        float ox = 0.25f + sway, oy = -0.24f + swayY - kick * 0.03f, oz = -0.55f + kick * 0.06f;
 
         int skin = Game.skinColor(game.wskin);
         float sr = ((skin >> 16) & 0xFF) / 255f;
