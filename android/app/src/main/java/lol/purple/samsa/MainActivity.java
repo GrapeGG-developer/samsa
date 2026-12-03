@@ -286,27 +286,6 @@ public class MainActivity extends Activity {
 
     boolean bgPaused = false;
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (game != null && game.running && !game.paused) {
-            game.paused = true;
-            bgPaused = true;
-        }
-        if (audio != null) audio.stopMusic();
-        if (gameView != null) gameView.onPause();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (gameView != null) gameView.onResume();
-        if (bgPaused) {
-            bgPaused = false;
-            showMenu();
-        }
-    }
-
     void buildHud() {
         scrHud.setPadding(dp(14), dp(12), dp(14), dp(14));
 
@@ -855,14 +834,22 @@ public class MainActivity extends Activity {
         super.onResume();
         overlay.removeCallbacks(hudTick);
         overlay.post(hudTick);
+        if (gameView != null) gameView.onResume();
+        if (bgPaused) {
+            bgPaused = false;
+            showMenu();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         overlay.removeCallbacks(hudTick);
+        if (game != null && game.running && !game.paused) bgPaused = true;
         game.paused = true;
         game.firing = false;
+        if (audio != null) audio.stopMusic();
+        if (gameView != null) gameView.onPause();
     }
 
     // ---------- обновления (GitHub) ----------
