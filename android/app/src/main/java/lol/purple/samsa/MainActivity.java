@@ -51,7 +51,17 @@ public class MainActivity extends Activity {
     Game game;
     GameView gameView;
     FrameLayout overlay;
-    LinearLayout scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings;
+    LinearLayout scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings, scrProfile, scrChat;
+    LinearLayout chatList;
+    EditText chatInput;
+    TextView mpChip;
+    long chatPartnerId = 0;
+    String chatPartnerName = "";
+    long profileId = 0;
+    String profileNick = "";
+    int profileColor = 0;
+    int mpTick = 0;
+    Runnable chatPoll;
     TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, hudWeapon;
     View hpFill, xpFill;
     LinearLayout levelCards, deathStats, shopList, friendsList;
@@ -103,6 +113,10 @@ public class MainActivity extends Activity {
             }
         };
 
+        Net.init(this);
+        new Thread(() -> {
+            try { Net.registerSync(this); } catch (Exception ignored) {}
+        }).start();
         gameView = new GameView(this, game);
         lol.purple.samsa.Renderer.assets = getAssets();
         FrameLayout root = new FrameLayout(this);
@@ -130,6 +144,8 @@ public class MainActivity extends Activity {
         scrDeath = screen();
         scrShop = screen();
         scrFriends = screen();
+        scrProfile = screen();
+        scrChat = screen();
         scrSettings = screen();
 
         buildMenu();
@@ -158,7 +174,7 @@ public class MainActivity extends Activity {
     }
 
     void showOnly(LinearLayout target) {
-        LinearLayout[] all = {scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings};
+        LinearLayout[] all = {scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings, scrProfile, scrChat};
         for (LinearLayout s : all) s.setVisibility(s == target ? View.VISIBLE : View.GONE);
         if (target != scrHud) game.firing = false;
         // анимация появления экрана
@@ -235,7 +251,7 @@ public class MainActivity extends Activity {
             refreshShop();
             showOnly(scrShop);
         }));
-        c.addView(menuBtn("\uD83D\uDC65  Друзья", 0x22FFFFFF, TXT, v -> {
+        c.addView(menuBtn("\uD83D\uDC65  Игроки", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshFriends();
             showOnly(scrFriends);
@@ -299,6 +315,12 @@ public class MainActivity extends Activity {
         hudWave = tx("Волна 1", 14.5f, GOLD, true);
         wavePill.addView(hudWave);
         top.addView(wavePill);
+        mpChip = tx("", 12, ACCENT, true);
+        mpChip.setVisibility(View.GONE);
+        LinearLayout.LayoutParams mcp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mcp.leftMargin = dp(8);
+        top.addView(mpChip, mcp);
         top.addView(new LinearLayout(this), new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout coinPill = new LinearLayout(this);
         coinPill.setBackground(pill(0x2EFFD25E, dp(999)));
@@ -436,7 +458,7 @@ public class MainActivity extends Activity {
 
     void buildFriends() {
         scrFriends.setBackground(orbsBg());
-        LinearLayout head = header("\uD83D\uDC65 Друзья");
+        LinearLayout head = header("\uD83D\uDC65 Игроки");
         scrFriends.addView(head);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -470,6 +492,73 @@ public class MainActivity extends Activity {
             prefs.setQuality(v ? 1 : 0);
             game.qualityCap = v ? 500 : 180;
         }));
+
+        c.addView(sectionLabel("ПРОФИЛЬ"));
+        final EditText nickInput = new EditText(this);
+        nickInput.setHint("никнейм");
+        nickInput.setHintTextColor(0x55FFFFFF);
+        nickInput.setTextColor(TXT);
+        nickInput.setTextSize(14);
+        nickInput.setSingleLine(true);
+        nickInput.setPadding(dp(16), 0, dp(16), 0);
+        nickInput.setBackground(pill(0x14FFFFFF, 0x2EFFFFFF));
+        nickInput.setText(Net.myNick);
+        LinearLayout.LayoutParams nickLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+        nickLp.topMargin = dp(6);
+        c.addView(nickInput, nickLp);
+
+        LinearLayout avRow = new LinearLayout(this);
+        avRow.setOrientation(LinearLayout.HORIZONTAL);
+        avRow.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView[] avSel = new TextView[1];
+        for (int i = 0; i < Net.AV_COLORS.length; i++) {
+            final int ci = i;
+            TextView dot = tx(" ", 16, TXT, true);
+            android.graphics.drawable.GradientDrawable gd2 = new android.graphics.drawable.GradientDrawable();
+            gd2.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            gd2.setColor(Net.AV_COLORS[i]);
+            dot.setBackground(gd2);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            dlp.rightMargin = dp(10);
+            avRow.addView(dot, dlp);
+            dot.setOnClickListener(v -> {
+                Net.myColor = ci;
+                if (avSel[0] != null) { avSel[0].setScaleX(1f); avSel[0].setScaleY(1f); }
+                v.setScaleX(1.22f);
+                v.setScaleY(1.22f);
+                avSel[0] = (TextView) v;
+                audio.play("click");
+            });
+            if (Net.myColor == ci) {
+                dot.setScaleX(1.22f);
+                dot.setScaleY(1.22f);
+                avSel[0] = dot;
+            }
+        }
+        LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        avLp.topMargin = dp(10);
+        avLp.bottomMargin = dp(6);
+        c.addView(avRow, avLp);
+
+        TextView saveProf = shopBtn("Сохранить профиль", GREEN, 0xFF1B1226, v -> {
+            audio.play("click");
+            String nk = nickInput.getText().toString().trim();
+            if (nk.isEmpty()) nk = "Игрок";
+            final String nk2 = nk;
+            new Thread(() -> {
+                try {
+                    Net.registerSync(this);
+                    Net.saveProfile(nk2, Net.myColor);
+                } catch (Exception ignored) {}
+            }).start();
+            toast("Профиль сохранён");
+        });
+        LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        saveLp.topMargin = dp(12);
+        c.addView(saveProf, saveLp);
 
         c.addView(sectionLabel("КОД РАЗРАБОТЧИКА"));
         LinearLayout codeRow = new LinearLayout(this);
@@ -660,76 +749,338 @@ public class MainActivity extends Activity {
 
     void refreshFriends() {
         friendsList.removeAllViews();
-        List<String> friends = prefs.friends();
-        for (String f : friends) {
-            String[] parts = f.split("\\|");
-            String name = parts[0];
-            String lvl = parts.length > 1 ? parts[1] : "1";
-            LinearLayout card = card();
-            friendsList.addView(card);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            TextView av = tx(name.substring(0, 1), 17, TXT, true);
-            av.setGravity(Gravity.CENTER);
-            av.setBackground(solid(0x33A855F7, dp(999)));
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(46), dp(46));
-            alp.rightMargin = dp(12);
-            card.addView(av, alp);
-            LinearLayout mid = new LinearLayout(this);
-            mid.setOrientation(LinearLayout.VERTICAL);
-            mid.addView(tx(name, 14.5f, TXT, true));
-            TextView st = tx("Лучшая волна: " + lvl, 11.5f, SUB, false);
-            st.setPadding(0, dp(2), 0, 0);
-            mid.addView(st);
-            card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            TextView gift = tx("\uD83E\uDD5F Подарок", 11.5f, 0xFF1B1226, true);
-            gift.setGravity(Gravity.CENTER);
-            gift.setBackground(solid(GREEN, dp(14)));
-            gift.setPadding(dp(12), dp(7), dp(12), dp(7));
-            gift.setOnClickListener(v -> {
-                audio.play("coin");
-                toast("Подарок отправлен: " + name);
-            });
-            card.addView(gift);
-        }
-
-        LinearLayout addRow = new LinearLayout(this);
-        addRow.setOrientation(LinearLayout.HORIZONTAL);
-        addRow.setGravity(Gravity.CENTER_VERTICAL);
-        EditText code = new EditText(this);
-        code.setHint("Код друга…");
-        code.setHintTextColor(0x55FFFFFF);
-        code.setTextColor(TXT);
-        code.setTextSize(14);
-        code.setSingleLine(true);
-        code.setPadding(dp(16), 0, dp(16), 0);
-        code.setBackground(pill(0x14FFFFFF, 0x2EFFFFFF));
-        addRow.addView(code, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        TextView add = tx("Добавить", 13, 0xFF1B1226, true);
-        add.setGravity(Gravity.CENTER);
-        add.setBackground(solid(ACCENT, dp(16)));
-        add.setPadding(dp(16), dp(12), dp(16), dp(12));
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        alp.leftMargin = dp(10);
-        addRow.addView(add, alp);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(14);
-        friendsList.addView(addRow, rlp);
-        add.setOnClickListener(v -> {
-            String cd = code.getText().toString().trim();
-            if (cd.isEmpty()) {
-                toast("Введи код");
-                return;
+        TextView loading = tx("Загружаю игроков\u2026", 13, SUB, false);
+        loading.setGravity(Gravity.CENTER);
+        friendsList.addView(loading);
+        new Thread(() -> {
+            try {
+                Net.registerSync(this);
+                Net.execute("UPDATE players SET last_seen = ? WHERE id = ?",
+                        System.currentTimeMillis(), Net.myId);
+                final org.json.JSONArray rows = Net.query(
+                        "SELECT id, nickname, avatar_color, kills, waves, last_seen FROM players WHERE id != ? ORDER BY last_seen DESC LIMIT 60",
+                        Net.myId);
+                Net.execute("UPDATE gifts SET claimed = 1 WHERE to_id = ? AND claimed = 0", Net.myId);
+                runOnUiThread(() -> refreshFriendsUi(rows));
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    friendsList.removeAllViews();
+                    TextView err = tx("Нет соединения с сервером игроков", 13, 0xFFFF6B7A, false);
+                    err.setGravity(Gravity.CENTER);
+                    friendsList.addView(err);
+                });
             }
-            prefs.addFriend("Друг_" + cd + "|" + (1 + (int) (Math.random() * 12)));
-            audio.play("click");
-            toast("Друг добавлен!");
-            refreshFriends();
-        });
+        }).start();
     }
 
-    // ---------- игровые события ----------
+    void refreshFriendsUi(org.json.JSONArray rows) {
+        friendsList.removeAllViews();
+        if (rows.length() == 0) {
+            TextView empty = tx("Пока никого нет — стань первым!", 13, SUB, false);
+            empty.setGravity(Gravity.CENTER);
+            friendsList.addView(empty);
+        }
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < rows.length(); i++) {
+            try {
+                org.json.JSONObject o = rows.getJSONObject(i);
+                final long pid = Long.parseLong(o.getString("id"));
+                final String nick = o.optString("nickname", "Игрок");
+                final int color = Integer.parseInt(o.optString("avatar_color", "0"));
+                long seen = Long.parseLong(o.optString("last_seen", "0"));
+                boolean online = now - seen < 90000;
+                LinearLayout card = card();
+                friendsList.addView(card);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                TextView av = avatarView(nick, color, dp(44));
+                LinearLayout.LayoutParams avl = new LinearLayout.LayoutParams(dp(44), dp(44));
+                avl.rightMargin = dp(12);
+                card.addView(av, avl);
+                LinearLayout mid = new LinearLayout(this);
+                mid.setOrientation(LinearLayout.VERTICAL);
+                mid.addView(tx(nick, 15, TXT, true));
+                TextView st = tx((online ? "онлайн" : "был(а) недавно") + "  \u00B7  волна " + o.optString("waves", "0"), 11.5f, online ? GREEN : SUB, false);
+                st.setPadding(0, dp(3), 0, 0);
+                mid.addView(st);
+                card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView open = shopBtn("Открыть", ACCENT, 0xFF1B1226, v -> {
+                    audio.play("click");
+                    openProfile(pid, nick, color);
+                });
+                card.addView(open);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    TextView avatarView(String nick, int color, int size) {
+        TextView av = tx(nick.isEmpty() ? "?" : nick.substring(0, 1).toUpperCase(), size * 0.5f / getResources().getDisplayMetrics().density, 0xFF1B1226, true);
+        av.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        gd.setColor(Net.AV_COLORS[Math.abs(color) % Net.AV_COLORS.length]);
+        av.setBackground(gd);
+        return av;
+    }
+
+    void openProfile(final long pid, final String nick, final int color) {
+        profileId = pid;
+        profileNick = nick;
+        profileColor = color;
+        scrProfile.removeAllViews();
+        scrProfile.setBackground(orbsBg());
+        scrProfile.addView(header(nick));
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(dp(20), dp(12), dp(20), dp(30));
+        scrProfile.addView(c, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        c.addView(avatarView(nick, color, dp(100)));
+        TextView nm = tx(nick, 23, TXT, true);
+        nm.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = dp(12);
+        c.addView(nm, nlp);
+        final TextView stats = tx("Загружаю профиль\u2026", 13, SUB, false);
+        stats.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(6);
+        c.addView(stats, slp);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(22);
+        row.addView(shopBtn("  \u2709 Чат  ", 0x33FFFFFF, TXT, v -> {
+            audio.play("click");
+            openChat(pid, nick);
+        }));
+        TextView sp = tx(" ", 8, TXT, false);
+        row.addView(sp);
+        row.addView(shopBtn("  \u2661 Подарок  ", 0x33FFC24B, TXT, v -> {
+            audio.play("click");
+            giftDialog(pid, nick);
+        }));
+        sp = tx(" ", 8, TXT, false);
+        row.addView(sp);
+        row.addView(shopBtn("  \u25B6 Вместе  ", GREEN, 0xFF1B1226, v -> {
+            audio.play("click");
+            joinMp(pid, nick);
+        }));
+        c.addView(row, rlp);
+
+        showOnly(scrProfile);
+        new Thread(() -> {
+            try {
+                org.json.JSONArray rows = Net.query(
+                        "SELECT kills, waves, gifts_got, last_seen, in_game FROM players WHERE id = ?", pid);
+                if (rows.length() > 0) {
+                    org.json.JSONObject o = rows.getJSONObject(0);
+                    long seen = Long.parseLong(o.optString("last_seen", "0"));
+                    boolean online = System.currentTimeMillis() - seen < 90000;
+                    final String s = (online ? "сейчас в игре" : "был(а) недавно")
+                            + "  \u00B7  волны: " + o.optString("waves", "0")
+                            + "  \u00B7  победы: " + o.optString("kills", "0")
+                            + "  \u00B7  подарков: " + o.optString("gifts_got", "0");
+                    runOnUiThread(() -> stats.setText(s));
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> stats.setText("Профиль недоступен"));
+            }
+        }).start();
+    }
+
+    void giftDialog(final long toId, String nick) {
+        LinearLayout body = dialogBody("Подарок для " + nick, "Выбери подарок — он придёт игроку");
+        String[] kinds = {"\u2661 Сердечко  +HP", "\u2666 Монетки", "\u2728 Сюрприз"};
+        for (final String k : kinds) {
+            TextView b = shopBtn(k, 0x33FFFFFF, TXT, v -> {
+                audio.play("coin");
+                new Thread(() -> {
+                    try {
+                        Net.execute("INSERT INTO gifts (from_id, to_id, kind, ts, claimed) VALUES (?, ?, ?, ?, 0)",
+                                Net.myId, toId, k, System.currentTimeMillis());
+                    } catch (Exception ignored) {}
+                }).start();
+                toast("Подарок отправлен: " + nick);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+            lp.topMargin = dp(8);
+            body.addView(b, lp);
+        }
+        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        d.show();
+    }
+
+    void joinMp(long pid, String nick) {
+        long a = Math.min(Net.myId, pid), b = Math.max(Net.myId, pid);
+        game.mpSession = "s" + a + "_" + b;
+        game.mpPartnerName = nick;
+        chatPartnerId = pid;
+        chatPartnerName = nick;
+        toast("Мультиплеер с " + nick + " — играем вместе!");
+        startGame();
+    }
+
+    void openChat(long pid, String nick) {
+        chatPartnerId = pid;
+        chatPartnerName = nick;
+        chatInput = null;
+        scrChat.removeAllViews();
+        scrChat.setBackground(orbsBg());
+        scrChat.addView(header("Чат \u00B7 " + nick));
+        chatList = new LinearLayout(this);
+        chatList.setOrientation(LinearLayout.VERTICAL);
+        chatList.setPadding(dp(14), dp(6), dp(14), dp(10));
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(chatList, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        scrChat.addView(sv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout inputRow = new LinearLayout(this);
+        inputRow.setOrientation(LinearLayout.HORIZONTAL);
+        inputRow.setGravity(Gravity.CENTER_VERTICAL);
+        inputRow.setPadding(dp(14), dp(8), dp(14), dp(14));
+        chatInput = new EditText(this);
+        chatInput.setHint("сообщение\u2026");
+        chatInput.setHintTextColor(0x55FFFFFF);
+        chatInput.setTextColor(TXT);
+        chatInput.setTextSize(14);
+        chatInput.setSingleLine(true);
+        chatInput.setPadding(dp(16), 0, dp(16), 0);
+        chatInput.setBackground(pill(0x14FFFFFF, 0x2EFFFFFF));
+        inputRow.addView(chatInput, new LinearLayout.LayoutParams(0, dp(50), 1f));
+        TextView send = tx("  \u27A4  ", 18, 0xFF1B1226, true);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(solid(ACCENT, dp(16)));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(56), dp(50));
+        slp.leftMargin = dp(8);
+        inputRow.addView(send, slp);
+        final long fpid = pid;
+        send.setOnClickListener(v -> {
+            audio.play("click");
+            String msg = chatInput.getText().toString().trim();
+            if (msg.isEmpty()) return;
+            chatInput.setText("");
+            final String m = msg;
+            new Thread(() -> {
+                try {
+                    Net.execute("INSERT INTO messages (from_id, to_id, text, ts) VALUES (?, ?, ?, ?)",
+                            Net.myId, fpid, m, System.currentTimeMillis());
+                } catch (Exception ignored) {}
+            }).start();
+            loadChat();
+        });
+        scrChat.addView(inputRow);
+        showOnly(scrChat);
+
+        if (chatPoll != null) overlay.removeCallbacks(chatPoll);
+        chatPoll = new Runnable() {
+            @Override
+            public void run() {
+                if (chatList == null || scrChat.getVisibility() != View.VISIBLE) return;
+                loadChat();
+                overlay.postDelayed(this, 2500);
+            }
+        };
+        overlay.post(chatPoll);
+        loadChat();
+    }
+
+    void loadChat() {
+        if (chatPartnerId == 0) return;
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.query(
+                        "SELECT id, from_id, text, ts FROM messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY id ASC LIMIT 120",
+                        Net.myId, chatPartnerId, chatPartnerId, Net.myId);
+                runOnUiThread(() -> {
+                    if (chatList == null) return;
+                    chatList.removeAllViews();
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            org.json.JSONObject o = rows.getJSONObject(i);
+                            boolean mine = o.optString("from_id", "").equals(String.valueOf(Net.myId));
+                            TextView bubble = tx(o.optString("text", ""), 13.5f, mine ? 0xFF1B1226 : TXT, false);
+                            bubble.setBackground(pill(mine ? ACCENT : 0x22FFFFFF, dp(16)));
+                            bubble.setPadding(dp(14), dp(9), dp(14), dp(9));
+                            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                            lp.topMargin = dp(5);
+                            lp.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
+                            chatList.addView(bubble, lp);
+                        } catch (Exception ignored) {}
+                    }
+                });
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
+    void netSync() {
+        new Thread(() -> {
+            try {
+                Net.registerSync(this);
+                Net.execute("UPDATE players SET last_seen = ?, in_game = ?, x = ?, z = ?, wave = ?, hp = ?, session = ? WHERE id = ?",
+                        System.currentTimeMillis(), game.running && !game.paused ? 1 : 0,
+                        (double) game.px, (double) game.pz, game.wave, (double) game.hp,
+                        game.mpSession == null ? "" : game.mpSession, Net.myId);
+                if (game.mpSession != null && !game.mpSession.isEmpty()) {
+                    final org.json.JSONArray rows = Net.query(
+                            "SELECT id, nickname, avatar_color, x, z, wave FROM players WHERE session = ? AND id != ? AND last_seen > ?",
+                            game.mpSession, Net.myId, System.currentTimeMillis() - 30000);
+                    java.util.List<Game.Ally> list = new java.util.ArrayList<>();
+                    for (int i = 0; i < rows.length(); i++) {
+                        org.json.JSONObject o = rows.getJSONObject(i);
+                        Game.Ally al = new Game.Ally();
+                        al.name = o.optString("nickname", "");
+                        try {
+                            al.x = Float.parseFloat(o.optString("x", "0"));
+                            al.z = Float.parseFloat(o.optString("z", "0"));
+                            al.wave = Integer.parseInt(o.optString("wave", "0"));
+                            al.color = Integer.parseInt(o.optString("avatar_color", "0"));
+                        } catch (Exception ignored) {}
+                        list.add(al);
+                    }
+                    game.allies = list;
+                    if ((mpTick & 7) == 0) {
+                        org.json.JSONArray gifts = Net.query(
+                                "SELECT id, kind FROM gifts WHERE to_id = ? AND claimed = 0", Net.myId);
+                        for (int i = 0; i < gifts.length(); i++) {
+                            org.json.JSONObject g = gifts.getJSONObject(i);
+                            Net.execute("UPDATE gifts SET claimed = 1 WHERE id = ?", Long.parseLong(g.getString("id")));
+                            game.hp = Math.min(game.hpMax, game.hp + 25);
+                            final String kind = g.optString("kind", "подарок");
+                            runOnUiThread(() -> toast("Подарок! " + kind + "  \u00B7  +25 HP"));
+                        }
+                    }
+                    final String chipTxt = game.allies.isEmpty()
+                            ? ("\u2666 " + game.mpPartnerName)
+                            : ("\u2666 " + game.allies.get(0).name + " \u00B7 волна " + game.allies.get(0).wave);
+                    final long fpid = chatPartnerId;
+                    final String fpn = chatPartnerName;
+                    runOnUiThread(() -> {
+                        if (mpChip != null) {
+                            mpChip.setText(chipTxt);
+                            mpChip.setVisibility(View.VISIBLE);
+                            mpChip.setOnClickListener(v -> {
+                                audio.play("click");
+                                game.paused = true;
+                                openChat(fpid, fpn);
+                            });
+                        }
+                    });
+                }
+            } catch (Exception ignored) {}
+        }).start();
+    }
 
     void startGame() {
         startGame(game.mapId);
@@ -829,6 +1180,7 @@ public class MainActivity extends Activity {
                 hpFill.setScaleX(hpFill.getScaleX() + (Math.max(0.013f, hpFrac) - hpFill.getScaleX()) * 0.4f);
                 xpFill.setScaleX(xpFill.getScaleX() + (Math.max(0.018f, xpFrac) - xpFill.getScaleX()) * 0.4f);
             }
+            if ((mpTick++ % 16) == 0) netSync();
             overlay.postDelayed(this, 120);
         }
     };
@@ -854,6 +1206,9 @@ public class MainActivity extends Activity {
         game.firing = false;
         if (audio != null) audio.stopMusic();
         if (gameView != null) gameView.onPause();
+        new Thread(() -> {
+            try { Net.execute("UPDATE players SET in_game = 0, session = '' WHERE id = ?", Net.myId); } catch (Exception ignored) {}
+        }).start();
     }
 
     // ---------- обновления (GitHub) ----------

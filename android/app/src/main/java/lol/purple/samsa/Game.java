@@ -53,6 +53,14 @@ public class Game {
     public final List<Obst> obsts = new ArrayList<>();
     public int mapId = 0;
     public float aimAngle = 0;
+    public String mpSession = "";
+    public String mpPartnerName = "";
+    public static class Ally {
+        public String name = "";
+        public float x, z;
+        public int wave, color;
+    }
+    public volatile java.util.List<Ally> allies = new java.util.ArrayList<>();
     public float aimX = 0, aimZ = 0; // правый стик — прицел
     public Random rnd = new Random();
     public Listener listener;

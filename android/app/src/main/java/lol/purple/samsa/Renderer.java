@@ -294,6 +294,22 @@ public class Renderer implements GLSurfaceView.Renderer {
         // самсы
         for (Game.Samsa s : game.samsas) drawSamsa(vp, s, ex, ey, ez);
 
+        // союзники по мультиплееру — полупрозрачные
+        if (game.allies != null && !game.allies.isEmpty()) {
+            GLES30.glEnable(GLES30.GL_BLEND);
+            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
+            float[][] pal = {{0.71f, 0.3f, 1f}, {0.49f, 0.85f, 0.34f}, {1f, 0.42f, 0.48f},
+                    {1f, 0.76f, 0.29f}, {0.29f, 0.78f, 1f}, {1f, 0.54f, 0.24f}};
+            for (Game.Ally al : game.allies) {
+                float[] pc = pal[Math.abs(al.color) % 6];
+                drawMesh(vaoCyl, cylN, vp, compose(al.x - 0.1f, 0.42f, al.z, 0, 0, 0.055f, 0.62f, 0.055f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCyl, cylN, vp, compose(al.x + 0.1f, 0.42f, al.z, 0, 0, 0.055f, 0.62f, 0.055f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCyl, cylN, vp, compose(al.x, 1f, al.z, 0, 0, 0.07f, 1.02f, 0.07f), pc[0], pc[1], pc[2], 0.45f, 0, 0, ex, ey, ez);
+                drawMesh(vaoSphere, sphereN, vp, trs(al.x, 1.72f, al.z, 0, 0.32f), pc[0], pc[1], pc[2], 0.5f, 0, 0, ex, ey, ez);
+            }
+            GLES30.glDisable(GLES30.GL_BLEND);
+        }
+
         // пули
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
