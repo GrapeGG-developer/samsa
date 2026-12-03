@@ -55,7 +55,7 @@ public class Audio {
             AssetFileDescriptor fd = ctx.getAssets().openFd("audio/music_" + name + ".wav");
             music.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
             music.setLooping(true);
-            music.setVolume(0.55f, 0.55f);
+            music.setVolume(0.32f, 0.32f);
             music.prepare();
             music.start();
         } catch (Exception e) {

@@ -324,8 +324,37 @@ public class Game {
             if (sm.flash > 0) sm.flash -= dt * 4;
             float hopBoost = Math.max(0.15f, (float) Math.sin(sm.hop) * 0.5f + 0.7f);
             if (dist > sm.rad + 1.05f) {
-                sm.x += dx / dist * sm.speed * hopBoost * dt;
-                sm.z += dz / dist * sm.speed * hopBoost * dt;
+                float mvx = dx / dist, mvz = dz / dist;
+                // обход препятствий: скольжение вдоль края, чтобы не застревать
+                for (Obst o : obsts) {
+                    float orad2 = Math.max(o.sx, o.sz) * 0.72f + sm.rad * 0.8f + 1.1f;
+                    float odx = sm.x - o.x, odz = sm.z - o.z;
+                    float odd = (float) Math.sqrt(odx * odx + odz * odz);
+                    if (odd < orad2 && odd > 0.001f) {
+                        float txv = -odz / odd, tzv = odx / odd;
+                        float dot = txv * mvx + tzv * mvz;
+                        if (dot < 0) { txv = -txv; tzv = -tzv; }
+                        mvx = mvx * 0.5f + txv * 0.8f;
+                        mvz = mvz * 0.5f + tzv * 0.8f;
+                    }
+                }
+                float ml2 = (float) Math.sqrt(mvx * mvx + mvz * mvz);
+                if (ml2 > 0.001f) { mvx /= ml2; mvz /= ml2; }
+                sm.x += mvx * sm.speed * hopBoost * dt;
+                sm.z += mvz * sm.speed * hopBoost * dt;
+            }
+            // расталкивание самс, чтобы не слипались
+            for (Samsa other : samsas) {
+                if (other == sm) continue;
+                float sdx = sm.x - other.x, sdz = sm.z - other.z;
+                float sd2 = sdx * sdx + sdz * sdz;
+                float minD = (sm.rad + other.rad) * 0.92f;
+                if (sd2 < minD * minD && sd2 > 0.0001f) {
+                    float sd = (float) Math.sqrt(sd2);
+                    float push = (minD - sd) * 0.5f;
+                    sm.x += sdx / sd * push;
+                    sm.z += sdz / sd * push;
+                }
             }
             sm.atkCd -= dt;
             if (sm.atkAnim > 0) sm.atkAnim -= dt * 3.2f;
@@ -340,7 +369,7 @@ public class Game {
                         float dmgIn = 7 + wave * 0.75f;
                         hp -= dmgIn;
                         shake = 0.55f;
-                        burst(px, 1.3f, pz, 8, 0.9f, 0.25f, 0.3f);
+                        burst((px + sm.x) / 2, 1.25f, (pz + sm.z) / 2, 7, 1f, 0.55f, 0.25f);
                         if (listener != null) {
                             listener.onHurt();
                             listener.onSound("hurt");
@@ -476,9 +505,9 @@ public class Game {
         for (int pI = 0; pI < pellets; pI++) {
             float a = ang + (rnd.nextFloat() * 2 - 1) * st[3];
             Bullet b = new Bullet();
-            b.x = px + (float) Math.sin(ang) * 0.8f;
+            b.x = px + (float) Math.sin(ang) * 1.05f;
             b.y = 1.15f;
-            b.z = pz + (float) Math.cos(ang) * 0.8f;
+            b.z = pz + (float) Math.cos(ang) * 1.05f;
             b.vx = (float) Math.sin(a) * speed;
             b.vz = (float) Math.cos(a) * speed;
             boolean isCrit = rnd.nextFloat() < crit;

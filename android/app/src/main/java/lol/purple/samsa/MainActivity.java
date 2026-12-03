@@ -284,18 +284,50 @@ public class MainActivity extends Activity {
         }
     }
 
+    boolean bgPaused = false;
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (game != null && game.running && !game.paused) {
+            game.paused = true;
+            bgPaused = true;
+        }
+        if (audio != null) audio.stopMusic();
+        if (gameView != null) gameView.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (gameView != null) gameView.onResume();
+        if (bgPaused) {
+            bgPaused = false;
+            showMenu();
+        }
+    }
+
     void buildHud() {
         scrHud.setPadding(dp(14), dp(12), dp(14), dp(14));
+
+        // верх: волна, монеты, меню
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-
-        hudWave = tx("Волна 1", 15, TXT, true);
-        top.addView(hudWave);
+        LinearLayout wavePill = new LinearLayout(this);
+        wavePill.setBackground(pill(0x33FFFFFF, dp(999)));
+        wavePill.setPadding(dp(14), dp(7), dp(14), dp(7));
+        hudWave = tx("Волна 1", 14.5f, GOLD, true);
+        wavePill.addView(hudWave);
+        top.addView(wavePill);
         top.addView(new LinearLayout(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        hudCoins = tx("\uD83E\uDD5F 0", 15, GOLD, true);
-        top.addView(hudCoins);
-        TextView menu = tx("  \u2630", 18, SUB, true);
+        LinearLayout coinPill = new LinearLayout(this);
+        coinPill.setBackground(pill(0x2EFFD25E, dp(999)));
+        coinPill.setPadding(dp(14), dp(7), dp(14), dp(7));
+        hudCoins = tx("\u2666 0", 14.5f, GOLD, true);
+        coinPill.addView(hudCoins);
+        top.addView(coinPill);
+        TextView menu = tx("   \u2630", 19, TXT, true);
         menu.setOnClickListener(v -> {
             audio.play("click");
             game.paused = true;
@@ -303,46 +335,59 @@ public class MainActivity extends Activity {
         });
         top.addView(menu);
         scrHud.addView(top, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
 
-        LinearLayout hpRow = new LinearLayout(this);
-        hpRow.setOrientation(LinearLayout.HORIZONTAL);
-        hpRow.setGravity(Gravity.CENTER_VERTICAL);
-        hpRow.addView(tx("\u2764", 12, 0xFFFF6B7A, true));
+        // здоровье в стеклянной карточке
+        LinearLayout hpCard = new LinearLayout(this);
+        hpCard.setOrientation(LinearLayout.HORIZONTAL);
+        hpCard.setGravity(Gravity.CENTER_VERTICAL);
+        hpCard.setBackground(pill(0x2BFFFFFF, dp(20)));
+        hpCard.setPadding(dp(12), dp(8), dp(12), dp(8));
+        hpCard.addView(tx("\u2764", 13, 0xFFFF6B7A, true));
         FrameLayout hpBar = new FrameLayout(this);
-        hpBar.setBackground(pill(0x33FFFFFF, 0));
+        hpBar.setBackground(pill(0x40FFFFFF, dp(999)));
         hpFill = new View(this);
-        hpFill.setBackground(solid(0xFFFF5D6C, dp(999)));
-        hpBar.addView(hpFill, new FrameLayout.LayoutParams(dp(150), dp(11)));
-        hpRow.addView(hpBar, new LinearLayout.LayoutParams(dp(160), dp(11)));
-        hudHp = tx("100", 11, SUB, false);
-        hudHp.setPadding(dp(8), 0, 0, 0);
-        hpRow.addView(hudHp);
-        scrHud.addView(hpRow, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.graphics.drawable.GradientDrawable hpGrad = new android.graphics.drawable.GradientDrawable();
+        hpGrad.setColors(new int[]{0xFFFF8A93, 0xFFFF4D5E});
+        hpGrad.setCornerRadius(dp(999));
+        hpFill.setBackground(hpGrad);
+        hpBar.addView(hpFill, new FrameLayout.LayoutParams(dp(150), dp(12)));
+        hpCard.addView(hpBar, new LinearLayout.LayoutParams(dp(156), dp(12)));
+        hudHp = tx(" 100/100", 11.5f, SUB, true);
+        hpCard.addView(hudHp);
+        scrHud.addView(hpCard, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)));
 
+        // опыт
         LinearLayout xpRow = new LinearLayout(this);
         xpRow.setOrientation(LinearLayout.HORIZONTAL);
         xpRow.setGravity(Gravity.CENTER_VERTICAL);
-        hudLevel = tx("Ур. 1", 11, ACCENT, true);
-        xpRow.addView(hudLevel);
+        hudXp = tx("Ур. 1", 11.5f, ACCENT, true);
+        xpRow.addView(hudXp);
         FrameLayout xpBar = new FrameLayout(this);
-        xpBar.setBackground(pill(0x33FFFFFF, 0));
+        xpBar.setBackground(pill(0x33FFFFFF, dp(999)));
         xpFill = new View(this);
-        xpFill.setBackground(solid(ACCENT, dp(999)));
-        xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(110), dp(7)));
-        xpRow.addView(xpBar, new LinearLayout.LayoutParams(dp(120), dp(7)));
-        LinearLayout.LayoutParams xl2 = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        xl2.topMargin = dp(6);
-        scrHud.addView(xpRow, xl2);
+        android.graphics.drawable.GradientDrawable xpGrad = new android.graphics.drawable.GradientDrawable();
+        xpGrad.setColors(new int[]{0xFFB44CFF, 0xFF7A2BE0});
+        xpGrad.setCornerRadius(dp(999));
+        xpFill.setBackground(xpGrad);
+        xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(110), dp(8)));
+        xpRow.addView(xpBar, new LinearLayout.LayoutParams(dp(118), dp(8)));
+        hudLevel = tx("  ", 11, SUB, true);
+        xpRow.addView(hudLevel);
+        scrHud.addView(xpRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(28)));
 
-        hudWeapon = tx("", 11, SUB, true);
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wl.topMargin = dp(8);
-        scrHud.addView(hudWeapon, wl);
-
+        // оружие
+        LinearLayout wpPill = new LinearLayout(this);
+        wpPill.setOrientation(LinearLayout.HORIZONTAL);
+        wpPill.setGravity(Gravity.CENTER_VERTICAL);
+        wpPill.setBackground(pill(0x22FFFFFF, dp(999)));
+        wpPill.setPadding(dp(13), dp(6), dp(13), dp(6));
+        hudWeapon = tx("Вилка · Классика", 11.5f, SUB, true);
+        wpPill.addView(hudWeapon);
+        scrHud.addView(wpPill, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
     }
 
     void buildLevel() {
