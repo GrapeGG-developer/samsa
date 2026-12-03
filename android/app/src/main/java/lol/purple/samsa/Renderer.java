@@ -271,14 +271,6 @@ public class Renderer implements GLSurfaceView.Renderer {
     // ---------- мир ----------
 
     void drawWorld(float[] vp, float ex, float ey, float ez) {
-        GLES30.glEnable(GLES30.GL_BLEND);
-        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
-        GLES30.glDepthMask(false);
-        for (Game.Samsa s : game.samsas) {
-            drawMesh(vaoDisc, discN, vp, shadowMat(s.x, s.z, s.rad * 1.25f), 0.05f, 0.03f, 0.08f, 0, 0, 0, ex, ey, ez);
-        }
-        GLES30.glDepthMask(true);
-        GLES30.glDisable(GLES30.GL_BLEND);
 
         // монеты: вращение + покачивание
         long t = System.currentTimeMillis();
@@ -300,12 +292,18 @@ public class Renderer implements GLSurfaceView.Renderer {
             GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
             float[][] pal = {{0.71f, 0.3f, 1f}, {0.49f, 0.85f, 0.34f}, {1f, 0.42f, 0.48f},
                     {1f, 0.76f, 0.29f}, {0.29f, 0.78f, 1f}, {1f, 0.54f, 0.24f}};
+            float at = System.currentTimeMillis() * 0.008f;
             for (Game.Ally al : game.allies) {
                 float[] pc = pal[Math.abs(al.color) % 6];
-                drawMesh(vaoCyl, cylN, vp, compose(al.x - 0.1f, 0.42f, al.z, 0, 0, 0.055f, 0.62f, 0.055f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
-                drawMesh(vaoCyl, cylN, vp, compose(al.x + 0.1f, 0.42f, al.z, 0, 0, 0.055f, 0.62f, 0.055f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
-                drawMesh(vaoCyl, cylN, vp, compose(al.x, 1f, al.z, 0, 0, 0.07f, 1.02f, 0.07f), pc[0], pc[1], pc[2], 0.45f, 0, 0, ex, ey, ez);
-                drawMesh(vaoSphere, sphereN, vp, trs(al.x, 1.72f, al.z, 0, 0.32f), pc[0], pc[1], pc[2], 0.5f, 0, 0, ex, ey, ez);
+                float ph = at + al.x * 1.3f + al.z;
+                float aw = (float) Math.sin(ph) * 0.5f;
+                float ab = (float) Math.abs(Math.sin(ph)) * 0.035f;
+                drawMesh(vaoCyl, cylN, vp, compose(al.x - 0.1f, 0.42f + ab, al.z, aw, 0, 0.055f, 0.62f, 0.055f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCyl, cylN, vp, compose(al.x + 0.1f, 0.42f + ab, al.z, -aw, 0, 0.055f, 0.62f, 0.055f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCyl, cylN, vp, compose(al.x, 1f + ab, al.z, aw * 0.15f, 0, 0.07f, 1.02f, 0.07f), pc[0], pc[1], pc[2], 0.45f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCyl, cylN, vp, compose(al.x - 0.28f, 1.04f + ab, al.z, -aw * 0.7f, 0, 0.045f, 0.5f, 0.045f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCyl, cylN, vp, compose(al.x + 0.28f, 1.04f + ab, al.z, aw * 0.7f, 0, 0.045f, 0.5f, 0.045f), pc[0], pc[1], pc[2], 0.42f, 0, 0, ex, ey, ez);
+                drawMesh(vaoSphere, sphereN, vp, trs(al.x, 1.72f + ab, al.z, 0, 0.32f), pc[0], pc[1], pc[2], 0.5f, 0, 0, ex, ey, ez);
             }
             GLES30.glDisable(GLES30.GL_BLEND);
         }
@@ -396,7 +394,6 @@ public class Renderer implements GLSurfaceView.Renderer {
     void drawPlayer(float[] vp, float ex, float ey, float ez) {
         float ang = game.aimAngle;
         float walk = (float) Math.sin(game.bobPhase);
-        drawMesh(vaoDisc, discN, vp, shadowMat(game.px, game.pz, 0.85f), 0.05f, 0.03f, 0.08f, 0, 0, 0, ex, ey, ez);
 
         // ===== СТИКМЕН: простой, чистый, с красивым лицом =====
         float f2x = (float) Math.sin(ang), f2z = (float) Math.cos(ang);
@@ -408,10 +405,10 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoCyl, cylN, vp, compose(game.px + r2x * side * 0.1f, 0.42f + bob, game.pz + r2z * side * 0.1f, walk * side * 0.45f, ang, 0.055f, 0.62f, 0.055f), 0.13f, 0.11f, 0.16f, 0.1f, 0, 0, ex, ey, ez);
         }
         // корпус-палочка
-        drawMesh(vaoCyl, cylN, vp, compose(game.px, 1f + bob, game.pz, 0, ang, 0.07f, 1.02f, 0.07f), 0.15f, 0.12f, 0.18f, 0.12f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCyl, cylN, vp, compose(game.px, 1f + bob, game.pz, walk * 0.09f, ang, 0.07f, 1.02f, 0.07f), 0.15f, 0.12f, 0.18f, 0.12f, 0, 0, ex, ey, ez);
         // руки-палочки к оружию
         for (int side = -1; side <= 1; side += 2) {
-            drawMesh(vaoCyl, cylN, vp, compose(game.px + r2x * side * 0.26f + f2x * 0.17f, 1.06f + bob, game.pz + r2z * side * 0.26f + f2z * 0.17f, 1.35f, ang + side * 0.5f, 0.048f, 0.52f, 0.048f), 0.13f, 0.11f, 0.16f, 0.1f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(game.px + r2x * side * 0.26f + f2x * 0.17f, 1.06f + bob, game.pz + r2z * side * 0.26f + f2z * 0.17f, 1.35f - walk * side * 0.32f, ang + side * 0.5f, 0.048f, 0.52f, 0.048f), 0.13f, 0.11f, 0.16f, 0.1f, 0, 0, ex, ey, ez);
         }
 
         // голова

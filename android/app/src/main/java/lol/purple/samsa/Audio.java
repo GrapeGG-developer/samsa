@@ -13,6 +13,14 @@ import java.util.Map;
 public class Audio {
 
     public boolean enabled = true;
+    public float sfxVol = 1f;
+    public float musVol = 1f;
+
+    public void setVolumes(float sfx, float mus) {
+        sfxVol = Math.max(0f, Math.min(1f, sfx));
+        musVol = Math.max(0f, Math.min(1f, mus));
+        if (music != null) music.setVolume(0.32f * musVol, 0.32f * musVol);
+    }
     SoundPool pool;
     MediaPlayer music;
     String musicName = "";
@@ -41,7 +49,8 @@ public class Audio {
         if (!enabled) return;
         Integer id = sounds.get(name);
         if (id != null && id != 0) {
-            pool.play(id, 0.85f, 0.85f, 1, 0, 1f);
+            float v = 0.85f * sfxVol;
+            pool.play(id, v, v, 1, 0, 1f);
         }
     }
 
@@ -55,7 +64,7 @@ public class Audio {
             AssetFileDescriptor fd = ctx.getAssets().openFd("audio/music_" + name + ".wav");
             music.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
             music.setLooping(true);
-            music.setVolume(0.32f, 0.32f);
+            music.setVolume(0.32f * musVol, 0.32f * musVol);
             music.prepare();
             music.start();
         } catch (Exception e) {

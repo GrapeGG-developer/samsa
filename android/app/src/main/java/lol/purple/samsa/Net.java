@@ -201,4 +201,36 @@ public class Net {
         if (prefs != null) prefs.edit().putString("my_nick", nick).putInt("my_color", color).apply();
         execute("UPDATE players SET nickname = ?, avatar_color = ? WHERE id = ?", nick, color, myId);
     }
+
+    // ---------- админ-панель / роли / рассылка ----------
+
+    public static org.json.JSONArray listPlayersAdmin() throws Exception {
+        return query("SELECT id, nickname, avatar_color, coins, kills, waves, role, blocked, app_version, target_version, last_seen FROM players ORDER BY last_seen DESC LIMIT 200");
+    }
+
+    public static org.json.JSONArray getMyState() throws Exception {
+        return query("SELECT role, blocked, target_version, coins, coins_lock, wipe_flag FROM players WHERE id = ?", myId);
+    }
+
+    public static org.json.JSONArray listVersions() throws Exception {
+        return query("SELECT version, build, url, notes FROM versions ORDER BY build DESC LIMIT 30");
+    }
+
+    /** 0 = ок, 1 = ник занят, 2 = ник Grape занят, 3 = ок + админ (Grape) */
+    public static String claimNick(String nick) throws Exception {
+        if (nick.equalsIgnoreCase("Grape")) {
+            org.json.JSONArray rows = query("SELECT id FROM players WHERE nickname = 'Grape' AND id != ?", myId);
+            if (rows.length() > 0) return "2";
+            execute("UPDATE players SET nickname = 'Grape', role = 'admin' WHERE id = ?", myId);
+            return "3";
+        }
+        org.json.JSONArray rows = query("SELECT id FROM players WHERE lower(nickname) = lower(?) AND id != ?", nick, myId);
+        if (rows.length() > 0) return "1";
+        execute("UPDATE players SET nickname = ? WHERE id = ?", nick, myId);
+        return "0";
+    }
+
+    public static void pushClientState(int coins, String version) throws Exception {
+        execute("UPDATE players SET coins = ?, app_version = ? WHERE id = ?", coins, version, myId);
+    }
 }

@@ -63,6 +63,11 @@ public class Prefs {
         }
     }
 
+    public int volSfx() { return sp.getInt("vol_sfx", 100); }
+    public void setVolSfx(int v) { sp.edit().putInt("vol_sfx", v).apply(); }
+    public int volMus() { return sp.getInt("vol_mus", 70); }
+    public void setVolMus(int v) { sp.edit().putInt("vol_mus", v).apply(); }
+
     public String weapon() { return sp.getString("weapon", "fork"); }
 
     public void setWeapon(String s) { sp.edit().putString("weapon", s).apply(); }
