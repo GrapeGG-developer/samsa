@@ -377,22 +377,31 @@ public class MainActivity extends Activity {
 
     void buildLevel() {
         scrLevel.setBackground(dimBg());
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setGravity(Gravity.CENTER);
-        c.setPadding(dp(22), 0, dp(22), 0);
-        scrLevel.addView(c, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        c.addView(center("НОВЫЙ УРОВЕНЬ!", 24, GOLD, true));
-        TextView sub = tx("Выбери улучшение", 13, SUB, false);
+        scrLevel.setGravity(Gravity.CENTER);
+        // всплывающая панель по центру, игра видна за затемнением
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(20), dp(20), dp(20), dp(14));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xF21A1128);
+        bg.setCornerRadius(dp(26));
+        bg.setStroke(dp(2), 0x33FFFFFF);
+        panel.setBackground(bg);
+        int panelW = Math.min(dp(420),
+                getResources().getDisplayMetrics().widthPixels - dp(36));
+        scrLevel.addView(panel, new LinearLayout.LayoutParams(
+                panelW, ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel.addView(center("НОВЫЙ УРОВЕНЬ!", 21, GOLD, true));
+        TextView sub = tx("Выбери улучшение", 12.5f, SUB, false);
         sub.setGravity(Gravity.CENTER);
-        c.addView(sub);
+        panel.addView(sub);
         levelCards = new LinearLayout(this);
         levelCards.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(18);
-        c.addView(levelCards, lp);
+        lp.topMargin = dp(14);
+        panel.addView(levelCards, lp);
     }
 
     void buildDeath() {

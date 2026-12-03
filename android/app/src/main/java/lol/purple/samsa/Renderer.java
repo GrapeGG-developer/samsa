@@ -17,8 +17,8 @@ public class Renderer implements GLSurfaceView.Renderer {
     int progLit, progSky, progPoint, progVig, progTex, progDigit;
     static int progCurrent;
 
-    int vaoCube, vaoDisc, vaoSamsa, vaoSphere, vaoCyl, vaoQuad, vaoDigit;
-    int cubeN, discN, samsaN, sphereN, cylN;
+    int vaoCube, vaoDisc, vaoSamsa, vaoSphere, vaoCyl, vaoTube, vaoQuad, vaoDigit;
+    int cubeN, discN, samsaN, sphereN, cylN, tubeN;
     int pointVao, pointVbo;
     FloatBuffer pointData;
     static final int MAX_PARTS = 900;
@@ -57,6 +57,9 @@ public class Renderer implements GLSurfaceView.Renderer {
         float[] sp = sphereVerts(20, 28);
         vaoSphere = buildMesh(sp);
         sphereN = sp.length / 9;
+        float[] tb = tubeVerts(28);
+        vaoTube = buildMesh(tb);
+        tubeN = tb.length / 9;
         float[] cy = cylVerts(28);
         vaoCyl = buildMesh(cy);
         cylN = cy.length / 9;
@@ -176,9 +179,9 @@ public class Renderer implements GLSurfaceView.Renderer {
         }
         float shake = game != null ? game.shake : 0;
         float ex = camX + (float) Math.sin(System.currentTimeMillis() * 0.05) * shake * 0.3f;
-        float ey = 17.5f;
-        float ez = camZ + 9.8f + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.3f;
-        lookAt(view, ex, ey, ez, camX, 0, camZ - 1.2f, 0, 1, 0);
+        float ey = 19.5f;
+        float ez = camZ + 7.2f + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.3f;
+        lookAt(view, ex, ey, ez, camX, 0, camZ - 0.9f, 0, 1, 0);
 
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT | GLES30.GL_DEPTH_BUFFER_BIT);
         drawSky();
@@ -223,7 +226,7 @@ public class Renderer implements GLSurfaceView.Renderer {
 
         float[] wall = trs(0, 1.7f, 0, 0, 1);
         scale(wall, 27.6f, 3.4f, 27.6f);
-        drawMeshTex(vaoCyl, cylN, vp, wall, 0.92f, 0.9f, 1f, 0.18f, 1, 0.22f, wallTex, ex, ey, ez);
+        drawMeshTex(vaoTube, tubeN, vp, wall, 0.92f, 0.9f, 1f, 0.18f, 1, 0.22f, wallTex, ex, ey, ez);
 
         if (game != null) {
             for (Game.Obst o : game.obsts) {
@@ -842,6 +845,21 @@ public class Renderer implements GLSurfaceView.Renderer {
         out[o++] = shade * 0.92f;
         out[o++] = shade * 0.8f;
         return o;
+    }
+
+    // открытый цилиндр без крышек — для стены арены (иначе крышка закрывает вид сверху)
+    static float[] tubeVerts(int seg) {
+        float[] out = new float[seg * 6 * 9];
+        int o = 0;
+        for (int i = 0; i < seg; i++) {
+            double a0 = Math.PI * 2 * i / seg;
+            double a1 = Math.PI * 2 * (i + 1) / seg;
+            float x0 = (float) Math.cos(a0) * 0.5f, z0 = (float) Math.sin(a0) * 0.5f;
+            float x1 = (float) Math.cos(a1) * 0.5f, z1 = (float) Math.sin(a1) * 0.5f;
+            o = quad(out, o, new float[]{x0, -0.5f, z0}, new float[]{x1, -0.5f, z1},
+                    new float[]{x1, 0.5f, z1}, new float[]{x0, 0.5f, z0});
+        }
+        return out;
     }
 
     static float[] cylVerts(int seg) {
