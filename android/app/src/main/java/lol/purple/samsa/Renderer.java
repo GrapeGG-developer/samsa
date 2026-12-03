@@ -6,7 +6,6 @@ import android.opengl.GLSurfaceView;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
-import java.util.List;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -15,17 +14,24 @@ public class Renderer implements GLSurfaceView.Renderer {
 
     public Game game;
 
-    int progLit, progSky, progPoint, progVig;
+    int progLit, progSky, progPoint, progVig, progTex, progDigit;
     static int progCurrent;
 
-    int vaoCube, vaoDisc, vaoSamsa, vaoSphere, vaoCyl, vaoQuad;
+    int vaoCube, vaoDisc, vaoSamsa, vaoSphere, vaoCyl, vaoQuad, vaoDigit;
     int cubeN, discN, samsaN, sphereN, cylN;
     int pointVao, pointVbo;
     FloatBuffer pointData;
     static final int MAX_PARTS = 900;
 
+    static android.content.res.AssetManager assets;
+    int texWhite, texFloor, texWall, texSky, texSamsa;
+    int texTiles, texStone, texStoneWall;
+    int texMetal, texGold, texNeon, texIce, texFire;
+    int texDigits;
+
     float[] proj = new float[16];
     float[] view = new float[16];
+    float camX = 0, camZ = 0;
 
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig cfg) {
@@ -36,6 +42,8 @@ public class Renderer implements GLSurfaceView.Renderer {
         progSky = compile(V_SKY, F_SKY);
         progPoint = compile(V_POINT, F_POINT);
         progVig = compile(V_SKY, F_VIG);
+        progTex = compile(V_LIT, F_TEX);
+        progDigit = compile(V_LIT, F_DIGIT);
 
         float[] c = cubeVerts();
         vaoCube = buildMesh(c);
@@ -52,8 +60,8 @@ public class Renderer implements GLSurfaceView.Renderer {
         float[] cy = cylVerts(28);
         vaoCyl = buildMesh(cy);
         cylN = cy.length / 9;
-        float[] q = quadVerts();
-        vaoQuad = buildMesh(q);
+        vaoQuad = buildMesh(quadVerts());
+        vaoDigit = buildMesh(digitQuadVerts());
 
         pointData = ByteBuffer.allocateDirect(MAX_PARTS * 7 * 4)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -73,47 +81,117 @@ public class Renderer implements GLSurfaceView.Renderer {
         GLES30.glEnableVertexAttribArray(2);
         GLES30.glVertexAttribPointer(2, 1, GLES30.GL_FLOAT, false, 28, 24);
         GLES30.glBindVertexArray(0);
+
+        android.graphics.Bitmap wb = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+        wb.setPixel(0, 0, 0xFFFFFFFF);
+        texWhite = makeTex(wb, false);
+        wb.recycle();
+        texFloor = loadTex("floor.png", true);
+        texWall = loadTex("wall.png", true);
+        texSky = loadTex("sky.png", false);
+        texSamsa = loadTex("samsa.png", true);
+        texTiles = loadTex("tiles.png", true);
+        texStone = loadTex("stone_floor.png", true);
+        texStoneWall = loadTex("stone_wall.png", true);
+        texMetal = loadTex("metal.png", true);
+        texGold = loadTex("gold.png", true);
+        texNeon = loadTex("neon.png", true);
+        texIce = loadTex("ice.png", true);
+        texFire = loadTex("fire.png", true);
+        texDigits = makeDigitsAtlas();
+    }
+
+    int makeDigitsAtlas() {
+        int W = 528, H = 48;
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
+        android.graphics.Paint pt = new android.graphics.Paint();
+        pt.setColor(0xFFFFFFFF);
+        pt.setTextSize(40);
+        pt.setFakeBoldText(true);
+        pt.setAntiAlias(true);
+        pt.setTextAlign(android.graphics.Paint.Align.CENTER);
+        pt.setShadowLayer(6, 0, 0, 0xFFFFFFFF);
+        for (int i = 0; i <= 10; i++) {
+            String ch = i == 10 ? "!" : String.valueOf(i);
+            cv.drawText(ch, i * 48f + 24f, 38f, pt);
+        }
+        int id = makeTex(bmp, false);
+        bmp.recycle();
+        return id;
+    }
+
+    int makeTex(android.graphics.Bitmap bmp, boolean repeat) {
+        int[] id = new int[1];
+        GLES30.glGenTextures(1, id, 0);
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id[0]);
+        android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0);
+        int wrap = repeat ? GLES30.GL_MIRRORED_REPEAT : GLES30.GL_CLAMP_TO_EDGE;
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, wrap);
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, wrap);
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR);
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR);
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D);
+        return id[0];
+    }
+
+    int loadTex(String name, boolean repeat) {
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = 2;
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(
+                    assets.open("textures/" + name), null, o);
+            if (bmp == null) return texWhite;
+            int id = makeTex(bmp, repeat);
+            bmp.recycle();
+            return id;
+        } catch (Exception e) {
+            return texWhite;
+        }
+    }
+
+    int skinTex() {
+        String s = game == null ? "classic" : game.wskin;
+        if (s.equals("gold")) return texGold;
+        if (s.equals("neon")) return texNeon;
+        if (s.equals("ice")) return texIce;
+        if (s.equals("fire")) return texFire;
+        return texMetal;
     }
 
     @Override
     public void onSurfaceChanged(GL10 gl, int w, int h) {
         GLES30.glViewport(0, 0, w, h);
-        perspective(proj, 68f, (float) w / Math.max(1, h), 0.08f, 140f);
+        perspective(proj, 55f, (float) w / Math.max(1, h), 0.5f, 140f);
     }
 
     @Override
     public void onDrawFrame(GL10 gl) {
         if (game != null) game.update(0.016f);
 
-        // камера от первого лица
-        float bob = game != null ? (float) Math.sin(game.bobPhase) * 0.045f : 0;
+        // камера сверху как в Brotato: плавно следует за игроком
+        if (game != null) {
+            camX += (game.px - camX) * 0.10f;
+            camZ += (game.pz - camZ) * 0.10f;
+        }
         float shake = game != null ? game.shake : 0;
-        float ex = game.px + (float) Math.sin(System.currentTimeMillis() * 0.05) * shake * 0.22f;
-        float ey = (game != null ? game.eyeY : 1.62f) + bob;
-        float ez = game.pz + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.22f;
-        float yaw = game != null ? game.yaw : 0;
-        float pitch = game != null ? game.pitch : 0;
-        float cp = (float) Math.cos(pitch);
-        float fx = (float) Math.sin(yaw) * cp;
-        float fy = (float) Math.sin(pitch);
-        float fz = (float) Math.cos(yaw) * cp;
-        lookAt(view, ex, ey, ez, ex + fx, ey + fy, ez + fz, 0, 1, 0);
+        float ex = camX + (float) Math.sin(System.currentTimeMillis() * 0.05) * shake * 0.3f;
+        float ey = 17.5f;
+        float ez = camZ + 9.8f + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.3f;
+        lookAt(view, ex, ey, ez, camX, 0, camZ - 1.2f, 0, 1, 0);
 
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT | GLES30.GL_DEPTH_BUFFER_BIT);
         drawSky();
 
         float[] vp = multiply(proj, view);
-
-        // тарелка
         setLit(vp);
-        float[] plate = identity();
-        scale(plate, 1.18f, 1, 1.18f);
-        drawMesh(vaoDisc, discN, vp, plate, 1, 1, 1, 0, 0, 1, ex, ey, ez);
-
-        if (game != null) drawWorld(vp, ex, ey, ez);
-
+        drawMap(vp, ex, ey, ez);
+        if (game != null) {
+            drawWorld(vp, ex, ey, ez);
+            drawPlayer(vp, ex, ey, ez);
+        }
         drawParticles(vp);
-        if (game != null && game.running && !game.dead) drawViewModel();
+        if (game != null) drawDmgNums(vp, ex, ey, ez);
         drawVignette();
     }
 
@@ -122,50 +200,96 @@ public class Renderer implements GLSurfaceView.Renderer {
         progCurrent = progLit;
     }
 
+    // ---------- карта: пол, стена, препятствия ----------
+
+    void drawMap(float[] vp, float ex, float ey, float ez) {
+        int floorTex, wallTex;
+        float fr = 1, fg = 1, fb = 1;
+        if (game != null && game.mapId == 1) {
+            floorTex = texStone;
+            wallTex = texStoneWall;
+            fr = fg = fb = 0.95f;
+        } else if (game != null && game.mapId == 2) {
+            floorTex = texFloor;
+            wallTex = texWall;
+        } else {
+            floorTex = texTiles;
+            wallTex = texWall;
+            fr = 1.05f; fb = 0.95f;
+        }
+        float[] floor = identity();
+        scale(floor, 15.4f, 1, 15.4f);
+        drawMeshTex(vaoDisc, discN, vp, floor, fr, fg, fb, 0, 0, 0.15f, floorTex, ex, ey, ez);
+
+        float[] wall = trs(0, 1.7f, 0, 0, 1);
+        scale(wall, 27.6f, 3.4f, 27.6f);
+        drawMeshTex(vaoCyl, cylN, vp, wall, 0.92f, 0.9f, 1f, 0.18f, 1, 0.22f, wallTex, ex, ey, ez);
+
+        if (game != null) {
+            for (Game.Obst o : game.obsts) {
+                if (o.shape == 1) {
+                    float[] m = trs(o.x, o.sy / 2, o.z, 0, 1);
+                    scale(m, o.sx * 2, o.sy, o.sz * 2);
+                    drawMeshTex(vaoCyl, cylN, vp, m, 1, 1, 1, 0.12f, 1, 0.3f, wallTex, ex, ey, ez);
+                } else {
+                    float[] m = trs(o.x, o.sy / 2, o.z, 0.4f, 1);
+                    scale(m, o.sx, o.sy, o.sz);
+                    drawMeshTex(vaoCube, cubeN, vp, m, 1, 1, 1, 0.1f, 1, 0.35f, wallTex, ex, ey, ez);
+                }
+            }
+        }
+    }
+
+    // ---------- мир ----------
+
     void drawWorld(float[] vp, float ex, float ey, float ez) {
-        // тени
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
         GLES30.glDepthMask(false);
-        drawMesh(vaoDisc, discN, vp, shadowMat(game.px, game.pz, 0.8f), 0.05f, 0.03f, 0.08f, 0, 0, 0, ex, ey, ez);
         for (Game.Samsa s : game.samsas) {
-            drawMesh(vaoDisc, discN, vp, shadowMat(s.x, s.z, s.rad * 1.3f), 0.05f, 0.03f, 0.08f, 0, 0, 0, ex, ey, ez);
+            drawMesh(vaoDisc, discN, vp, shadowMat(s.x, s.z, s.rad * 1.25f), 0.05f, 0.03f, 0.08f, 0, 0, 0, ex, ey, ez);
         }
         GLES30.glDepthMask(true);
         GLES30.glDisable(GLES30.GL_BLEND);
 
+        // монеты: вращение + покачивание
+        long t = System.currentTimeMillis();
+        int ci = 0;
+        for (Game.Coin c : game.coins) {
+            float bob = (float) Math.sin(t * 0.004 + ci) * 0.09f;
+            float[] m = trs(c.x, c.y + bob, c.z, (float) (t * 0.0025), 0.26f);
+            scale(m, 1, 0.3f, 1);
+            drawMesh(vaoCyl, cylN, vp, m, 1f, 0.82f, 0.25f, 0.55f, 0, 0, ex, ey, ez);
+            ci++;
+        }
+
         // самсы
         for (Game.Samsa s : game.samsas) drawSamsa(vp, s, ex, ey, ez);
 
-        // монеты
-        for (Game.Coin c : game.coins) {
-            float[] m = trs(c.x, c.y, c.z, (float) (System.currentTimeMillis() * 0.003), 0.24f);
-            scale(m, 1, 0.3f, 1);
-            drawMesh(vaoCyl, cylN, vp, m, 1f, 0.82f, 0.25f, 0.35f, 0, 0, ex, ey, ez);
+        // пули
+        GLES30.glEnable(GLES30.GL_BLEND);
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
+        for (Game.Bullet b : game.bullets) {
+            float ang = (float) Math.atan2(b.vx, b.vz);
+            float[] m = trs(b.x, b.y, b.z, ang, 1);
+            scale(m, b.size * 0.85f, b.size * 0.85f, b.size * 3.1f);
+            drawMesh(vaoSphere, sphereN, vp, m, b.r, b.g, b.b, 1.2f, 0, 0, ex, ey, ez);
+            float[] halo = trs(b.x, b.y, b.z, 0, 1);
+            scale(halo, b.size * 2.1f, b.size * 2.1f, b.size * 2.1f);
+            drawMesh(vaoSphere, sphereN, vp, halo, b.r, b.g, b.b, 0.9f, 0, 0, ex, ey, ez);
         }
-
-        // трассеры
-        if (!game.tracers.isEmpty()) {
-            pointData.clear();
-            int n = 0;
-            for (Game.Tracer t : game.tracers) {
-                for (int i = 0; i < 4 && n < MAX_PARTS; i++, n++) {
-                    float f = i / 3f;
-                    pointData.put(t.x0 + (t.x1 - t.x0) * f).put(t.y0 + (t.y1 - t.y0) * f).put(t.z0 + (t.z1 - t.z0) * f)
-                            .put(1f).put(0.9f).put(0.55f).put(22f * t.life);
-                }
-            }
-            if (n > 0) drawPoints(vp, n);
-        }
+        GLES30.glDisable(GLES30.GL_BLEND);
     }
 
     float[] shadowMat(float x, float z, float rad) {
-        float[] m = trs(x, 0.02f, z, 0, rad);
-        return m;
+        return trs(x, 0.02f, z, 0, rad);
     }
 
     void drawSamsa(float[] vp, Game.Samsa s, float ex, float ey, float ez) {
-        float bounce = (float) Math.abs(Math.sin(s.hop)) * 0.42f;
+        // прыжок-качание + squash & stretch
+        float hopSin = (float) Math.sin(s.hop);
+        float bounce = Math.abs(hopSin) * 0.34f;
+        float squash = hopSin * 0.08f;
         float flash = Math.max(0, s.flash);
         float r = 0.93f + flash * 0.5f;
         float g = 0.63f - flash * 0.32f;
@@ -174,85 +298,98 @@ public class Renderer implements GLSurfaceView.Renderer {
         if (s.type == 2) { r = 0.72f; g = 0.5f; b = 0.22f; }
         if (s.type == 3) { r = 1f; g = 0.85f; b = 0.3f; }
         if (s.type == 4) { r = 0.85f; g = 0.3f; b = 0.5f; }
-        float[] m = trs(s.x, bounce + s.rad * 0.5f, s.z, s.rot, s.rad);
-        scale(m, 1, 0.9f, 1);
-        drawMesh(vaoSamsa, samsaN, vp, m, r, g, b, s.type == 3 ? 0.35f : 0.04f, 1, 0, ex, ey, ez);
-        // глаза (смотрят на игрока)
-        float dx = ex - s.x, dz = ez - s.z;
-        float dl = (float) Math.sqrt(dx * dx + dz * dz) + 0.001f;
-        float ux = dx / dl, uz = dz / dl;
+
+        float[] m = trs(s.x, bounce, s.z, s.rot, s.rad);
+        scale(m, 1 + squash, 0.92f - squash, 1 + squash);
+        drawMeshTex(vaoSamsa, samsaN, vp, m, r, g, b, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
+
+        // глаза смотрят НАВЕРХ, к камере
+        float camA = (float) Math.atan2(ex - s.x, ez - s.z);
+        float ux = (float) Math.sin(camA), uz = (float) Math.cos(camA);
         float sx = -uz, sz = ux;
+        float eyeY = bounce + s.rad * 1.02f;
         for (int side = -1; side <= 1; side += 2) {
-            float eX = s.x + ux * s.rad * 0.55f + sx * side * s.rad * 0.34f;
-            float eZ = s.z + uz * s.rad * 0.55f + sz * side * s.rad * 0.34f;
-            float eY = bounce + s.rad * 1.02f;
-            drawMesh(vaoSphere, sphereN, vp, trs(eX, eY, eZ, 0, s.rad * 0.17f), 0.07f, 0.04f, 0.05f, 0, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(eX + ux * s.rad * 0.1f, eY + s.rad * 0.13f, eZ + uz * s.rad * 0.1f, 0, s.rad * 0.05f), 1f, 1f, 1f, 0.4f, 0, 0, ex, ey, ez);
+            float eX = s.x + ux * s.rad * 0.5f + sx * side * s.rad * 0.3f;
+            float eZ = s.z + uz * s.rad * 0.5f + sz * side * s.rad * 0.3f;
+            drawMesh(vaoSphere, sphereN, vp, trs(eX, eyeY, eZ, 0, s.rad * 0.19f), 0.97f, 0.95f, 0.92f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(eX + ux * s.rad * 0.11f, eyeY + s.rad * 0.14f, eZ + uz * s.rad * 0.11f, 0, s.rad * 0.075f), 0.06f, 0.04f, 0.05f, 0, 0, 0, ex, ey, ez);
         }
-        if (s.type == 4 && s.hp < s.hpMax) {
-            float frac = s.hp / s.hpMax;
-            float[] bar = trs(s.x, bounce + s.rad * 2.1f, s.z, 0, 1);
-            scale(bar, 1.8f * frac, 0.09f, 0.09f);
-            drawMesh(vaoCube, cubeN, vp, bar, 0.95f, 0.25f, 0.35f, 0.4f, 0, 0, ex, ey, ez);
+
+        // полоса жизни при стрельбе
+        if (s.hp < s.hpMax && s.hp > 0) {
+            float frac = Math.max(0.02f, s.hp / s.hpMax);
+            float topY = bounce + s.rad * 2.15f;
+            float[] bg = trs(s.x, topY, s.z, 0, 1);
+            scale(bg, 1.45f, 0.05f, 0.2f);
+            drawMesh(vaoCube, cubeN, vp, bg, 0.1f, 0.07f, 0.12f, 0.2f, 0, 0, ex, ey, ez);
+            float[] fl = trs(s.x - 1.45f * (1 - frac) / 2, topY + 0.035f, s.z, 0, 1);
+            scale(fl, 1.45f * frac, 0.055f, 0.16f);
+            float hr = 0.95f - frac * 0.65f, hg = 0.3f + frac * 0.6f;
+            drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.25f, 0.5f, 0, 0, ex, ey, ez);
         }
     }
 
-    // ---------- вид от первого лица: оружие в руках ----------
+    // ---------- игрок (повар) ----------
 
-    void drawViewModel() {
-        GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT);
-        float[] pvm = new float[16];
-        float aspect = proj[5] / proj[0];
-        perspective(pvm, 58f, aspect, 0.05f, 20f);
-        float[] vv = identity();
+    void drawPlayer(float[] vp, float ex, float ey, float ez) {
+        float ang = game.aimAngle;
+        float walk = (float) Math.sin(game.bobPhase);
+        drawMesh(vaoDisc, discN, vp, shadowMat(game.px, game.pz, 0.85f), 0.05f, 0.03f, 0.08f, 0, 0, 0, ex, ey, ez);
 
-        float kick = game.viewKick;
-        float sway = (float) Math.sin(game.bobPhase) * 0.012f;
-        float swayY = (float) Math.abs(Math.cos(game.bobPhase * 0.5)) * 0.01f;
-        float ox = 0.30f + sway, oy = -0.26f + swayY - kick * 0.03f, oz = -0.52f + kick * 0.06f;
+        // ноги
+        for (int side = -1; side <= 1; side += 2) {
+            float lx = game.px + (float) Math.cos(ang) * side * 0.17f;
+            float lz = game.pz - (float) Math.sin(ang) * side * 0.17f;
+            float[] lm = trs(lx, 0.32f + Math.abs(walk) * 0.03f, lz, ang, 1);
+            rotateX(lm, walk * side * 0.5f);
+            scale(lm, 0.15f, 0.4f, 0.15f);
+            drawMesh(vaoCyl, cylN, vp, lm, 0.28f, 0.22f, 0.3f, 0, 0, 0, ex, ey, ez);
+        }
 
-        int skin = Game.skinColor(game.wskin);
-        float sr = ((skin >> 16) & 0xFF) / 255f;
-        float sg = ((skin >> 8) & 0xFF) / 255f;
-        float sb2 = (skin & 0xFF) / 255f;
+        // тело (китель повара)
+        float[] body = trs(game.px, 0.78f + Math.abs(walk) * 0.03f, game.pz, ang, 1);
+        scale(body, 0.62f, 0.62f, 0.62f);
+        drawMesh(vaoCyl, cylN, vp, body, 0.94f, 0.92f, 0.98f, 0.06f, 0, 0, ex, ey, ez);
 
-        float[] vp = multiply(pvm, vv);
-        setLit(vp);
-        float ex = 0, ey = 0, ez = 0;
+        // голова
+        drawMesh(vaoSphere, sphereN, vp, trs(game.px, 1.32f, game.pz, 0, 0.3f), 0.98f, 0.8f, 0.62f, 0.06f, 0, 0, ex, ey, ez);
 
+        // колпак
+        float[] hat = trs(game.px, 1.56f, game.pz, 0, 1);
+        scale(hat, 0.36f, 0.2f, 0.36f);
+        drawMesh(vaoCyl, cylN, vp, hat, 0.97f, 0.96f, 1f, 0.08f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(game.px, 1.68f, game.pz, 0, 0.19f), 0.97f, 0.96f, 1f, 0.08f, 0, 0, ex, ey, ez);
+
+        // оружие в руках, направлено на цель
+        int stx = skinTex();
         String w = game.weapon;
-        // рука-держатель
-        drawMesh(vaoCyl, cylN, vp, compose(ox + 0.02f, oy - 0.16f, oz + 0.12f, -1.2f, 0.25f, 0.055f, 0.34f, 0.055f),
-                0.55f, 0.42f, 0.34f, 0, 0, 0, ex, ey, ez);
-
+        float wx = game.px + (float) Math.sin(ang) * 0.62f;
+        float wz = game.pz + (float) Math.cos(ang) * 0.62f;
+        float kick = game.viewKick * 0.1f;
         if (w.equals("spoon")) {
-            drawMesh(vaoCyl, cylN, vp, compose(ox, oy, oz, -1.45f, 0, 0.035f, 0.52f, 0.035f), sr, sg, sb2, 0.12f, 0, 0, ex, ey, ez);
-            float[] bowl = compose(ox - 0.03f, oy + 0.19f, oz - 0.16f, -1.45f, 0, 0.085f, 0.16f, 0.11f);
-            drawMesh(vaoSphere, sphereN, vp, bowl, sr, sg, sb2, 0.18f, 0, 0, ex, ey, ez);
+            drawMeshTex(vaoCyl, cylN, vp, compose(wx, 1.02f, wz, -1.5708f, ang, 0.075f, 0.8f + kick, 0.075f), 0.8f, 0.8f, 0.85f, 0.15f, 1, 3f, stx, ex, ey, ez);
+            drawMeshTex(vaoSphere, sphereN, vp, compose(wx + (float) Math.sin(ang) * 0.42f, 1.02f, wz + (float) Math.cos(ang) * 0.42f, 0, ang, 0.17f, 0.1f, 0.24f), 0.8f, 0.8f, 0.85f, 0.2f, 1, 3f, stx, ex, ey, ez);
         } else if (w.equals("samsagun")) {
-            drawMesh(vaoCube, cubeN, vp, compose(ox, oy, oz, 0, 0, 0.13f, 0.12f, 0.34f), sr, sg, sb2, 0.12f, 0, 0, ex, ey, ez);
-            drawMesh(vaoCyl, cylN, vp, compose(ox, oy + 0.03f, oz - 0.3f, -1.5708f, 0, 0.05f, 0.3f, 0.05f), 0.35f, 0.32f, 0.38f, 0.1f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSamsa, samsaN, vp, compose(ox, oy + 0.17f, oz - 0.05f, 0, 1f, 0.11f, 0.11f, 0.11f), 0.93f, 0.63f, 0.26f, 0.15f, 1, 0, ex, ey, ez);
+            drawMeshTex(vaoCube, cubeN, vp, compose(wx, 1.02f, wz, 0, ang, 0.2f, 0.2f, 0.62f + kick), 0.8f, 0.8f, 0.85f, 0.15f, 1, 3f, stx, ex, ey, ez);
+            drawMeshTex(vaoSamsa, samsaN, vp, compose(wx, 1.22f, wz, 0, ang, 0.16f, 0.16f, 0.16f), 0.93f, 0.63f, 0.26f, 0.2f, 1, 4f, texSamsa, ex, ey, ez);
         } else if (w.equals("dough")) {
-            drawMesh(vaoCyl, cylN, vp, compose(ox, oy, oz, -1.45f, 0, 0.085f, 0.55f, 0.085f), sr, sg, sb2, 0.1f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, compose(ox + 0.02f, oy + 0.14f, oz + 0.1f, 0, 0, 0.11f, 0.11f, 0.11f), 0.95f, 0.87f, 0.62f, 0.12f, 1, 0, ex, ey, ez);
+            drawMeshTex(vaoCyl, cylN, vp, compose(wx, 1.02f, wz, -1.5708f, ang, 0.13f, 0.7f + kick, 0.13f), 0.8f, 0.8f, 0.85f, 0.15f, 1, 3f, stx, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, compose(wx + (float) Math.sin(ang) * 0.4f, 1.02f, wz + (float) Math.cos(ang) * 0.4f, 0, ang, 0.16f, 0.16f, 0.16f), 0.95f, 0.87f, 0.62f, 0.15f, 1, 0, ex, ey, ez);
         } else if (w.equals("minigun")) {
             for (int i = 0; i < 4; i++) {
                 double a = Math.PI / 2 * i;
-                drawMesh(vaoCyl, cylN, vp,
-                        compose(ox + (float) Math.cos(a) * 0.055f, oy + 0.04f + (float) Math.sin(a) * 0.055f, oz - 0.22f, -1.5708f, 0, 0.032f, 0.42f, 0.032f),
-                        sr, sg, sb2, 0.12f, 0, 0, ex, ey, ez);
+                drawMeshTex(vaoCyl, cylN, vp,
+                        compose(wx + (float) Math.cos(a) * 0.09f, 1.02f + (float) Math.sin(a) * 0.09f, wz, -1.5708f, ang, 0.055f, 0.9f + kick, 0.055f),
+                        0.8f, 0.8f, 0.85f, 0.15f, 1, 3f, stx, ex, ey, ez);
             }
-            drawMesh(vaoCube, cubeN, vp, compose(ox, oy, oz + 0.12f, 0, 0, 0.14f, 0.13f, 0.2f), 0.3f, 0.3f, 0.36f, 0.08f, 0, 0, ex, ey, ez);
         } else {
             // вилка
-            drawMesh(vaoCyl, cylN, vp, compose(ox, oy, oz, -1.42f, 0, 0.032f, 0.5f, 0.032f), sr, sg, sb2, 0.14f, 0, 0, ex, ey, ez);
-            drawMesh(vaoCube, cubeN, vp, compose(ox, oy + 0.155f, oz - 0.115f, -1.42f, 0, 0.075f, 0.028f, 0.1f), sr, sg, sb2, 0.14f, 0, 0, ex, ey, ez);
+            drawMeshTex(vaoCyl, cylN, vp, compose(wx, 1.02f, wz, -1.5708f, ang, 0.06f, 0.85f + kick, 0.06f), 0.8f, 0.8f, 0.85f, 0.18f, 1, 3f, stx, ex, ey, ez);
             for (int i = -1; i <= 1; i++) {
-                if (i == 0) continue;
-                drawMesh(vaoCyl, cylN, vp, compose(ox + i * 0.035f, oy + 0.235f, oz - 0.175f, -1.42f, 0, 0.011f, 0.16f, 0.011f), sr, sg, sb2, 0.2f, 0, 0, ex, ey, ez);
+                float ox2 = (float) Math.cos(ang) * i * 0.07f;
+                float oz2 = -(float) Math.sin(ang) * i * 0.07f;
+                drawMeshTex(vaoCyl, cylN, vp, compose(wx + (float) Math.sin(ang) * 0.32f + ox2, 1.02f, wz + (float) Math.cos(ang) * 0.32f + oz2, -1.5708f, ang, 0.023f, 0.3f, 0.023f), 0.8f, 0.8f, 0.85f, 0.25f, 1, 3f, stx, ex, ey, ez);
             }
-            drawMesh(vaoCyl, cylN, vp, compose(ox, oy + 0.235f, oz - 0.175f, -1.42f, 0, 0.011f, 0.16f, 0.011f), sr, sg, sb2, 0.2f, 0, 0, ex, ey, ez);
         }
 
         // вспышка выстрела
@@ -260,10 +397,11 @@ public class Renderer implements GLSurfaceView.Renderer {
             float mz = game.muzzleT;
             GLES30.glEnable(GLES30.GL_BLEND);
             GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
-            drawMesh(vaoSphere, sphereN, vp, compose(ox, oy + 0.04f, oz - 0.62f, 0, 0, 0.14f * mz + 0.05f, 0.14f * mz + 0.05f, 0.14f * mz + 0.05f), 1f, 0.85f, 0.4f, 0.9f, 0, 0, ex, ey, ez);
+            float mx = game.px + (float) Math.sin(ang) * 1.05f;
+            float mz2 = game.pz + (float) Math.cos(ang) * 1.05f;
+            drawMesh(vaoSphere, sphereN, vp, trs(mx, 1.02f, mz2, 0, 0.16f * mz + 0.05f), 1f, 0.85f, 0.4f, 1.1f, 0, 0, ex, ey, ez);
             GLES30.glDisable(GLES30.GL_BLEND);
         }
-        GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT);
     }
 
     static float[] compose(float x, float y, float z, float rotX, float rotY, float sx, float sy, float sz) {
@@ -273,10 +411,56 @@ public class Renderer implements GLSurfaceView.Renderer {
         return m;
     }
 
+    // ---------- цифры урона (живой 3D UI) ----------
+
+    void drawDmgNums(float[] vp, float ex, float ey, float ez) {
+        if (game.dmgNums.isEmpty()) return;
+        GLES30.glEnable(GLES30.GL_BLEND);
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
+        GLES30.glDepthMask(false);
+        GLES30.glUseProgram(progDigit);
+        progCurrent = progDigit;
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texDigits);
+        GLES30.glUniform1i(loc("uDigits"), 0);
+        for (Game.DmgNum dn : game.dmgNums) {
+            String s = ((int) dn.val) + (dn.crit ? "!" : "");
+            float alpha = Math.min(1f, dn.life * 2.4f);
+            float pop = 1f + Math.max(0, dn.life - 0.72f) * 3.2f;
+            int len = s.length();
+            for (int i = 0; i < len; i++) {
+                char ch = s.charAt(i);
+                int d = ch == '!' ? 10 : ch - '0';
+                float ox = (i - (len - 1) / 2f) * 0.42f * pop;
+                float[] m = trs(dn.x + ox, dn.y, dn.z, 0, 1);
+                rotateX(m, -0.562f);
+                scale(m, 0.44f * pop, 1, 0.62f * pop);
+                float[] mvp = multiply(vp, m);
+                GLES30.glUniformMatrix4fv(loc("uMVP"), 1, false, mvp, 0);
+                GLES30.glUniformMatrix4fv(loc("uModel"), 1, false, m, 0);
+                GLES30.glUniform3f(loc("uColor"), dn.crit ? 1f : 1f, dn.crit ? 0.82f : 1f, dn.crit ? 0.25f : 1f);
+                GLES30.glUniform1f(loc("uEmissive"), 0.9f);
+                GLES30.glUniform1f(loc("uDigit"), d);
+                GLES30.glUniform1f(loc("uAlpha"), alpha);
+                GLES30.glUniform3f(loc("uCam"), ex, ey, ez);
+                GLES30.glBindVertexArray(vaoDigit);
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6);
+                GLES30.glBindVertexArray(0);
+            }
+        }
+        GLES30.glDepthMask(true);
+        GLES30.glDisable(GLES30.GL_BLEND);
+    }
+
+    // ---------- небо, виньетка, частицы ----------
+
     void drawSky() {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST);
         GLES30.glUseProgram(progSky);
         progCurrent = progSky;
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texSky);
+        GLES30.glUniform1i(loc("uTexSky"), 0);
         GLES30.glBindVertexArray(vaoQuad);
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6);
         GLES30.glBindVertexArray(0);
@@ -298,7 +482,7 @@ public class Renderer implements GLSurfaceView.Renderer {
 
     void drawParticles(float[] vp) {
         if (game == null || game.parts.isEmpty()) return;
-        List<Game.Part> parts = game.parts;
+        java.util.List<Game.Part> parts = game.parts;
         int n = Math.min(parts.size(), MAX_PARTS);
         pointData.clear();
         for (int i = 0; i < n; i++) {
@@ -326,6 +510,31 @@ public class Renderer implements GLSurfaceView.Renderer {
         GLES30.glDisable(GLES30.GL_BLEND);
     }
 
+    // ---------- отрисовка мешей ----------
+
+    void drawMeshTex(int vao, int count, float[] vp, float[] model,
+                  float r, float g, float b, float emissive, float uvMode, float uvScale,
+                  int texId, float camX, float camY, float camZ) {
+        float[] mvp = multiply(vp, model);
+        GLES30.glUseProgram(progTex);
+        progCurrent = progTex;
+        GLES30.glUniformMatrix4fv(loc("uMVP"), 1, false, mvp, 0);
+        GLES30.glUniformMatrix4fv(loc("uModel"), 1, false, model, 0);
+        GLES30.glUniform3f(loc("uColor"), r, g, b);
+        GLES30.glUniform1f(loc("uEmissive"), emissive);
+        GLES30.glUniform1f(loc("uUvMode"), uvMode);
+        GLES30.glUniform1f(loc("uUvScale"), uvScale);
+        GLES30.glUniform3f(loc("uCam"), camX, camY, camZ);
+        GLES30.glUniform3f(loc("uFog"), 0.14f, 0.1f, 0.19f);
+        GLES30.glUniform1f(loc("uFogD"), 0.006f);
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId);
+        GLES30.glUniform1i(loc("uTex"), 0);
+        GLES30.glBindVertexArray(vao);
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, count);
+        GLES30.glBindVertexArray(0);
+    }
+
     void drawMesh(int vao, int count, float[] vp, float[] model,
                   float r, float g, float b, float emissive, float sesame, float plate,
                   float camX, float camY, float camZ) {
@@ -350,6 +559,8 @@ public class Renderer implements GLSurfaceView.Renderer {
         return GLES30.glGetUniformLocation(progCurrent, name);
     }
 
+    // ---------- шейдеры ----------
+
     static final String V_LIT =
             "#version 300 es\n" +
             "layout(location=0) in vec3 aPos;\n" +
@@ -366,10 +577,9 @@ public class Renderer implements GLSurfaceView.Renderer {
             "precision mediump float;\n" +
             "in vec3 vNor; in vec3 vCol; in vec3 vWorld;\n" +
             "uniform vec3 uColor; uniform vec3 uCam; uniform float uEmissive;\n" +
-            "uniform float uSesame; uniform float uPlate; uniform float uTime;\n" +
+            "uniform float uSesame; uniform float uPlate;\n" +
             "uniform vec3 uFog; uniform float uFogD;\n" +
             "out vec4 frag;\n" +
-            "float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }\n" +
             "void main(){\n" +
             " vec3 N = normalize(vNor);\n" +
             " vec3 L = normalize(vec3(0.45,0.85,0.35));\n" +
@@ -379,31 +589,57 @@ public class Renderer implements GLSurfaceView.Renderer {
             " float spec = pow(max(dot(N,H),0.0), 46.0);\n" +
             " float fres = pow(1.0-max(dot(N,V),0.0), 2.6);\n" +
             " vec3 base = uColor * vCol;\n" +
-            " if(uSesame>0.5){\n" +
-            "   float h = hash(floor(vWorld.xz*9.0)+floor(vWorld.yy*9.0));\n" +
-            "   if(h>0.78) base = mix(base, vec3(0.97,0.93,0.8), 0.9);\n" +
-            "   base *= 1.0 + 0.09*sin(vWorld.x*5.0+vWorld.z*4.0);\n" +
-            "   base = mix(base, vec3(0.55,0.72,0.3), smoothstep(0.4,0.5,abs(sin(vWorld.y*9.0)))*0.12);\n" +
-            " }\n" +
-            " if(uPlate>0.5){\n" +
-            "   float r = length(vWorld.xz);\n" +
-            "   float ring = sin(r*2.4)*0.5+0.5;\n" +
-            "   float ang = atan(vWorld.z, vWorld.x);\n" +
-            "   float orn = sin(ang*22.0 + sin(r*3.0)*2.0)*0.5+0.5;\n" +
-            "   vec3 white = vec3(0.94,0.95,0.99);\n" +
-            "   vec3 blue = vec3(0.15,0.36,0.6);\n" +
-            "   vec3 green = vec3(0.2,0.52,0.4);\n" +
-            "   vec3 pat = white;\n" +
-            "   pat = mix(pat, blue, smoothstep(0.72,0.95,orn)*smoothstep(0.35,0.95,ring));\n" +
-            "   pat = mix(pat, green, smoothstep(0.45,0.55,abs(sin(r*4.5)))*0.22);\n" +
-            "   pat = mix(pat, white, smoothstep(2.6,1.2,r));\n" +
-            "   base = pat;\n" +
-            "   if(r>10.6) base = mix(pat, vec3(0.22,0.17,0.27), smoothstep(10.6,11.6,r));\n" +
-            " }\n" +
             " vec3 col = base*(0.36+0.7*diff) + vec3(1.0)*spec*0.5 + vec3(0.72,0.58,1.0)*fres*0.32 + base*uEmissive;\n" +
             " float fog = 1.0 - exp(-uFogD*length(uCam - vWorld));\n" +
             " col = mix(col, uFog, clamp(fog,0.0,0.8));\n" +
             " frag = vec4(col, 1.0);\n" +
+            "}";
+
+    static final String F_TEX =
+            "#version 300 es\n" +
+            "precision mediump float;\n" +
+            "precision mediump sampler2D;\n" +
+            "in vec3 vNor; in vec3 vCol; in vec3 vWorld;\n" +
+            "uniform vec3 uColor; uniform vec3 uCam; uniform float uEmissive;\n" +
+            "uniform float uUvMode; uniform float uUvScale;\n" +
+            "uniform vec3 uFog; uniform float uFogD; uniform sampler2D uTex;\n" +
+            "out vec4 frag;\n" +
+            "vec4 triplanar(vec3 N){\n" +
+            " vec3 an = abs(N);\n" +
+            " vec3 w = an / (an.x + an.y + an.z + 0.001);\n" +
+            " vec4 t = texture(uTex, vWorld.zy * uUvScale) * w.x\n" +
+            "        + texture(uTex, vWorld.xz * uUvScale) * w.y\n" +
+            "        + texture(uTex, vWorld.xy * uUvScale) * w.z;\n" +
+            " return t;\n" +
+            "}\n" +
+            "void main(){\n" +
+            " vec3 N = normalize(vNor);\n" +
+            " vec3 L = normalize(vec3(0.45,0.85,0.35));\n" +
+            " vec3 V = normalize(uCam - vWorld);\n" +
+            " float diff = max(dot(N,L),0.0);\n" +
+            " vec3 H = normalize(L+V);\n" +
+            " float spec = pow(max(dot(N,H),0.0), 46.0);\n" +
+            " float fres = pow(1.0-max(dot(N,V),0.0), 2.6);\n" +
+            " vec4 tex = (uUvMode < 0.5) ? texture(uTex, vWorld.xz * uUvScale) : triplanar(N);\n" +
+            " vec3 base = uColor * vCol * tex.rgb;\n" +
+            " vec3 col = base*(0.36+0.7*diff) + vec3(1.0)*spec*0.5 + vec3(0.72,0.58,1.0)*fres*0.32 + base*uEmissive;\n" +
+            " float fog = 1.0 - exp(-uFogD*length(uCam - vWorld));\n" +
+            " col = mix(col, uFog, clamp(fog,0.0,0.8));\n" +
+            " frag = vec4(col, 1.0);\n" +
+            "}";
+
+    static final String F_DIGIT =
+            "#version 300 es\n" +
+            "precision mediump float;\n" +
+            "precision mediump sampler2D;\n" +
+            "in vec3 vNor; in vec3 vCol; in vec3 vWorld;\n" +
+            "uniform sampler2D uDigits; uniform float uDigit; uniform vec3 uColor;\n" +
+            "uniform float uAlpha; uniform float uEmissive; uniform vec3 uCam;\n" +
+            "out vec4 frag;\n" +
+            "void main(){\n" +
+            " vec4 t = texture(uDigits, vec2((vCol.x + uDigit) / 11.0, vCol.y));\n" +
+            " if (t.a < 0.03) discard;\n" +
+            " frag = vec4(uColor * (0.7 + 0.3 * uEmissive) * t.rgb, t.a * uAlpha);\n" +
             "}";
 
     static final String V_SKY =
@@ -415,7 +651,9 @@ public class Renderer implements GLSurfaceView.Renderer {
     static final String F_SKY =
             "#version 300 es\n" +
             "precision mediump float;\n" +
+            "precision mediump sampler2D;\n" +
             "in vec2 vUv; out vec4 frag;\n" +
+            "uniform sampler2D uTexSky;\n" +
             "void main(){\n" +
             " vec3 top = vec3(0.16,0.1,0.26);\n" +
             " vec3 mid = vec3(0.55,0.32,0.5);\n" +
@@ -424,6 +662,8 @@ public class Renderer implements GLSurfaceView.Renderer {
             " col = mix(col, top, smoothstep(0.5,1.0,vUv.y));\n" +
             " float sun = 1.0 - smoothstep(0.0,0.42,distance(vUv, vec2(0.72,0.3)));\n" +
             " col += vec3(1.0,0.8,0.5)*sun*sun*0.55;\n" +
+            " vec3 sky = texture(uTexSky, vUv).rgb;\n" +
+            " col = mix(col, sky, 0.78);\n" +
             " frag = vec4(col,1.0);\n" +
             "}";
 
@@ -536,25 +776,25 @@ public class Renderer implements GLSurfaceView.Renderer {
         return out;
     }
 
-    // самса: сглаженный треугольный «пирожок» с куполом
+    // самса: сглаженный треугольный «пирожок»-пирамида
     static float[] samsaVerts() {
-        int SEG = 56, RINGS = 16;
+        int SEG = 48, RINGS = 18;
+        float H = 1.5f;
         float[][][] pos = new float[RINGS + 1][SEG][3];
         float[][][] nor = new float[RINGS + 1][SEG][3];
         for (int r = 0; r <= RINGS; r++) {
             float v = (float) r / RINGS;
-            float y = (float) Math.sin(v * Math.PI / 2) * 0.66f;
-            float scale = (float) Math.cos(v * Math.PI / 2 * 0.85);
-            if (r == RINGS) scale = 0.14f;
+            float y = H * (float) Math.pow(v, 0.92);
+            float profile = (float) Math.pow(1 - v, 0.82) * (1 + 0.13f * (float) Math.sin(Math.PI * v));
+            if (r == RINGS) profile = 0.1f;
             for (int s = 0; s < SEG; s++) {
                 double th = Math.PI * 2 * s / SEG;
-                float rad = (float) (1.0 - 0.17 * Math.cos(3 * th));
-                pos[r][s][0] = (float) Math.cos(th) * rad * scale;
+                float rad = (float) (0.74 + 0.26 * Math.cos(3 * th)) * profile;
+                pos[r][s][0] = (float) Math.cos(th) * rad;
                 pos[r][s][1] = y;
-                pos[r][s][2] = (float) Math.sin(th) * rad * scale;
+                pos[r][s][2] = (float) Math.sin(th) * rad;
             }
         }
-        // накопление нормалей по граням
         for (int r = 0; r < RINGS; r++) {
             for (int s = 0; s < SEG; s++) {
                 int s2 = (s + 1) % SEG;
@@ -597,7 +837,7 @@ public class Renderer implements GLSurfaceView.Renderer {
         out[o++] = nRaw[0] / l;
         out[o++] = nRaw[1] / l;
         out[o++] = nRaw[2] / l;
-        float shade = 0.82f + 0.18f * (ring / 16f);
+        float shade = 0.82f + 0.18f * (ring / 18f);
         out[o++] = shade * 1.02f;
         out[o++] = shade * 0.92f;
         out[o++] = shade * 0.8f;
@@ -605,7 +845,6 @@ public class Renderer implements GLSurfaceView.Renderer {
     }
 
     static float[] cylVerts(int seg) {
-        // цилиндр вдоль Y, радиус 0.5, высота 1
         float[] out = new float[seg * 12 * 9];
         int o = 0;
         for (int i = 0; i < seg; i++) {
@@ -613,10 +852,8 @@ public class Renderer implements GLSurfaceView.Renderer {
             double a1 = Math.PI * 2 * (i + 1) / seg;
             float x0 = (float) Math.cos(a0) * 0.5f, z0 = (float) Math.sin(a0) * 0.5f;
             float x1 = (float) Math.cos(a1) * 0.5f, z1 = (float) Math.sin(a1) * 0.5f;
-            // бок
             o = quad(out, o, new float[]{x0, -0.5f, z0}, new float[]{x1, -0.5f, z1},
                     new float[]{x1, 0.5f, z1}, new float[]{x0, 0.5f, z0});
-            // крышки
             o = tri(out, o, new float[]{0, 0.5f, 0}, new float[]{x1, 0.5f, z1}, new float[]{x0, 0.5f, z0}, new float[]{0, 1, 0});
             o = tri(out, o, new float[]{0, -0.5f, 0}, new float[]{x0, -0.5f, z0}, new float[]{x1, -0.5f, z1}, new float[]{0, -1, 0});
         }
@@ -719,6 +956,16 @@ public class Renderer implements GLSurfaceView.Renderer {
                 -1, -1, 0, 0, 1, 0, 1, 1, 1,
                 1, 1, 0, 0, 1, 0, 1, 1, 1,
                 -1, 1, 0, 0, 1, 0, 1, 1, 1};
+    }
+
+    static float[] digitQuadVerts() {
+        return new float[]{
+                -0.5f, 0, -0.5f, 0, 1, 0, 0, 1, 0,
+                0.5f, 0, -0.5f, 0, 1, 0, 1, 1, 0,
+                0.5f, 0, 0.5f, 0, 1, 0, 1, 0, 0,
+                -0.5f, 0, -0.5f, 0, 1, 0, 0, 1, 0,
+                0.5f, 0, 0.5f, 0, 1, 0, 1, 0, 0,
+                -0.5f, 0, 0.5f, 0, 1, 0, 0, 0, 0};
     }
 
     // ---------- матрицы ----------

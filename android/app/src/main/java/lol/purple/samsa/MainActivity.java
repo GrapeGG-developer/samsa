@@ -44,14 +44,14 @@ public class MainActivity extends Activity {
     static final int TXT = 0xFFF4F0F9, SUB = 0xFFA79BB8;
 
     static final String REPO = "GrapeGG-developer/samsa";
-    static final String GH_TOKEN = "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";
+    static final String GH_TOKEN = ""; // репозиторий публичный — токен в коде не нужен
 
     Prefs prefs;
     Audio audio;
     Game game;
     GameView gameView;
     FrameLayout overlay;
-    LinearLayout scrMenu, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings;
+    LinearLayout scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings;
     TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, btnShock, btnFire, hudWeapon;
     View hpFill, xpFill;
     LinearLayout levelCards, deathStats, shopList, friendsList;
@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         fontBold = Typeface.createFromAsset(getAssets(), "fonts/glyde_sans_semibold.ttf");
 
         prefs = new Prefs(this);
-        audio = new Audio();
+        audio = new Audio(this);
         audio.enabled = prefs.sound();
         game = new Game();
         game.weapon = prefs.weapon();
@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
         };
 
         gameView = new GameView(this, game);
+        lol.purple.samsa.Renderer.assets = getAssets();
         FrameLayout root = new FrameLayout(this);
         root.addView(gameView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -121,6 +122,7 @@ public class MainActivity extends Activity {
 
     void buildScreens() {
         scrMenu = screen();
+        scrMap = screen();
         scrHud = screen();
         scrLevel = screen();
         scrDeath = screen();
@@ -129,6 +131,7 @@ public class MainActivity extends Activity {
         scrSettings = screen();
 
         buildMenu();
+        buildMapSelect();
         buildHud();
         buildLevel();
         buildDeath();
@@ -153,7 +156,7 @@ public class MainActivity extends Activity {
     }
 
     void showOnly(LinearLayout target) {
-        LinearLayout[] all = {scrMenu, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings};
+        LinearLayout[] all = {scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings};
         for (LinearLayout s : all) s.setVisibility(s == target ? View.VISIBLE : View.GONE);
         btnShock.setVisibility(target == scrHud ? View.VISIBLE : View.GONE);
         btnFire.setVisibility(target == scrHud ? View.VISIBLE : View.GONE);
@@ -197,12 +200,30 @@ public class MainActivity extends Activity {
         ver.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vlp.bottomMargin = dp(26);
+        vlp.bottomMargin = dp(16);
         c.addView(ver, vlp);
+
+        ImageView art = new ImageView(this);
+        try {
+            android.graphics.Bitmap abmp = android.graphics.BitmapFactory.decodeStream(getAssets().open("textures/menu_art.png"));
+            art.setImageBitmap(abmp);
+        } catch (Exception ignored) {
+        }
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
+            }
+        });
+        art.setClipToOutline(true);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(168));
+        alp.bottomMargin = dp(18);
+        c.addView(art, alp);
 
         c.addView(menuBtn("\u25B6  ИГРАТЬ", ACCENT, 0xFF1B1226, v -> {
             audio.play("click");
-            startGame();
+            showOnly(scrMap);
         }));
         c.addView(menuBtn("\uD83D\uDED2  Магазин", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
@@ -218,6 +239,44 @@ public class MainActivity extends Activity {
             audio.play("click");
             showOnly(scrSettings);
         }));
+    }
+
+    void buildMapSelect() {
+        scrMap.setBackground(orbsBg());
+        LinearLayout head = header("\u25B6 Выбор карты");
+        scrMap.addView(head);
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(18), dp(8), dp(18), dp(40));
+        sv.addView(list);
+        scrMap.addView(sv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        final String[][] MAPS = {
+                {"\u25CF  Кухня", "Тёплый кафель, столы-препятствия"},
+                {"\u25CF  Подвал", "Мрачный камень, ящики"},
+                {"\u25CF  Зал", "Паркет и колонны"},
+        };
+        for (int i = 0; i < MAPS.length; i++) {
+            final int mapId = i;
+            LinearLayout card = card();
+            list.addView(card);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            mid.addView(tx(MAPS[i][0], 16, TXT, true));
+            TextView d = tx(MAPS[i][1], 12.5f, SUB, false);
+            d.setPadding(0, dp(4), 0, 0);
+            mid.addView(d);
+            card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView go = shopBtn("Играть", ACCENT, 0xFF1B1226, v -> {
+                audio.play("click");
+                startGame(mapId);
+            });
+            card.addView(go);
+        }
     }
 
     void buildHud() {
@@ -675,11 +734,16 @@ public class MainActivity extends Activity {
     // ---------- игровые события ----------
 
     void startGame() {
+        startGame(game.mapId);
+    }
+
+    void startGame(int mapId) {
         game.weapon = prefs.weapon();
         game.wskin = prefs.wskin();
-        game.start();
+        game.start(mapId);
         hudWeapon.setText(weaponTitle() + " · " + skinTitle());
         showOnly(scrHud);
+        audio.music("battle");
         showBanner("Волна 1");
     }
 
@@ -698,6 +762,7 @@ public class MainActivity extends Activity {
         game.running = false;
         game.firing = false;
         showOnly(scrMenu);
+        audio.music("menu");
     }
 
     void showLevelUp(final List<Integer> offers) {
@@ -729,15 +794,17 @@ public class MainActivity extends Activity {
         deathStats.addView(center("Убито самс: " + game.kills, 14, SUB, false));
         deathStats.addView(center("Монет заработано: " + game.runCoins, 14, GOLD, false));
         showOnly(scrDeath);
-        audio.play("boom");
+        audio.play("death");
+        audio.music("menu");
     }
 
     void showBanner(final String text) {
         waveBanner.setText(text);
         waveBanner.setAlpha(0f);
         waveBanner.setTranslationY(dp(18));
-        waveBanner.animate().alpha(1f).translationY(0f).setDuration(280).withEndAction(() ->
-                waveBanner.animate().alpha(0f).setStartDelay(700).setDuration(320).start()).start();
+        waveBanner.setRotationX(85);
+        waveBanner.animate().alpha(1f).translationY(0f).rotationX(0f).setDuration(340).withEndAction(() ->
+                waveBanner.animate().alpha(0f).rotationX(-60f).setStartDelay(700).setDuration(320).start()).start();
     }
 
     final Runnable hudTick = new Runnable() {
@@ -790,7 +857,7 @@ public class MainActivity extends Activity {
                 HttpURLConnection c = (HttpURLConnection) new URL(
                         "https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
                 c.setRequestProperty("User-Agent", "samsa");
-                c.setRequestProperty("Authorization", "token " + GH_TOKEN);
+                if (!GH_TOKEN.isEmpty()) c.setRequestProperty("Authorization", "token " + GH_TOKEN);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
                 String body = readAll(c);
@@ -798,15 +865,17 @@ public class MainActivity extends Activity {
                 JSONObject o = new JSONObject(body);
                 String latest = o.getString("tag_name").replaceFirst("^v", "").trim();
                 String notes = o.optString("body", "");
-                String apkUrl = null;
+                String apkUrl = null, apkUrlAny = null;
                 JSONArray assets = o.getJSONArray("assets");
                 for (int i = 0; i < assets.length(); i++) {
                     JSONObject a = assets.getJSONObject(i);
-                    if (a.getString("name").endsWith(".apk")) {
-                        apkUrl = a.getString("browser_download_url");
-                        break;
+                    String n = a.getString("name");
+                    if (n.endsWith(".apk")) {
+                        if (apkUrlAny == null) apkUrlAny = a.getString("url");
+                        if (n.contains("release")) apkUrl = a.getString("url");
                     }
                 }
+                if (apkUrl == null) apkUrl = apkUrlAny;
                 if (cmpVer(latest, versionName()) > 0 && apkUrl != null) {
                     final String fUrl = apkUrl, fVer = latest, fNotes = notes;
                     runOnUiThread(() -> showUpdateDialog(fVer, fNotes, fUrl));
@@ -852,8 +921,23 @@ public class MainActivity extends Activity {
                 File out = new File(dir, "samsa-" + ver + ".apk");
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setRequestProperty("User-Agent", "samsa");
+                if (!GH_TOKEN.isEmpty()) c.setRequestProperty("Authorization", "token " + GH_TOKEN);
+                c.setRequestProperty("Accept", "application/octet-stream");
+                c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(10000);
                 c.setReadTimeout(60000);
+                int code = c.getResponseCode();
+                if (code / 100 == 3) {
+                    String loc = c.getHeaderField("Location");
+                    if (loc == null) throw new Exception("нет редиректа (" + code + ")");
+                    c.disconnect();
+                    c = (HttpURLConnection) new URL(loc).openConnection();
+                    c.setRequestProperty("User-Agent", "samsa");
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(180000);
+                } else if (code != 200) {
+                    throw new Exception("HTTP " + code);
+                }
                 InputStream in = c.getInputStream();
                 FileOutputStream fo = new FileOutputStream(out);
                 byte[] buf = new byte[65536];

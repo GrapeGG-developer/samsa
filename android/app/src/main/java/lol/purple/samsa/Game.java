@@ -48,6 +48,11 @@ public class Game {
     public final List<Coin> coins = new ArrayList<>();
     public final List<Part> parts = new ArrayList<>();
     public final List<Tracer> tracers = new ArrayList<>();
+    public final List<Bullet> bullets = new ArrayList<>();
+    public final List<DmgNum> dmgNums = new ArrayList<>();
+    public final List<Obst> obsts = new ArrayList<>();
+    public int mapId = 0;
+    public float aimAngle = 0;
     public Random rnd = new Random();
     public Listener listener;
     public int qualityCap = 420;
@@ -68,6 +73,21 @@ public class Game {
 
     public static class Tracer {
         public float x0, y0, z0, x1, y1, z1, life;
+    }
+
+    public static class Bullet {
+        public float x, y, z, vx, vz, dmg, life, size, r, g, b, aoe;
+        public boolean crit;
+    }
+
+    public static class DmgNum {
+        public float x, y, z, val, life;
+        public boolean crit;
+    }
+
+    public static class Obst {
+        public float x, z, sx, sy, sz;
+        public int shape; // 0 = ящик, 1 = колонна
     }
 
     // оружие: id, название, описание, цена
@@ -110,10 +130,46 @@ public class Game {
     }
 
     public synchronized void start() {
+        start(mapId);
+    }
+
+    public synchronized void start(int map) {
+        mapId = map;
         samsas.clear();
         coins.clear();
         parts.clear();
         tracers.clear();
+        bullets.clear();
+        dmgNums.clear();
+        obsts.clear();
+        if (map == 0) {
+            for (int i = 0; i < 6; i++) {
+                double a = i * Math.PI / 3 + 0.35;
+                Obst o = new Obst();
+                o.x = (float) Math.cos(a) * 6.4f;
+                o.z = (float) Math.sin(a) * 6.4f;
+                o.sx = 1.9f; o.sy = 0.95f; o.sz = 1.25f; o.shape = 0;
+                obsts.add(o);
+            }
+        } else if (map == 1) {
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4 + 0.2;
+                Obst o = new Obst();
+                o.x = (float) Math.cos(a) * 7.4f;
+                o.z = (float) Math.sin(a) * 7.4f;
+                o.sx = 1.15f; o.sy = 1.15f; o.sz = 1.15f; o.shape = 0;
+                obsts.add(o);
+            }
+        } else {
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4 + 0.39;
+                Obst o = new Obst();
+                o.x = (float) Math.cos(a) * 8.6f;
+                o.z = (float) Math.sin(a) * 8.6f;
+                o.sx = 1.25f; o.sy = 3.6f; o.sz = 1.25f; o.shape = 1;
+                obsts.add(o);
+            }
+        }
         px = 0;
         pz = 0;
         yaw = 0;
@@ -172,13 +228,41 @@ public class Game {
         }
         if (ml > 0.1f) bobPhase += dt * 9;
 
+        // столкновения с препятствиями (игрок)
+        for (Obst o : obsts) {
+            float orad = Math.max(o.sx, o.sz) * 0.72f + 0.34f;
+            float dx = px - o.x, dz = pz - o.z;
+            float dd = (float) Math.sqrt(dx * dx + dz * dz);
+            if (dd < orad && dd > 0.001f) {
+                px = o.x + dx / dd * orad;
+                pz = o.z + dz / dd * orad;
+            }
+        }
+
+        // поворот к ближайшей цели
+        {
+            Samsa nb = null;
+            float nbD = 30f;
+            for (Samsa sm : samsas) {
+                float nbx = sm.x - px, nbz = sm.z - pz;
+                float distN = (float) Math.sqrt(nbx * nbx + nbz * nbz);
+                if (distN < nbD) { nbD = distN; nb = sm; }
+            }
+            float target = nb != null ? (float) Math.atan2(nb.x - px, nb.z - pz)
+                    : (ml > 0.1f ? (float) Math.atan2(mvX, mvZ) : aimAngle);
+            float da = target - aimAngle;
+            while (da > Math.PI) da -= 2 * Math.PI;
+            while (da < -Math.PI) da += 2 * Math.PI;
+            aimAngle += da * Math.min(1, dt * 9);
+        }
+
         if (hpRegen > 0) hp = Math.min(hpMax, hp + hpRegen * dt);
 
         // огонь
         fireT -= dt;
         if (viewKick > 0) viewKick -= dt * 3.2f;
         if (muzzleT > 0) muzzleT -= dt * 9;
-        if (firing && fireT <= 0) fire();
+        if ((firing || !samsas.isEmpty()) && fireT <= 0) fire();
 
         shockCd -= dt;
 
@@ -204,7 +288,20 @@ public class Game {
             float dx = px - sm.x, dz = pz - sm.z;
             float dist = (float) Math.sqrt(dx * dx + dz * dz);
             sm.hop += dt * (2.6f + sm.speed * 0.5f);
-            sm.rot += dt * 1.1f;
+            float face = (float) Math.atan2(px - sm.x, pz - sm.z);
+            float fa = face - sm.rot;
+            while (fa > Math.PI) fa -= 2 * Math.PI;
+            while (fa < -Math.PI) fa += 2 * Math.PI;
+            sm.rot += fa * Math.min(1, dt * 6);
+            for (Obst o : obsts) {
+                float orad = Math.max(o.sx, o.sz) * 0.72f + sm.rad * 0.8f;
+                float odx = sm.x - o.x, odz = sm.z - o.z;
+                float odd = (float) Math.sqrt(odx * odx + odz * odz);
+                if (odd < orad && odd > 0.001f) {
+                    sm.x = o.x + odx / odd * orad;
+                    sm.z = o.z + odz / odd * orad;
+                }
+            }
             if (sm.flash > 0) sm.flash -= dt * 4;
             float hopBoost = Math.max(0.15f, (float) Math.sin(sm.hop) * 0.5f + 0.7f);
             if (dist > sm.rad + 0.5f) {
@@ -255,6 +352,39 @@ public class Game {
             }
         }
 
+        // пули
+        for (int i = bullets.size() - 1; i >= 0; i--) {
+            Bullet b = bullets.get(i);
+            b.x += b.vx * dt;
+            b.z += b.vz * dt;
+            b.life -= dt;
+            if (b.life <= 0) {
+                bullets.remove(i);
+                continue;
+            }
+            Samsa hit = null;
+            for (Samsa sm : samsas) {
+                float dx = sm.x - b.x, dz = sm.z - b.z;
+                float rr = sm.rad * 1.15f + b.size;
+                if (dx * dx + dz * dz < rr * rr) {
+                    hit = sm;
+                    break;
+                }
+            }
+            if (hit != null) {
+                hitSamsa(hit, b);
+                bullets.remove(i);
+            }
+        }
+
+        // цифры урона
+        for (int i = dmgNums.size() - 1; i >= 0; i--) {
+            DmgNum dn = dmgNums.get(i);
+            dn.life -= dt;
+            dn.y += dt * 1.35f;
+            if (dn.life <= 0) dmgNums.remove(i);
+        }
+
         // частицы и трассеры
         for (int i = parts.size() - 1; i >= 0; i--) {
             Part p = parts.get(i);
@@ -291,76 +421,76 @@ public class Game {
         shake = Math.max(shake, weapon.equals("dough") ? 0.35f : 0.12f);
         if (listener != null) listener.onSound(weapon.equals("minigun") ? "shoot" : weapon.equals("dough") ? "boom" : "shoot");
 
-        // направление взгляда
-        float cp = (float) Math.cos(pitch);
-        float fx = (float) Math.sin(yaw) * cp;
-        float fy = (float) Math.sin(pitch);
-        float fz = (float) Math.cos(yaw) * cp;
+        // пули летят на ближайшую цель (стиль Brotato)
+        float ang = aimAngle;
+        Samsa best = null;
+        float bestD = 30f;
+        for (Samsa sm : samsas) {
+            float dx = sm.x - px, dz = sm.z - pz;
+            float d = (float) Math.sqrt(dx * dx + dz * dz);
+            if (d < bestD) { bestD = d; best = sm; }
+        }
+        if (best != null) ang = (float) Math.atan2(best.x - px, best.z - pz);
+        aimAngle = ang;
+
+        float speed = 22f, size = 0.16f;
+        float br = 1f, bg = 0.92f, bb = 0.55f;
+        if (weapon.equals("spoon")) { speed = 16f; size = 0.26f; br = 0.45f; bg = 0.85f; bb = 1f; }
+        else if (weapon.equals("samsagun")) { speed = 13f; size = 0.32f; br = 1f; bg = 0.72f; bb = 0.3f; }
+        else if (weapon.equals("dough")) { speed = 11f; size = 0.4f; br = 0.97f; bg = 0.88f; bb = 0.62f; }
+        else if (weapon.equals("minigun")) { speed = 27f; size = 0.12f; br = 1f; bg = 0.95f; bb = 0.72f; }
 
         int pellets = (int) st[2];
         for (int pI = 0; pI < pellets; pI++) {
-            float sp = st[3];
-            float dx = fx + (rnd.nextFloat() * 2 - 1) * sp;
-            float dy = fy + (rnd.nextFloat() * 2 - 1) * sp;
-            float dz = fz + (rnd.nextFloat() * 2 - 1) * sp;
-            float dl = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            dx /= dl;
-            dy /= dl;
-            dz /= dl;
+            float a = ang + (rnd.nextFloat() * 2 - 1) * st[3];
+            Bullet b = new Bullet();
+            b.x = px + (float) Math.sin(ang) * 0.8f;
+            b.y = 1.15f;
+            b.z = pz + (float) Math.cos(ang) * 0.8f;
+            b.vx = (float) Math.sin(a) * speed;
+            b.vz = (float) Math.cos(a) * speed;
+            boolean isCrit = rnd.nextFloat() < crit;
+            b.dmg = st[0] * dmgMul * (isCrit ? critMul : 1);
+            b.crit = isCrit;
+            b.life = 2.2f;
+            b.size = size;
+            b.aoe = st[4];
+            b.r = br; b.g = bg; b.b = bb;
+            bullets.add(b);
+        }
+    }
 
-            float ox = px, oy = eyeY - 0.12f, oz = pz;
-            // ближайшая самса на луче
-            Samsa best = null;
-            float bestT = 60f;
-            float hitY = 0;
-            for (Samsa sm : samsas) {
-                float cy = sm.rad * 0.62f + (float) Math.abs(Math.sin(sm.hop)) * 0.4f;
-                float t = raySphere(ox, oy, oz, dx, dy, dz, sm.x, cy, sm.z, sm.rad * 1.12f);
-                if (t > 0 && t < bestT) {
-                    bestT = t;
-                    best = sm;
-                    hitY = cy;
+    void hitSamsa(Samsa best, Bullet b) {
+        best.hp -= b.dmg;
+        best.flash = 1;
+        DmgNum dn = new DmgNum();
+        dn.x = best.x + (rnd.nextFloat() * 0.5f - 0.25f);
+        dn.y = best.rad * 2f + 1f;
+        dn.z = best.z;
+        dn.val = b.dmg;
+        dn.life = 0.85f;
+        dn.crit = b.crit;
+        dmgNums.add(dn);
+        burst(b.x, 1.2f, b.z, b.crit ? 10 : 6, 1f, 0.85f, 0.4f);
+        if (lifesteal > 0) hp = Math.min(hpMax, hp + lifesteal * b.dmg);
+        if (b.aoe > 0) {
+            burst(b.x, 1.2f, b.z, 18, 0.95f, 0.7f, 0.3f);
+            for (int j = samsas.size() - 1; j >= 0; j--) {
+                Samsa sm2 = samsas.get(j);
+                if (sm2 == best) continue;
+                float ddx = sm2.x - b.x, ddz = sm2.z - b.z;
+                if (ddx * ddx + ddz * ddz < b.aoe * b.aoe) {
+                    sm2.hp -= b.dmg * 0.55f;
+                    sm2.flash = 1;
+                    if (sm2.hp <= 0) killSamsa(j, sm2);
                 }
             }
-            float endT = best != null ? bestT : 48f;
-            Tracer tr = new Tracer();
-            tr.x0 = ox + dx * 0.6f;
-            tr.y0 = oy + dy * 0.6f;
-            tr.z0 = oz + dz * 0.6f;
-            tr.x1 = ox + dx * endT;
-            tr.y1 = oy + dy * endT;
-            tr.z1 = oz + dz * endT;
-            tr.life = 1;
-            tracers.add(tr);
-
-            if (best != null) {
-                boolean isCrit = rnd.nextFloat() < crit;
-                float dmg = st[0] * dmgMul * (isCrit ? critMul : 1);
-                best.hp -= dmg;
-                best.flash = 1;
-                burst(tr.x1, hitY, tr.z1, 6, 1f, 0.8f, 0.35f);
-                if (lifesteal > 0) hp = Math.min(hpMax, hp + lifesteal * dmg);
-                // AoE
-                if (st[4] > 0) {
-                    burst(tr.x1, hitY, tr.z1, 18, 0.95f, 0.7f, 0.3f);
-                    for (int j = samsas.size() - 1; j >= 0; j--) {
-                        Samsa sm2 = samsas.get(j);
-                        if (sm2 == best) continue;
-                        float ddx = sm2.x - tr.x1, ddz = sm2.z - tr.z1;
-                        if (ddx * ddx + ddz * ddz < st[4] * st[4]) {
-                            sm2.hp -= dmg * 0.55f;
-                            sm2.flash = 1;
-                            if (sm2.hp <= 0) killSamsa(j, sm2);
-                        }
-                    }
-                }
-                if (best.hp <= 0) {
-                    int idx = samsas.indexOf(best);
-                    if (idx >= 0) killSamsa(idx, best);
-                } else if (listener != null) {
-                    listener.onSound("hit");
-                }
-            }
+        }
+        if (best.hp <= 0) {
+            int idx = samsas.indexOf(best);
+            if (idx >= 0) killSamsa(idx, best);
+        } else if (listener != null) {
+            listener.onSound("hit");
         }
     }
 
