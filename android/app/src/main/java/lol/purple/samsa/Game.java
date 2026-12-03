@@ -269,13 +269,14 @@ public class Game {
         // волны
         waveT += dt;
         spawnT -= dt;
-        float interval = Math.max(0.32f, 1.55f - wave * 0.08f);
+        float interval = Math.max(0.22f, 1.32f - wave * 0.085f);
         if (spawnT <= 0) {
             spawnT = interval;
             spawn();
-            if (wave >= 3 && rnd.nextFloat() < 0.5f) spawn();
-            if (wave >= 6) spawn();
-            if (wave >= 10) spawn();
+            if (wave >= 2 && rnd.nextFloat() < 0.55f) spawn();
+            if (wave >= 5) spawn();
+            if (wave >= 8) spawn();
+            if (wave >= 12) spawn();
         }
         if (waveT > 24) {
             waveT = 0;
@@ -659,17 +660,17 @@ public class Game {
         if (rr > ARENA_R - 1.2f) { sx2 *= (ARENA_R - 1.2f) / rr; sz2 *= (ARENA_R - 1.2f) / rr; }
         sm.x = sx2;
         sm.z = sz2;
-        float diff = 1 + wave * 0.3f;
+        float diff = 1.15f + wave * 0.42f;
         float roll = rnd.nextFloat();
         sm.type = 0;
         if (wave >= 3 && roll < 0.2f) sm.type = 1;
         if (wave >= 5 && roll > 0.87f) sm.type = 2;
         if (wave >= 2 && roll > 0.955f && roll <= 0.985f) sm.type = 3;
         switch (sm.type) {
-            case 1: sm.hp = 22 * diff; sm.speed = 3.3f; sm.rad = 0.55f; break;
-            case 2: sm.hp = 78 * diff; sm.speed = 1.55f; sm.rad = 1f; break;
-            case 3: sm.hp = 36 * diff; sm.speed = 2.35f; sm.rad = 0.72f; break;
-            default: sm.hp = 34 * diff; sm.speed = 2f; sm.rad = 0.75f;
+            case 1: sm.hp = 24 * diff; sm.speed = 3.75f; sm.rad = 0.68f; break;
+            case 2: sm.hp = 82 * diff; sm.speed = 1.78f; sm.rad = 1.24f; break;
+            case 3: sm.hp = 38 * diff; sm.speed = 2.62f; sm.rad = 0.9f; break;
+            default: sm.hp = 36 * diff; sm.speed = 2.28f; sm.rad = 0.93f;
         }
         sm.hpMax = sm.hp;
         sm.rot = rnd.nextFloat() * 6.28f;

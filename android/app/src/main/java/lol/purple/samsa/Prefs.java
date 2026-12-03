@@ -63,6 +63,9 @@ public class Prefs {
         }
     }
 
+    public String slot(int i) { return sp.getString("slot_" + i, ""); }
+    public void putSlot(int i, String json) { sp.edit().putString("slot_" + i, json).apply(); }
+
     public int volSfx() { return sp.getInt("vol_sfx", 100); }
     public void setVolSfx(int v) { sp.edit().putInt("vol_sfx", v).apply(); }
     public int volMus() { return sp.getInt("vol_mus", 70); }

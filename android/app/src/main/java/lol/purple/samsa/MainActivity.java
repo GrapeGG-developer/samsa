@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
     int profileColor = 0;
     int mpTick = 0;
     Runnable chatPoll;
-    LinearLayout scrAdmin, adminList, scrBlock;
+    LinearLayout scrAdmin, adminList, scrBlock, scrPause;
     volatile int myRole = 0;
     volatile boolean adminBuffs = true;
     volatile boolean blockedNow = false;
@@ -89,6 +89,8 @@ public class MainActivity extends Activity {
         fontBold = Typeface.createFromAsset(getAssets(), "fonts/glyde_sans_semibold.ttf");
 
         prefs = new Prefs(this);
+        applyFullscreen();
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         audio = new Audio(this);
         audio.setVolumes(prefs.volSfx() / 100f, prefs.volMus() / 100f);
         audio.enabled = prefs.sound();
@@ -131,7 +133,7 @@ public class MainActivity extends Activity {
                 try { Thread.sleep(15000); } catch (Exception e) { return; }
                 try {
                     Net.registerSync(MainActivity.this);
-                    Net.pushClientState(prefs.coins(), "1.0.0.0 (" + buildNumber() + ")");
+                    Net.pushClientState(prefs.coins(), versionName() + " (" + buildNumber() + ")");
                     pullMyState();
                 } catch (Exception ignored) {}
             }
@@ -167,6 +169,7 @@ public class MainActivity extends Activity {
         scrChat = screen();
         scrAdmin = screen();
         scrBlock = screen();
+        scrPause = screen();
         scrSettings = screen();
 
         buildMenu();
@@ -178,6 +181,7 @@ public class MainActivity extends Activity {
         buildFriends();
         buildAdmin();
         buildBlock();
+        buildPause();
         buildSettings();
 
         waveBanner = tx("", 26, GOLD, true);
@@ -197,7 +201,7 @@ public class MainActivity extends Activity {
     }
 
     void showOnly(LinearLayout target) {
-        LinearLayout[] all = {scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings, scrProfile, scrChat, scrAdmin, scrBlock};
+        LinearLayout[] all = {scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings, scrProfile, scrChat, scrAdmin, scrBlock, scrPause};
         for (LinearLayout s : all) s.setVisibility(s == target ? View.VISIBLE : View.GONE);
         if (target != scrHud) game.firing = false;
         // анимация появления экрана
@@ -243,7 +247,7 @@ public class MainActivity extends Activity {
         LinearLayout verRow = new LinearLayout(this);
         verRow.setOrientation(LinearLayout.HORIZONTAL);
         verRow.setGravity(Gravity.CENTER);
-        TextView vBig = tx("1.0.0.0", 26, ACCENT, true);
+        TextView vBig = tx(versionName(), 26, ACCENT, true);
         vBig.setLetterSpacing(0.09f);
         vBig.setShadowLayer(18, 0, 0, 0x55C86BFF);
         verRow.addView(vBig);
@@ -288,6 +292,10 @@ public class MainActivity extends Activity {
         c.addView(menuBtn("\u25B6  ИГРАТЬ", ACCENT, 0xFF1B1226, v -> {
             audio.play("click");
             startGame();
+        }));
+        c.addView(menuBtn("\uD83D\uDCC2  Загрузить игру", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            loadSlotDialog();
         }));
         c.addView(menuBtn("\uD83D\uDED2  Магазин", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
@@ -375,7 +383,7 @@ public class MainActivity extends Activity {
         menu.setOnClickListener(v -> {
             audio.play("click");
             game.paused = true;
-            showMenu();
+            showOnly(scrPause);
         });
         top.addView(menu);
         scrHud.addView(top, new LinearLayout.LayoutParams(
@@ -549,11 +557,11 @@ public class MainActivity extends Activity {
             game.qualityCap = v ? 500 : 180;
         }));
 
-        c.addView(sectionLabel("ЗВУК"));
+        c.addView(sectionLabel("\uD83D\uDD0A ЗВУК"));
         c.addView(volRow("Громкость SFX", prefs.volSfx(), true));
         c.addView(volRow("Громкость музыки", prefs.volMus(), false));
 
-        c.addView(sectionLabel("ПРОФИЛЬ"));
+        c.addView(sectionLabel("\uD83D\uDC64 ПРОФИЛЬ"));
         final EditText nickInput = new EditText(this);
         nickInput.setHint("никнейм");
         nickInput.setHintTextColor(0x55FFFFFF);
@@ -602,7 +610,7 @@ public class MainActivity extends Activity {
         avLp.bottomMargin = dp(6);
         c.addView(avRow, avLp);
 
-        TextView saveProf = shopBtn("Сохранить профиль", GREEN, 0xFF1B1226, v -> {
+        TextView saveProf = shopBtn("\uD83D\uDCBE Сохранить профиль", GREEN, 0xFF1B1226, v -> {
             audio.play("click");
             String nk = nickInput.getText().toString().trim();
             if (nk.isEmpty()) nk = "Игрок";
@@ -640,7 +648,7 @@ public class MainActivity extends Activity {
         saveLp.topMargin = dp(12);
         c.addView(saveProf, saveLp);
 
-        c.addView(sectionLabel("КОД РАЗРАБОТЧИКА"));
+        c.addView(sectionLabel("\uD83D\uDD11 КОД РАЗРАБОТЧИКА"));
         LinearLayout codeRow = new LinearLayout(this);
         codeRow.setOrientation(LinearLayout.HORIZONTAL);
         codeRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -680,7 +688,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        c.addView(sectionLabel("ОБНОВЛЕНИЯ"));
+        c.addView(sectionLabel("\uD83D\uDD04 ОБНОВЛЕНИЯ"));
         c.addView(actionRow("\u2191 Проверить обновления", v -> checkUpdates(false)));
         c.addView(actionRow("\u267B Сбросить прогресс", v -> {
             prefs.reset();
@@ -689,8 +697,8 @@ public class MainActivity extends Activity {
             toast("Прогресс сброшен");
             showMenu();
         }));
-        c.addView(sectionLabel("О ПРИЛОЖЕНИИ"));
-        TextView about = tx("Самса 1.0.0.0 (Build " + buildNumber() + ")\nПроект: https://github.com/GrapeGG-developer/samsa\n© 2026 Purple", 13, SUB, false);
+        c.addView(sectionLabel("\u2139\uFE0F О ПРИЛОЖЕНИИ"));
+        TextView about = tx("Самса " + versionName() + " (Build " + buildNumber() + ")\nПроект: https://github.com/GrapeGG-developer/samsa\n© 2026 Purple", 13, SUB, false);
         about.setLineSpacing(dp(5), 1f);
         LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -901,6 +909,9 @@ public class MainActivity extends Activity {
     TextView avatarView(String nick, int color, int size) {
         TextView av = tx(nick.isEmpty() ? "?" : nick.substring(0, 1).toUpperCase(), size * 0.5f / getResources().getDisplayMetrics().density, 0xFF1B1226, true);
         av.setGravity(Gravity.CENTER);
+        av.setMinWidth(size);
+        av.setMaxWidth(size);
+        av.setLayoutParams(new LinearLayout.LayoutParams(size, size));
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
         gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         gd.setColor(Net.AV_COLORS[Math.abs(color) % Net.AV_COLORS.length]);
@@ -921,7 +932,9 @@ public class MainActivity extends Activity {
         c.setPadding(dp(20), dp(12), dp(20), dp(30));
         scrProfile.addView(c, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        c.addView(avatarView(nick, color, dp(100)));
+        TextView bigAv = avatarView(nick, color, dp(100));
+        LinearLayout.LayoutParams bavlp = new LinearLayout.LayoutParams(dp(100), dp(100));
+        c.addView(bigAv, bavlp);
         TextView nm = tx(nick, 23, TXT, true);
         nm.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
@@ -1114,7 +1127,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 Net.registerSync(this);
-                Net.pushClientState(prefs.coins(), "1.0.0.0 (" + buildNumber() + ")");
+                Net.pushClientState(prefs.coins(), versionName() + " (" + buildNumber() + ")");
                 pullMyState();
                 Net.execute("UPDATE players SET last_seen = ?, in_game = ?, x = ?, z = ?, wave = ?, hp = ?, session = ? WHERE id = ?",
                         System.currentTimeMillis(), game.running && !game.paused ? 1 : 0,
@@ -1442,6 +1455,183 @@ public class MainActivity extends Activity {
         return row;
     }
 
+    void applyFullscreen() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyFullscreen();
+    }
+
+    // ---------- пауза и сохранения ----------
+
+    void buildPause() {
+        scrPause.setBackground(dimBg());
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(28), 0, dp(28), 0);
+        scrPause.addView(c, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        c.addView(center("ПАУЗА", 32, TXT, true));
+        TextView sub = tx("игра на паузе — прогресс не теряется", 12.5f, SUB, false);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(8);
+        slp.bottomMargin = dp(16);
+        c.addView(sub, slp);
+        c.addView(menuBtn("\u25B6  Продолжить", ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            game.paused = false;
+            showOnly(scrHud);
+        }));
+        c.addView(menuBtn("\uD83D\uDCBE  Сохранить игру", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            saveSlotDialog();
+        }));
+        c.addView(menuBtn("\uD83D\uDCC2  Загрузить игру", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            loadSlotDialog();
+        }));
+        c.addView(menuBtn("\u2699  Настройки", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            showOnly(scrSettings);
+        }));
+        c.addView(menuBtn("\u2302  В меню", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            showMenu();
+        }));
+    }
+
+    String slotMeta(int i) {
+        try {
+            String s = prefs.slot(i);
+            if (s.isEmpty()) return "";
+            org.json.JSONObject o = new org.json.JSONObject(s);
+            return "волна " + o.optInt("wave", 1) + "  \u00B7  ур. " + o.optInt("level", 1);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    void saveRun(int slot) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("wave", game.wave);
+            o.put("level", game.level);
+            o.put("xp", game.xp);
+            o.put("xpNeed", game.xpNeed);
+            o.put("hp", (double) game.hp);
+            o.put("hpMax", (double) game.hpMax);
+            o.put("speed", (double) game.speed);
+            o.put("weapon", game.weapon);
+            o.put("wskin", game.wskin);
+            o.put("dmgMul", (double) game.dmgMul);
+            o.put("rateMul", (double) game.rateMul);
+            o.put("crit", (double) game.crit);
+            o.put("critMul", (double) game.critMul);
+            o.put("lifesteal", (double) game.lifesteal);
+            o.put("magnet", (double) game.magnet);
+            o.put("shockCdMax", (double) game.shockCdMax);
+            o.put("shockR", (double) game.shockR);
+            o.put("shockDmg", (double) game.shockDmg);
+            o.put("hpRegen", (double) game.hpRegen);
+            o.put("kills", game.kills);
+            o.put("runCoins", game.runCoins);
+            o.put("mapId", game.mapId);
+            prefs.putSlot(slot, o.toString());
+        } catch (Exception ignored) {}
+    }
+
+    void loadRun(int slot) {
+        try {
+            String s = prefs.slot(slot);
+            if (s.isEmpty()) {
+                toast("Слот " + slot + " пуст");
+                return;
+            }
+            org.json.JSONObject o = new org.json.JSONObject(s);
+            startGame(o.optInt("mapId", 0));
+            game.wave = o.optInt("wave", 1);
+            game.level = o.optInt("level", 1);
+            game.xp = o.optInt("xp", 0);
+            game.xpNeed = o.optInt("xpNeed", 14);
+            game.hp = (float) o.optDouble("hp", 100);
+            game.hpMax = (float) o.optDouble("hpMax", 100);
+            game.speed = (float) o.optDouble("speed", 6.2);
+            game.weapon = o.optString("weapon", "fork");
+            game.wskin = o.optString("wskin", "classic");
+            game.dmgMul = (float) o.optDouble("dmgMul", 1);
+            game.rateMul = (float) o.optDouble("rateMul", 1);
+            game.crit = (float) o.optDouble("crit", 0.06);
+            game.critMul = (float) o.optDouble("critMul", 2.1);
+            game.lifesteal = (float) o.optDouble("lifesteal", 0);
+            game.magnet = (float) o.optDouble("magnet", 2.6);
+            game.shockCdMax = (float) o.optDouble("shockCdMax", 7);
+            game.shockR = (float) o.optDouble("shockR", 3.2);
+            game.shockDmg = (float) o.optDouble("shockDmg", 22);
+            game.hpRegen = (float) o.optDouble("hpRegen", 0);
+            game.kills = o.optInt("kills", 0);
+            game.runCoins = o.optInt("runCoins", 0);
+            audio.play("level");
+            toast("Загружено: волна " + game.wave);
+        } catch (Exception e) {
+            toast("Не удалось загрузить слот " + slot);
+        }
+    }
+
+    void saveSlotDialog() {
+        final AlertDialog[] dd = new AlertDialog[1];
+        LinearLayout body = dialogBody("Сохранение", "Выбери слот");
+        for (int i = 1; i <= 3; i++) {
+            final int slot = i;
+            String meta = slotMeta(slot);
+            body.addView(menuBtn("Слот " + slot + (meta.isEmpty() ? "  ·  пуст" : "  ·  " + meta), 0x22FFFFFF, TXT, v -> {
+                audio.play("click");
+                saveRun(slot);
+                toast("Сохранено в слот " + slot);
+                if (dd[0] != null) dd[0].dismiss();
+            }));
+        }
+        body.addView(menuBtn("Отмена", 0x22FFFFFF, SUB, v -> {
+            audio.play("click");
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dd[0].show();
+    }
+
+    void loadSlotDialog() {
+        final AlertDialog[] dd = new AlertDialog[1];
+        LinearLayout body = dialogBody("Загрузка", "Выбери сохранение");
+        for (int i = 1; i <= 3; i++) {
+            final int slot = i;
+            String meta = slotMeta(slot);
+            body.addView(menuBtn("Слот " + slot + (meta.isEmpty() ? "  ·  пуст" : "  ·  " + meta), meta.isEmpty() ? 0x14FFFFFF : 0x22FFFFFF, meta.isEmpty() ? SUB : TXT, v -> {
+                audio.play("click");
+                if (dd[0] != null) dd[0].dismiss();
+                loadRun(slot);
+            }));
+        }
+        body.addView(menuBtn("Отмена", 0x22FFFFFF, SUB, v -> {
+            audio.play("click");
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dd[0].show();
+    }
+
     // ---------- админ-панель ----------
 
     void buildAdmin() {
@@ -1715,7 +1905,7 @@ public class MainActivity extends Activity {
             audio.play("click");
             new Thread(() -> {
                 try {
-                    Net.pushClientState(prefs.coins(), "1.0.0.0 (" + buildNumber() + ")");
+                    Net.pushClientState(prefs.coins(), versionName() + " (" + buildNumber() + ")");
                     pullMyState();
                 } catch (Exception ignored) {}
             }).start();
@@ -1796,6 +1986,12 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.0.1.0", "Панель паузы и слоты сохранений (3 слота)"},
+            {"1.0.1.0", "Игрок и самсы крупнее и детальнее: колпак повара, кунжут"},
+            {"1.0.1.0", "Самсы — светлое естественное тесто"},
+            {"1.0.1.0", "Джойстики выше и отзывчивее, мгновенный отклик"},
+            {"1.0.1.0", "Игра сложнее: быстрее волны, злее самсы"},
+            {"1.0.1.0", "Аватары без растяжения, больше иконок, без мигания UI"},
             {"1.0.0.0", "Красивая загрузка обновлений: прогресс, проценты и показ ошибок"},
             {"1.0.0.0", "Окно «Что нового» при обновлении"},
             {"1.0.0.0", "Красивая версия 1.0.0.0 (Build ...) и С-коины в меню и магазине"},
@@ -1941,7 +2137,7 @@ public class MainActivity extends Activity {
     }
 
     void showUpToDate() {
-        LinearLayout body = dialogBody("Обновления", "У вас последняя версия 1.0.0.0 (Build " + buildNumber() + ")");
+        LinearLayout body = dialogBody("Обновления", "У вас последняя версия " + versionName() + " (Build " + buildNumber() + ")");
         TextView gh = makeBadge("GitHub");
         setBadge(gh, true);
         LinearLayout.LayoutParams ghlp = new LinearLayout.LayoutParams(

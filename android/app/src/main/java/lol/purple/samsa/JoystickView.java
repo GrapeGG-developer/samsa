@@ -39,7 +39,7 @@ public class JoystickView extends View {
         rad = Math.min(w * 0.20f, h * 0.115f);
         lcx = w * 0.235f;
         rcx = w * 0.765f;
-        lcy = rcy = h - rad - dpx(46);
+        lcy = rcy = h - rad - dpx(78);
         ltx = lcx; lty = lcy; rtx = rcx; rty = rcy;
     }
 
@@ -111,15 +111,15 @@ public class JoystickView extends View {
         if (game == null) return;
         float max = rad * 0.92f;
         if (lAct) {
-            game.inX = clamp((ltx - lcx) / max);
-            game.inZ = clamp((lty - lcy) / max);
+            game.inX = clamp((ltx - lcx) / max * 1.14f);
+            game.inZ = clamp((lty - lcy) / max * 1.14f);
         } else {
             game.inX = 0;
             game.inZ = 0;
         }
         if (rAct) {
-            game.aimX = clamp((rtx - rcx) / max);
-            game.aimZ = clamp((rty - rcy) / max);
+            game.aimX = clamp((rtx - rcx) / max * 1.14f);
+            game.aimZ = clamp((rty - rcy) / max * 1.14f);
         } else {
             game.aimX = 0;
             game.aimZ = 0;
@@ -136,13 +136,13 @@ public class JoystickView extends View {
         long t = System.currentTimeMillis();
         boolean moving = false;
         if (!lAct && (Math.abs(ltx - lcx) > 1 || Math.abs(lty - lcy) > 1)) {
-            ltx += (lcx - ltx) * 0.22f;
-            lty += (lcy - lty) * 0.22f;
+            ltx += (lcx - ltx) * 0.38f;
+            lty += (lcy - lty) * 0.38f;
             moving = true;
         }
         if (!rAct && (Math.abs(rtx - rcx) > 1 || Math.abs(rty - rcy) > 1)) {
-            rtx += (rcx - rtx) * 0.22f;
-            rty += (rcy - rty) * 0.22f;
+            rtx += (rcx - rtx) * 0.38f;
+            rty += (rcy - rty) * 0.38f;
             moving = true;
         }
         drawStick(cv, lcx, lcy, ltx, lty, lAct, 0xFF7ED957, t, true);
