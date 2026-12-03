@@ -820,15 +820,17 @@ public class MainActivity extends Activity {
                 JSONObject o = new JSONObject(body);
                 String latest = o.getString("tag_name").replaceFirst("^v", "").trim();
                 String notes = o.optString("body", "");
-                String apkUrl = null;
+                String apkUrl = null, apkUrlAny = null;
                 JSONArray assets = o.getJSONArray("assets");
                 for (int i = 0; i < assets.length(); i++) {
                     JSONObject a = assets.getJSONObject(i);
-                    if (a.getString("name").endsWith(".apk")) {
-                        apkUrl = a.getString("browser_download_url");
-                        break;
+                    String n = a.getString("name");
+                    if (n.endsWith(".apk")) {
+                        if (apkUrlAny == null) apkUrlAny = a.getString("url");
+                        if (n.contains("release")) apkUrl = a.getString("url");
                     }
                 }
+                if (apkUrl == null) apkUrl = apkUrlAny;
                 if (cmpVer(latest, versionName()) > 0 && apkUrl != null) {
                     final String fUrl = apkUrl, fVer = latest, fNotes = notes;
                     runOnUiThread(() -> showUpdateDialog(fVer, fNotes, fUrl));
@@ -874,8 +876,23 @@ public class MainActivity extends Activity {
                 File out = new File(dir, "samsa-" + ver + ".apk");
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setRequestProperty("User-Agent", "samsa");
+                c.setRequestProperty("Authorization", "token " + GH_TOKEN);
+                c.setRequestProperty("Accept", "application/octet-stream");
+                c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(10000);
                 c.setReadTimeout(60000);
+                int code = c.getResponseCode();
+                if (code / 100 == 3) {
+                    String loc = c.getHeaderField("Location");
+                    if (loc == null) throw new Exception("нет редиректа (" + code + ")");
+                    c.disconnect();
+                    c = (HttpURLConnection) new URL(loc).openConnection();
+                    c.setRequestProperty("User-Agent", "samsa");
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(180000);
+                } else if (code != 200) {
+                    throw new Exception("HTTP " + code);
+                }
                 InputStream in = c.getInputStream();
                 FileOutputStream fo = new FileOutputStream(out);
                 byte[] buf = new byte[65536];
