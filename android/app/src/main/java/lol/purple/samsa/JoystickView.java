@@ -112,14 +112,14 @@ public class JoystickView extends View {
         float max = rad * 0.92f;
         if (lAct) {
             game.inX = clamp((ltx - lcx) / max);
-            game.inZ = -clamp((lty - lcy) / max);
+            game.inZ = clamp((lty - lcy) / max);
         } else {
             game.inX = 0;
             game.inZ = 0;
         }
         if (rAct) {
             game.aimX = clamp((rtx - rcx) / max);
-            game.aimZ = -clamp((rty - rcy) / max);
+            game.aimZ = clamp((rty - rcy) / max);
         } else {
             game.aimX = 0;
             game.aimZ = 0;

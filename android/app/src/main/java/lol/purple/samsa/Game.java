@@ -59,6 +59,7 @@ public class Game {
     public int qualityCap = 420;
 
     public static class Samsa {
+        float atkT = 0, atkAnim = 0;
         public float x, z, hp, hpMax, speed, hop, rot, rad, atkCd, flash;
         public int type;
     }
@@ -322,28 +323,40 @@ public class Game {
             }
             if (sm.flash > 0) sm.flash -= dt * 4;
             float hopBoost = Math.max(0.15f, (float) Math.sin(sm.hop) * 0.5f + 0.7f);
-            if (dist > sm.rad + 0.5f) {
+            if (dist > sm.rad + 1.05f) {
                 sm.x += dx / dist * sm.speed * hopBoost * dt;
                 sm.z += dz / dist * sm.speed * hopBoost * dt;
             }
             sm.atkCd -= dt;
-            if (dist < sm.rad + 1f && sm.atkCd <= 0) {
-                sm.atkCd = 1.15f;
-                float dmgIn = 7 + wave * 0.75f;
-                hp -= dmgIn;
-                shake = 0.55f;
-                burst(px, 1.3f, pz, 8, 0.9f, 0.25f, 0.3f);
-                if (listener != null) {
-                    listener.onHurt();
-                    listener.onSound("hurt");
+            if (sm.atkAnim > 0) sm.atkAnim -= dt * 3.2f;
+            // ближний бой: замах, удар только вблизи
+            if (sm.atkT > 0) {
+                sm.atkT -= dt;
+                if (sm.atkT <= 0) {
+                    sm.atkAnim = 1;
+                    float ddx = px - sm.x, ddz = pz - sm.z;
+                    float dd2 = (float) Math.sqrt(ddx * ddx + ddz * ddz);
+                    if (dd2 < sm.rad + 1.5f) {
+                        float dmgIn = 7 + wave * 0.75f;
+                        hp -= dmgIn;
+                        shake = 0.55f;
+                        burst(px, 1.3f, pz, 8, 0.9f, 0.25f, 0.3f);
+                        if (listener != null) {
+                            listener.onHurt();
+                            listener.onSound("hurt");
+                        }
+                        if (hp <= 0) {
+                            hp = 0;
+                            dead = true;
+                            running = false;
+                            if (listener != null) listener.onDeath();
+                            return;
+                        }
+                    }
                 }
-                if (hp <= 0) {
-                    hp = 0;
-                    dead = true;
-                    running = false;
-                    if (listener != null) listener.onDeath();
-                    return;
-                }
+            } else if (dist < sm.rad + 1.15f && sm.atkCd <= 0) {
+                sm.atkT = 0.36f;
+                sm.atkCd = 1.25f;
             }
         }
 
