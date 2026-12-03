@@ -329,13 +329,13 @@ public class Renderer implements GLSurfaceView.Renderer {
         float bounce = Math.abs(hopSin) * 0.34f;
         float squash = hopSin * 0.08f;
         float flash = Math.max(0, s.flash);
-        float r = 0.93f + flash * 0.5f;
-        float g = 0.63f - flash * 0.32f;
-        float b = 0.26f - flash * 0.1f;
-        if (s.type == 1) { r = 0.95f; g = 0.36f; b = 0.28f; }
-        if (s.type == 2) { r = 0.72f; g = 0.5f; b = 0.22f; }
-        if (s.type == 3) { r = 1f; g = 0.85f; b = 0.3f; }
-        if (s.type == 4) { r = 0.85f; g = 0.3f; b = 0.5f; }
+        float r = 1.12f + flash * 0.5f;
+        float g = 0.9f - flash * 0.32f;
+        float b = 0.55f - flash * 0.1f;
+        if (s.type == 1) { r = 1.12f; g = 0.52f; b = 0.4f; }
+        if (s.type == 2) { r = 1.05f; g = 0.82f; b = 0.4f; }
+        if (s.type == 3) { r = 1.2f; g = 1.05f; b = 0.55f; }
+        if (s.type == 4) { r = 1.05f; g = 0.42f; b = 0.62f; }
 
         float lunge = Math.max(0, s.atkAnim) * 0.42f;
         float wind = Math.max(0, s.atkT) * 1.3f;

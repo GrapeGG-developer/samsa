@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
 
         c.addView(menuBtn("\u25B6  ИГРАТЬ", ACCENT, 0xFF1B1226, v -> {
             audio.play("click");
-            showOnly(scrMap);
+            startGame();
         }));
         c.addView(menuBtn("\uD83D\uDED2  Магазин", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
@@ -875,8 +875,8 @@ public class MainActivity extends Activity {
                     JSONObject a = assets.getJSONObject(i);
                     String n = a.getString("name");
                     if (n.endsWith(".apk")) {
-                        if (apkUrlAny == null) apkUrlAny = a.getString("url");
-                        if (n.contains("release")) apkUrl = a.getString("url");
+                        if (apkUrlAny == null) apkUrlAny = a.getString("browser_download_url");
+                        if (n.contains("release")) apkUrl = a.getString("browser_download_url");
                     }
                 }
                 if (apkUrl == null) apkUrl = apkUrlAny;

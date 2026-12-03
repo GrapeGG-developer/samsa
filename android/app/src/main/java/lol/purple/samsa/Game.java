@@ -143,35 +143,7 @@ public class Game {
         tracers.clear();
         bullets.clear();
         dmgNums.clear();
-        obsts.clear();
-        if (map == 0) {
-            for (int i = 0; i < 6; i++) {
-                double a = i * Math.PI / 3 + 0.35;
-                Obst o = new Obst();
-                o.x = (float) Math.cos(a) * 6.4f;
-                o.z = (float) Math.sin(a) * 6.4f;
-                o.sx = 1.9f; o.sy = 0.95f; o.sz = 1.25f; o.shape = 0;
-                obsts.add(o);
-            }
-        } else if (map == 1) {
-            for (int i = 0; i < 8; i++) {
-                double a = i * Math.PI / 4 + 0.2;
-                Obst o = new Obst();
-                o.x = (float) Math.cos(a) * 7.4f;
-                o.z = (float) Math.sin(a) * 7.4f;
-                o.sx = 1.15f; o.sy = 1.15f; o.sz = 1.15f; o.shape = 0;
-                obsts.add(o);
-            }
-        } else {
-            for (int i = 0; i < 8; i++) {
-                double a = i * Math.PI / 4 + 0.39;
-                Obst o = new Obst();
-                o.x = (float) Math.cos(a) * 8.6f;
-                o.z = (float) Math.sin(a) * 8.6f;
-                o.sx = 1.25f; o.sy = 3.6f; o.sz = 1.25f; o.shape = 1;
-                obsts.add(o);
-            }
-        }
+        buildObsts(map);
         px = 0;
         pz = 0;
         yaw = 0;
@@ -263,7 +235,7 @@ public class Game {
             float da = target - aimAngle;
             while (da > Math.PI) da -= 2 * Math.PI;
             while (da < -Math.PI) da += 2 * Math.PI;
-            aimAngle += da * Math.min(1, dt * 9);
+            aimAngle += da * Math.min(1, dt * 13);
         }
 
         if (hpRegen > 0) hp = Math.min(hpMax, hp + hpRegen * dt);
@@ -288,15 +260,18 @@ public class Game {
         // волны
         waveT += dt;
         spawnT -= dt;
-        float interval = Math.max(0.38f, 2.1f - wave * 0.11f);
+        float interval = Math.max(0.32f, 1.55f - wave * 0.08f);
         if (spawnT <= 0) {
             spawnT = interval;
             spawn();
-            if (wave >= 4 && rnd.nextFloat() < 0.35f) spawn();
+            if (wave >= 3 && rnd.nextFloat() < 0.5f) spawn();
+            if (wave >= 6) spawn();
+            if (wave >= 10) spawn();
         }
         if (waveT > 24) {
             waveT = 0;
             wave++;
+            setMap((wave - 1) % 3); // карта меняется с каждой волной
             if (listener != null) listener.onWave(wave);
             if (wave % 5 == 0) spawnBoss();
         }
@@ -481,18 +456,8 @@ public class Game {
         shake = Math.max(shake, weapon.equals("dough") ? 0.35f : 0.12f);
         if (listener != null) listener.onSound(weapon.equals("minigun") ? "shoot" : weapon.equals("dough") ? "boom" : "shoot");
 
-        // пули летят на ближайшую цель (стиль Brotato)
+        // пули летят туда, куда смотрит оружие
         float ang = aimAngle;
-        Samsa best = null;
-        float bestD = 30f;
-        for (Samsa sm : samsas) {
-            float dx = sm.x - px, dz = sm.z - pz;
-            float d = (float) Math.sqrt(dx * dx + dz * dz);
-            if (d < bestD) { bestD = d; best = sm; }
-        }
-        if (aimX * aimX + aimZ * aimZ > 0.06f) ang = (float) Math.atan2(aimX, aimZ);
-        else if (best != null) ang = (float) Math.atan2(best.x - px, best.z - pz);
-        aimAngle = ang;
 
         float speed = 22f, size = 0.16f;
         float br = 1f, bg = 0.92f, bb = 0.55f;
@@ -677,20 +642,25 @@ public class Game {
     void spawn() {
         Samsa sm = new Samsa();
         double a = rnd.nextDouble() * Math.PI * 2;
-        float r = ARENA_R + 1.2f;
-        sm.x = (float) Math.cos(a) * r;
-        sm.z = (float) Math.sin(a) * r;
-        float diff = 1 + wave * 0.17f;
+        // спавн внутри арены, чтобы не выходить из стен
+        float r = 7.5f + rnd.nextFloat() * 5f;
+        float sx2 = px + (float) Math.cos(a) * r;
+        float sz2 = pz + (float) Math.sin(a) * r;
+        float rr = (float) Math.sqrt(sx2 * sx2 + sz2 * sz2);
+        if (rr > ARENA_R - 1.2f) { sx2 *= (ARENA_R - 1.2f) / rr; sz2 *= (ARENA_R - 1.2f) / rr; }
+        sm.x = sx2;
+        sm.z = sz2;
+        float diff = 1 + wave * 0.3f;
         float roll = rnd.nextFloat();
         sm.type = 0;
         if (wave >= 3 && roll < 0.2f) sm.type = 1;
         if (wave >= 5 && roll > 0.87f) sm.type = 2;
         if (wave >= 2 && roll > 0.955f && roll <= 0.985f) sm.type = 3;
         switch (sm.type) {
-            case 1: sm.hp = 15 * diff; sm.speed = 3.1f; sm.rad = 0.55f; break;
-            case 2: sm.hp = 52 * diff; sm.speed = 1.45f; sm.rad = 1f; break;
-            case 3: sm.hp = 24 * diff; sm.speed = 2.2f; sm.rad = 0.72f; break;
-            default: sm.hp = 25 * diff; sm.speed = 1.85f; sm.rad = 0.75f;
+            case 1: sm.hp = 22 * diff; sm.speed = 3.3f; sm.rad = 0.55f; break;
+            case 2: sm.hp = 78 * diff; sm.speed = 1.55f; sm.rad = 1f; break;
+            case 3: sm.hp = 36 * diff; sm.speed = 2.35f; sm.rad = 0.72f; break;
+            default: sm.hp = 34 * diff; sm.speed = 2f; sm.rad = 0.75f;
         }
         sm.hpMax = sm.hp;
         sm.rot = rnd.nextFloat() * 6.28f;
@@ -698,12 +668,49 @@ public class Game {
         samsas.add(sm);
     }
 
+    void buildObsts(int map) {
+        obsts.clear();
+        if (map == 0) {
+            for (int i = 0; i < 6; i++) {
+                double a = i * Math.PI / 3 + 0.35;
+                Obst o = new Obst();
+                o.x = (float) Math.cos(a) * 6.4f;
+                o.z = (float) Math.sin(a) * 6.4f;
+                o.sx = 1.9f; o.sy = 0.95f; o.sz = 1.25f; o.shape = 0;
+                obsts.add(o);
+            }
+        } else if (map == 1) {
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4 + 0.2;
+                Obst o = new Obst();
+                o.x = (float) Math.cos(a) * 7.4f;
+                o.z = (float) Math.sin(a) * 7.4f;
+                o.sx = 1.15f; o.sy = 1.15f; o.sz = 1.15f; o.shape = 0;
+                obsts.add(o);
+            }
+        } else {
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4 + 0.39;
+                Obst o = new Obst();
+                o.x = (float) Math.cos(a) * 8.6f;
+                o.z = (float) Math.sin(a) * 8.6f;
+                o.sx = 1.25f; o.sy = 3.6f; o.sz = 1.25f; o.shape = 1;
+                obsts.add(o);
+            }
+        }
+    }
+
+    void setMap(int m) {
+        mapId = m;
+        buildObsts(m);
+    }
+
     void spawnBoss() {
         Samsa sm = new Samsa();
         sm.x = 0;
-        sm.z = -(ARENA_R + 2f);
+        sm.z = -(ARENA_R - 2.5f);
         sm.type = 4;
-        sm.hp = 260 * (1 + wave * 0.16f);
+        sm.hp = 340 * (1 + wave * 0.22f);
         sm.hpMax = sm.hp;
         sm.speed = 1.25f;
         sm.rad = 1.7f;
