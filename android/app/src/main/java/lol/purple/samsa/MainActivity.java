@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     GameView gameView;
     FrameLayout overlay;
     LinearLayout scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings;
-    TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, btnShock, btnFire, hudWeapon;
+    TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, hudWeapon;
     View hpFill, xpFill;
     LinearLayout levelCards, deathStats, shopList, friendsList;
     TextView waveBanner;
@@ -109,6 +109,8 @@ public class MainActivity extends Activity {
         root.addView(gameView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlay = new FrameLayout(this);
+        root.addView(new JoystickView(this, game), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -158,9 +160,12 @@ public class MainActivity extends Activity {
     void showOnly(LinearLayout target) {
         LinearLayout[] all = {scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings};
         for (LinearLayout s : all) s.setVisibility(s == target ? View.VISIBLE : View.GONE);
-        btnShock.setVisibility(target == scrHud ? View.VISIBLE : View.GONE);
-        btnFire.setVisibility(target == scrHud ? View.VISIBLE : View.GONE);
         if (target != scrHud) game.firing = false;
+        // анимация появления экрана
+        target.setAlpha(0f);
+        target.setTranslationY(dp(18));
+        if (target == scrLevel) target.setRotationX(12f);
+        target.animate().alpha(1f).translationY(0f).rotationX(0f).setDuration(260).start();
     }
 
     void buildMenu() {
@@ -338,41 +343,6 @@ public class MainActivity extends Activity {
         wl.topMargin = dp(8);
         scrHud.addView(hudWeapon, wl);
 
-        // кнопка огня (удержание)
-        btnFire = tx("\u25CF", 26, 0xFF1B1226, true);
-        btnFire.setGravity(Gravity.CENTER);
-        GradientDrawable fb = new GradientDrawable();
-        fb.setShape(GradientDrawable.OVAL);
-        fb.setColor(ACCENT);
-        btnFire.setBackground(fb);
-        btnFire.setOnTouchListener((view, ev) -> {
-            if (ev.getAction() == MotionEvent.ACTION_DOWN) {
-                game.firing = true;
-                view.animate().scaleX(.9f).scaleY(.9f).setDuration(70).start();
-            } else if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL) {
-                game.firing = false;
-                view.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
-            }
-            return true;
-        });
-        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(dp(88), dp(88), Gravity.BOTTOM | Gravity.END);
-        fl.rightMargin = dp(18);
-        fl.bottomMargin = dp(22);
-        overlay.addView(btnFire, fl);
-        btnFire.setVisibility(View.GONE);
-
-        btnShock = tx("\u25CE", 18, 0xFF1B1226, true);
-        btnShock.setGravity(Gravity.CENTER);
-        GradientDrawable sb = new GradientDrawable();
-        sb.setShape(GradientDrawable.OVAL);
-        sb.setColor(GREEN);
-        btnShock.setBackground(sb);
-        btnShock.setOnClickListener(v -> game.tapShock());
-        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(dp(62), dp(62), Gravity.BOTTOM | Gravity.END);
-        sl.rightMargin = dp(118);
-        sl.bottomMargin = dp(36);
-        overlay.addView(btnShock, sl);
-        btnShock.setVisibility(View.GONE);
     }
 
     void buildLevel() {
@@ -830,13 +800,6 @@ public class MainActivity extends Activity {
                 float xpFrac = game.xpNeed > 0 ? (float) game.xp / game.xpNeed : 0;
                 xpFill.getLayoutParams().width = Math.max(dp(2), (int) (dp(110) * xpFrac));
                 xpFill.requestLayout();
-                if (game.shockCd > 0) {
-                    btnShock.setText("" + (int) Math.ceil(game.shockCd));
-                    btnShock.setAlpha(0.55f);
-                } else {
-                    btnShock.setText("\u25CE");
-                    btnShock.setAlpha(1f);
-                }
             }
             overlay.postDelayed(this, 120);
         }

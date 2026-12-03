@@ -53,6 +53,7 @@ public class Game {
     public final List<Obst> obsts = new ArrayList<>();
     public int mapId = 0;
     public float aimAngle = 0;
+    public float aimX = 0, aimZ = 0; // правый стик — прицел
     public Random rnd = new Random();
     public Listener listener;
     public int qualityCap = 420;
@@ -239,6 +240,14 @@ public class Game {
             }
         }
 
+        // правый стик: приоритет прицеливания стиком
+        if (aimX * aimX + aimZ * aimZ > 0.06f) {
+            float stickA = (float) Math.atan2(aimX, aimZ);
+            float dsa = stickA - aimAngle;
+            while (dsa > Math.PI) dsa -= 2 * Math.PI;
+            while (dsa < -Math.PI) dsa += 2 * Math.PI;
+            aimAngle += dsa * Math.min(1, dt * 12);
+        } else
         // поворот к ближайшей цели
         {
             Samsa nb = null;
@@ -262,7 +271,16 @@ public class Game {
         fireT -= dt;
         if (viewKick > 0) viewKick -= dt * 3.2f;
         if (muzzleT > 0) muzzleT -= dt * 9;
-        if ((firing || !samsas.isEmpty()) && fireT <= 0) fire();
+        boolean aimStick = aimX * aimX + aimZ * aimZ > 0.06f;
+        if ((firing || aimStick || !samsas.isEmpty()) && fireT <= 0) fire();
+
+        // шок-навык применяется сам, когда готов и рядом враги
+        if (shockCd <= 0) {
+            for (Samsa sm : samsas) {
+                float sdx = sm.x - px, sdz = sm.z - pz;
+                if (sdx * sdx + sdz * sdz < 36f) { tapShock(); break; }
+            }
+        }
 
         shockCd -= dt;
 
@@ -430,7 +448,8 @@ public class Game {
             float d = (float) Math.sqrt(dx * dx + dz * dz);
             if (d < bestD) { bestD = d; best = sm; }
         }
-        if (best != null) ang = (float) Math.atan2(best.x - px, best.z - pz);
+        if (aimX * aimX + aimZ * aimZ > 0.06f) ang = (float) Math.atan2(aimX, aimZ);
+        else if (best != null) ang = (float) Math.atan2(best.x - px, best.z - pz);
         aimAngle = ang;
 
         float speed = 22f, size = 0.16f;

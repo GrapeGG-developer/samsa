@@ -229,17 +229,42 @@ public class Renderer implements GLSurfaceView.Renderer {
         drawMeshTex(vaoTube, tubeN, vp, wall, 0.92f, 0.9f, 1f, 0.18f, 1, 0.22f, wallTex, ex, ey, ez);
 
         if (game != null) {
-            for (Game.Obst o : game.obsts) {
-                if (o.shape == 1) {
-                    float[] m = trs(o.x, o.sy / 2, o.z, 0, 1);
-                    scale(m, o.sx * 2, o.sy, o.sz * 2);
-                    drawMeshTex(vaoCyl, cylN, vp, m, 1, 1, 1, 0.12f, 1, 0.3f, wallTex, ex, ey, ez);
-                } else {
-                    float[] m = trs(o.x, o.sy / 2, o.z, 0.4f, 1);
-                    scale(m, o.sx, o.sy, o.sz);
-                    drawMeshTex(vaoCube, cubeN, vp, m, 1, 1, 1, 0.1f, 1, 0.35f, wallTex, ex, ey, ez);
+            for (Game.Obst o : game.obsts) drawObstacle(vp, o, ex, ey, ez);
+        }
+    }
+
+    // нормальные модели: столы с ножками и кастрюлей, ящики с досками, мраморные колонны
+    void drawObstacle(float[] vp, Game.Obst o, float ex, float ey, float ez) {
+        int map = game == null ? 0 : game.mapId;
+        if (map == 2 || o.shape == 1) {
+            // мраморная колонна
+            float r = o.sx;
+            drawMesh(vaoCyl, cylN, vp, compose(o.x, 0.09f, o.z, 0, 0, r * 3.4f, 0.18f, r * 3.4f), 0.86f, 0.84f, 0.92f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(o.x, o.sy / 2, o.z, 0, 0, r * 2, o.sy, r * 2), 0.93f, 0.91f, 0.97f, 0.14f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(o.x, o.sy * 0.33f, o.z, 0, 0, r * 2.25f, 0.07f, r * 2.25f), 0.8f, 0.78f, 0.88f, 0.1f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(o.x, o.sy * 0.66f, o.z, 0, 0, r * 2.25f, 0.07f, r * 2.25f), 0.8f, 0.78f, 0.88f, 0.1f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(o.x, o.sy + 0.08f, o.z, 0, 0, r * 3.2f, 0.2f, r * 3.2f), 0.86f, 0.84f, 0.92f, 0.12f, 0, 0, ex, ey, ez);
+        } else if (map == 1) {
+            // деревянный ящик с досками
+            drawMesh(vaoCube, cubeN, vp, compose(o.x, o.sy / 2, o.z, 0, 0.3f, o.sx, o.sy, o.sz), 0.62f, 0.44f, 0.24f, 0.05f, 0, 0, ex, ey, ez);
+            for (int cx = -1; cx <= 1; cx += 2) {
+                for (int cz = -1; cz <= 1; cz += 2) {
+                    drawMesh(vaoCube, cubeN, vp, compose(o.x + cx * (o.sx / 2 - 0.06f), o.sy / 2, o.z + cz * (o.sz / 2 - 0.06f), 0, 0.3f, 0.12f, o.sy + 0.03f, 0.12f), 0.4f, 0.26f, 0.13f, 0.04f, 0, 0, ex, ey, ez);
                 }
             }
+            drawMesh(vaoCube, cubeN, vp, compose(o.x, o.sy - 0.13f, o.z, 0, 0.3f, o.sx + 0.05f, 0.11f, o.sz + 0.05f), 0.45f, 0.29f, 0.14f, 0.05f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCube, cubeN, vp, compose(o.x, 0.13f, o.z, 0, 0.3f, o.sx + 0.05f, 0.11f, o.sz + 0.05f), 0.45f, 0.29f, 0.14f, 0.05f, 0, 0, ex, ey, ez);
+        } else {
+            // кухонный стол с ножками и кастрюлей
+            drawMesh(vaoCube, cubeN, vp, compose(o.x, o.sy - 0.07f, o.z, 0, 0.25f, o.sx, 0.15f, o.sz), 0.76f, 0.55f, 0.32f, 0.08f, 0, 0, ex, ey, ez);
+            for (int cx = -1; cx <= 1; cx += 2) {
+                for (int cz = -1; cz <= 1; cz += 2) {
+                    drawMesh(vaoCube, cubeN, vp, compose(o.x + cx * (o.sx / 2 - 0.14f), (o.sy - 0.15f) / 2, o.z + cz * (o.sz / 2 - 0.14f), 0, 0.25f, 0.11f, o.sy - 0.15f, 0.11f), 0.5f, 0.34f, 0.18f, 0.05f, 0, 0, ex, ey, ez);
+                }
+            }
+            drawMesh(vaoCyl, cylN, vp, compose(o.x + 0.18f, o.sy + 0.1f, o.z - 0.12f, 0, 0, 0.36f, 0.22f, 0.36f), 0.52f, 0.54f, 0.6f, 0.3f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(o.x + 0.18f, o.sy + 0.22f, o.z - 0.12f, 0, 0.17f), 0.38f, 0.4f, 0.46f, 0.25f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(o.x + 0.18f, o.sy + 0.33f, o.z - 0.12f, 0, 0.055f), 0.25f, 0.16f, 0.1f, 0, 0, 0, ex, ey, ez);
         }
     }
 
@@ -274,12 +299,22 @@ public class Renderer implements GLSurfaceView.Renderer {
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
         for (Game.Bullet b : game.bullets) {
             float ang = (float) Math.atan2(b.vx, b.vz);
+            // хвост из искр
+            for (int tI = 1; tI <= 3; tI++) {
+                float k = tI * 0.26f;
+                float ts = b.size * (1.35f - tI * 0.28f);
+                float[] tm = trs(b.x - b.vx * k, b.y, b.z - b.vz * k, ang, 1);
+                scale(tm, ts, ts * 1.1f, ts * 2.2f);
+                drawMesh(vaoSphere, sphereN, vp, tm, b.r, b.g, b.b, 0.55f - tI * 0.13f, 0, 0, ex, ey, ez);
+            }
+            // ядро
             float[] m = trs(b.x, b.y, b.z, ang, 1);
-            scale(m, b.size * 0.85f, b.size * 0.85f, b.size * 3.1f);
-            drawMesh(vaoSphere, sphereN, vp, m, b.r, b.g, b.b, 1.2f, 0, 0, ex, ey, ez);
+            scale(m, b.size * 1.15f, b.size * 1.15f, b.size * 3.4f);
+            drawMesh(vaoSphere, sphereN, vp, m, b.r, b.g, b.b, 1.25f, 0, 0, ex, ey, ez);
+            // ореол
             float[] halo = trs(b.x, b.y, b.z, 0, 1);
-            scale(halo, b.size * 2.1f, b.size * 2.1f, b.size * 2.1f);
-            drawMesh(vaoSphere, sphereN, vp, halo, b.r, b.g, b.b, 0.9f, 0, 0, ex, ey, ez);
+            scale(halo, b.size * 3f, b.size * 3f, b.size * 3f);
+            drawMesh(vaoSphere, sphereN, vp, halo, b.r, b.g, b.b, 0.5f, 0, 0, ex, ey, ez);
         }
         GLES30.glDisable(GLES30.GL_BLEND);
     }
@@ -306,17 +341,30 @@ public class Renderer implements GLSurfaceView.Renderer {
         scale(m, 1 + squash, 0.92f - squash, 1 + squash);
         drawMeshTex(vaoSamsa, samsaN, vp, m, r, g, b, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
 
-        // глаза смотрят НАВЕРХ, к камере
+        // СМЕШНОЕ лицо: большие глаза, косые зрачки, блики, брови, рот, щёчки
         float camA = (float) Math.atan2(ex - s.x, ez - s.z);
         float ux = (float) Math.sin(camA), uz = (float) Math.cos(camA);
         float sx = -uz, sz = ux;
         float eyeY = bounce + s.rad * 1.02f;
         for (int side = -1; side <= 1; side += 2) {
-            float eX = s.x + ux * s.rad * 0.5f + sx * side * s.rad * 0.3f;
-            float eZ = s.z + uz * s.rad * 0.5f + sz * side * s.rad * 0.3f;
-            drawMesh(vaoSphere, sphereN, vp, trs(eX, eyeY, eZ, 0, s.rad * 0.19f), 0.97f, 0.95f, 0.92f, 0.12f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(eX + ux * s.rad * 0.11f, eyeY + s.rad * 0.14f, eZ + uz * s.rad * 0.11f, 0, s.rad * 0.075f), 0.06f, 0.04f, 0.05f, 0, 0, 0, ex, ey, ez);
+            float eX = s.x + ux * s.rad * 0.52f + sx * side * s.rad * 0.33f;
+            float eZ = s.z + uz * s.rad * 0.52f + sz * side * s.rad * 0.33f;
+            // белок
+            drawMesh(vaoSphere, sphereN, vp, trs(eX, eyeY, eZ, 0, s.rad * 0.24f), 0.99f, 0.98f, 0.96f, 0.15f, 0, 0, ex, ey, ez);
+            // зрачок — комично косой внутрь
+            float pX = eX + ux * s.rad * 0.17f - sx * side * s.rad * 0.055f;
+            float pZ = eZ + uz * s.rad * 0.17f - sz * side * s.rad * 0.055f;
+            drawMesh(vaoSphere, sphereN, vp, trs(pX, eyeY + s.rad * 0.05f, pZ, 0, s.rad * 0.11f), 0.05f, 0.04f, 0.07f, 0, 0, 0, ex, ey, ez);
+            // блик
+            drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.05f + ux * s.rad * 0.04f, eyeY + s.rad * 0.13f, pZ + sz * side * s.rad * 0.05f + uz * s.rad * 0.04f, 0, s.rad * 0.038f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
+            // бровь
+            float[] brow = compose(eX + sx * side * s.rad * 0.03f, eyeY + s.rad * 0.34f, eZ + uz * s.rad * 0.14f, 0, camA + side * 0.5f, s.rad * 0.32f, s.rad * 0.06f, s.rad * 0.09f);
+            drawMesh(vaoCube, cubeN, vp, brow, 0.3f, 0.17f, 0.08f, 0, 0, 0, ex, ey, ez);
+            // щёчка
+            drawMesh(vaoSphere, sphereN, vp, trs(s.x + ux * s.rad * 0.56f + sx * side * s.rad * 0.58f, eyeY - s.rad * 0.2f, s.z + uz * s.rad * 0.56f + sz * side * s.rad * 0.58f, 0, s.rad * 0.115f), 1f, 0.5f, 0.45f, 0.3f, 0, 0, ex, ey, ez);
         }
+        // рот — открытый «О»
+        drawMesh(vaoSphere, sphereN, vp, trs(s.x + ux * s.rad * 0.66f, eyeY - s.rad * 0.3f, s.z + uz * s.rad * 0.66f, 0, s.rad * 0.135f), 0.32f, 0.08f, 0.1f, 0, 0, 0, ex, ey, ez);
 
         // полоса жизни при стрельбе
         if (s.hp < s.hpMax && s.hp > 0) {
@@ -356,6 +404,22 @@ public class Renderer implements GLSurfaceView.Renderer {
 
         // голова
         drawMesh(vaoSphere, sphereN, vp, trs(game.px, 1.32f, game.pz, 0, 0.3f), 0.98f, 0.8f, 0.62f, 0.06f, 0, 0, ex, ey, ez);
+        // лицо повара
+        {
+            float f1x = (float) Math.sin(ang), f1z = (float) Math.cos(ang);
+            float r1x = (float) Math.cos(ang), r1z = -(float) Math.sin(ang);
+            for (int side = -1; side <= 1; side += 2) {
+                float eX = game.px + f1x * 0.24f + r1x * side * 0.115f;
+                float eZ = game.pz + f1z * 0.24f + r1z * side * 0.115f;
+                drawMesh(vaoSphere, sphereN, vp, trs(eX, 1.385f, eZ, 0, 0.078f), 0.99f, 0.99f, 0.99f, 0.12f, 0, 0, ex, ey, ez);
+                drawMesh(vaoSphere, sphereN, vp, trs(eX + f1x * 0.048f, 1.39f, eZ + f1z * 0.048f, 0, 0.035f), 0.08f, 0.05f, 0.1f, 0, 0, 0, ex, ey, ez);
+            }
+            // усы
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px + f1x * 0.27f + r1x * 0.075f, 1.275f, game.pz + f1z * 0.27f + r1z * 0.075f, 0, 0.062f), 0.36f, 0.22f, 0.12f, 0, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px + f1x * 0.27f - r1x * 0.075f, 1.275f, game.pz + f1z * 0.27f - r1z * 0.075f, 0, 0.062f), 0.36f, 0.22f, 0.12f, 0, 0, 0, ex, ey, ez);
+            // улыбка
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px + f1x * 0.285f, 1.205f, game.pz + f1z * 0.285f, 0, 0.052f), 0.45f, 0.17f, 0.15f, 0, 0, 0, ex, ey, ez);
+        }
 
         // колпак
         float[] hat = trs(game.px, 1.56f, game.pz, 0, 1);
