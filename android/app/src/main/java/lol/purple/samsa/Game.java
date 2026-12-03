@@ -25,7 +25,7 @@ public class Game {
     // игрок
     public float px = 0, pz = 0;
     public float hp = 100, hpMax = 100;
-    public float speed = 4.6f;
+    public float speed = 6.2f;
 
     // оружие
     public String weapon = "fork";
@@ -150,7 +150,7 @@ public class Game {
         pitch = 0;
         hp = 100;
         hpMax = 100;
-        speed = 4.6f;
+        speed = 6.2f;
         dmgMul = 1;
         rateMul = 1;
         crit = 0.06f;
@@ -235,7 +235,7 @@ public class Game {
             float da = target - aimAngle;
             while (da > Math.PI) da -= 2 * Math.PI;
             while (da < -Math.PI) da += 2 * Math.PI;
-            aimAngle += da * Math.min(1, dt * 13);
+            aimAngle += da * Math.min(1, dt * 16);
         }
 
         if (hpRegen > 0) hp = Math.min(hpMax, hp + hpRegen * dt);
@@ -670,35 +670,8 @@ public class Game {
     }
 
     void buildObsts(int map) {
+        // карты чистые — никаких лишних объектов
         obsts.clear();
-        if (map == 0) {
-            for (int i = 0; i < 6; i++) {
-                double a = i * Math.PI / 3 + 0.35;
-                Obst o = new Obst();
-                o.x = (float) Math.cos(a) * 6.4f;
-                o.z = (float) Math.sin(a) * 6.4f;
-                o.sx = 1.9f; o.sy = 0.95f; o.sz = 1.25f; o.shape = 0;
-                obsts.add(o);
-            }
-        } else if (map == 1) {
-            for (int i = 0; i < 8; i++) {
-                double a = i * Math.PI / 4 + 0.2;
-                Obst o = new Obst();
-                o.x = (float) Math.cos(a) * 7.4f;
-                o.z = (float) Math.sin(a) * 7.4f;
-                o.sx = 1.15f; o.sy = 1.15f; o.sz = 1.15f; o.shape = 0;
-                obsts.add(o);
-            }
-        } else {
-            for (int i = 0; i < 8; i++) {
-                double a = i * Math.PI / 4 + 0.39;
-                Obst o = new Obst();
-                o.x = (float) Math.cos(a) * 8.6f;
-                o.z = (float) Math.sin(a) * 8.6f;
-                o.sx = 1.25f; o.sy = 3.6f; o.sz = 1.25f; o.shape = 1;
-                obsts.add(o);
-            }
-        }
     }
 
     void setMap(int m) {

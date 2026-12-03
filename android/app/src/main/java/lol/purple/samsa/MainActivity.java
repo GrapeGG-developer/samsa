@@ -330,6 +330,8 @@ public class MainActivity extends Activity {
         hpGrad.setColors(new int[]{0xFFFF8A93, 0xFFFF4D5E});
         hpGrad.setCornerRadius(dp(999));
         hpFill.setBackground(hpGrad);
+        hpFill.setPivotX(0);
+        hpFill.setScaleX(0.02f);
         hpBar.addView(hpFill, new FrameLayout.LayoutParams(dp(150), dp(12)));
         hpCard.addView(hpBar, new LinearLayout.LayoutParams(dp(156), dp(12)));
         hudHp = tx(" 100/100", 11.5f, SUB, true);
@@ -350,6 +352,8 @@ public class MainActivity extends Activity {
         xpGrad.setColors(new int[]{0xFFB44CFF, 0xFF7A2BE0});
         xpGrad.setCornerRadius(dp(999));
         xpFill.setBackground(xpGrad);
+        xpFill.setPivotX(0);
+        xpFill.setScaleX(0.02f);
         xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(110), dp(8)));
         xpRow.addView(xpBar, new LinearLayout.LayoutParams(dp(118), dp(8)));
         hudLevel = tx("  ", 11, SUB, true);
@@ -775,6 +779,9 @@ public class MainActivity extends Activity {
                 showOnly(scrHud);
             });
             levelCards.addView(card);
+            card.setAlpha(0f);
+            card.setTranslationY(dp(26));
+            card.animate().alpha(1f).translationY(0f).setStartDelay((levelCards.getChildCount() - 1) * 90L).setDuration(300).start();
         }
         showOnly(scrLevel);
     }
@@ -807,14 +814,20 @@ public class MainActivity extends Activity {
             if (scrHud.getVisibility() == View.VISIBLE) {
                 hudWave.setText("Волна " + game.wave);
                 hudCoins.setText("\uD83E\uDD5F " + game.runCoins);
-                hudLevel.setText("Ур. " + game.level);
+                hudXp.setText("Ур. " + game.level);
+                hudLevel.setText((int) game.xp + "/" + (int) game.xpNeed);
+                String cs2 = "\u2666 " + game.runCoins;
+                if (!cs2.equals(hudCoins.getText().toString())) {
+                    hudCoins.setText(cs2);
+                    hudCoins.setScaleX(1.22f);
+                    hudCoins.setScaleY(1.22f);
+                    hudCoins.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+                }
                 hudHp.setText((int) game.hp + "/" + (int) game.hpMax);
                 float hpFrac = game.hpMax > 0 ? game.hp / game.hpMax : 0;
-                hpFill.getLayoutParams().width = Math.max(dp(2), (int) (dp(150) * hpFrac));
-                hpFill.requestLayout();
                 float xpFrac = game.xpNeed > 0 ? (float) game.xp / game.xpNeed : 0;
-                xpFill.getLayoutParams().width = Math.max(dp(2), (int) (dp(110) * xpFrac));
-                xpFill.requestLayout();
+                hpFill.setScaleX(hpFill.getScaleX() + (Math.max(0.013f, hpFrac) - hpFill.getScaleX()) * 0.4f);
+                xpFill.setScaleX(xpFill.getScaleX() + (Math.max(0.018f, xpFrac) - xpFill.getScaleX()) * 0.4f);
             }
             overlay.postDelayed(this, 120);
         }
@@ -960,15 +973,26 @@ public class MainActivity extends Activity {
                 fo.close();
                 in.close();
                 Uri uri = Uri.parse("content://lol.purple.samsa.apkprov/" + out.getName());
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(uri, "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 runOnUiThread(() -> {
-                    toast("Устанавливаю…");
-                    startActivity(i);
+                    toast("Скачано! Открываю установщик…");
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setDataAndType(uri, "application/vnd.android.package-archive");
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception ex) {
+                        try {
+                            Intent i2 = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                            i2.setData(uri);
+                            i2.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(i2);
+                        } catch (Exception e3) {
+                            toast("Не удалось открыть установщик: " + e3.getMessage());
+                        }
+                    }
                 });
             } catch (Exception e) {
-                toast("Ошибка загрузки: " + e.getMessage());
+                runOnUiThread(() -> toast("Ошибка загрузки: " + e.getMessage()));
             }
         }).start();
     }

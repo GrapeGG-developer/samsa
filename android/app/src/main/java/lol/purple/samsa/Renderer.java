@@ -165,7 +165,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     @Override
     public void onSurfaceChanged(GL10 gl, int w, int h) {
         GLES30.glViewport(0, 0, w, h);
-        perspective(proj, 55f, (float) w / Math.max(1, h), 0.5f, 140f);
+        perspective(proj, 58f, (float) w / Math.max(1, h), 0.5f, 140f);
     }
 
     @Override
@@ -174,14 +174,14 @@ public class Renderer implements GLSurfaceView.Renderer {
 
         // камера сверху как в Brotato: плавно следует за игроком
         if (game != null) {
-            camX += (game.px - camX) * 0.10f;
-            camZ += (game.pz - camZ) * 0.10f;
+            camX += (game.px - camX) * 0.18f;
+            camZ += (game.pz - camZ) * 0.18f;
         }
         float shake = game != null ? game.shake : 0;
         float ex = camX + (float) Math.sin(System.currentTimeMillis() * 0.05) * shake * 0.3f;
-        float ey = 19.5f;
-        float ez = camZ + 7.2f + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.3f;
-        lookAt(view, ex, ey, ez, camX, 0, camZ - 0.9f, 0, 1, 0);
+        float ey = 24.5f;
+        float ez = camZ + 8.8f + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.3f;
+        lookAt(view, ex, ey, ez, camX, 0, camZ - 1.2f, 0, 1, 0);
 
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT | GLES30.GL_DEPTH_BUFFER_BIT);
         drawSky();
