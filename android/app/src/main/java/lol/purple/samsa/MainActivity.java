@@ -370,32 +370,23 @@ public class MainActivity extends Activity {
     }
 
     void buildLevel() {
-        scrLevel.setBackground(dimBg());
-        scrLevel.setGravity(Gravity.CENTER);
-        // всплывающая панель по центру, игра видна за затемнением
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        panel.setPadding(dp(20), dp(20), dp(20), dp(14));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xF21A1128);
-        bg.setCornerRadius(dp(26));
-        bg.setStroke(dp(2), 0x33FFFFFF);
-        panel.setBackground(bg);
-        int panelW = Math.min(dp(420),
-                getResources().getDisplayMetrics().widthPixels - dp(36));
-        scrLevel.addView(panel, new LinearLayout.LayoutParams(
-                panelW, ViewGroup.LayoutParams.WRAP_CONTENT));
-        panel.addView(center("НОВЫЙ УРОВЕНЬ!", 21, GOLD, true));
-        TextView sub = tx("Выбери улучшение", 12.5f, SUB, false);
+        scrLevel.setBackground(orbsBg());
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(dp(22), dp(56), dp(22), dp(30));
+        scrLevel.addView(c, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        c.addView(center("НОВЫЙ УРОВЕНЬ!", 27, GOLD, true));
+        TextView sub = tx("Выбери улучшение", 13.5f, SUB, false);
         sub.setGravity(Gravity.CENTER);
-        panel.addView(sub);
+        c.addView(sub);
         levelCards = new LinearLayout(this);
         levelCards.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(14);
-        panel.addView(levelCards, lp);
+        lp.topMargin = dp(22);
+        c.addView(levelCards, lp);
     }
 
     void buildDeath() {
@@ -887,7 +878,26 @@ public class MainActivity extends Activity {
                     toast("У вас последняя версия " + versionName());
                 }
             } catch (Exception e) {
-                if (!silent) toast("Не проверить: " + e.getMessage());
+                // фолбэк: HuggingFace (доступен без VPN)
+                try {
+                    HttpURLConnection c2 = (HttpURLConnection) new URL(
+                            "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/latest.txt").openConnection();
+                    c2.setConnectTimeout(8000);
+                    c2.setReadTimeout(8000);
+                    String line = readAll(c2).trim();
+                    String[] parts = line.split("\\s+");
+                    String latest = parts[0].replaceFirst("^v", "");
+                    String apkUrl = parts.length > 1 ? parts[1]
+                            : "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/Samsa-v" + latest + "-release.apk";
+                    if (cmpVer(latest, versionName()) > 0) {
+                        final String fUrl = apkUrl, fVer = latest;
+                        runOnUiThread(() -> showUpdateDialog(fVer, "Улучшения и исправления", fUrl));
+                    } else if (!silent) {
+                        toast("У вас последняя версия " + versionName());
+                    }
+                } catch (Exception e2) {
+                    if (!silent) toast("Не проверить: " + e.getMessage());
+                }
             }
         }).start();
     }

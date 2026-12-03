@@ -244,8 +244,9 @@ public class Game {
         fireT -= dt;
         if (viewKick > 0) viewKick -= dt * 3.2f;
         if (muzzleT > 0) muzzleT -= dt * 9;
+        // стреляем ТОЛЬКО когда держим правый стик — никакой авто-стрельбы
         boolean aimStick = aimX * aimX + aimZ * aimZ > 0.06f;
-        if ((firing || aimStick || !samsas.isEmpty()) && fireT <= 0) fire();
+        if (aimStick && fireT <= 0) fire();
 
         // шок-навык применяется сам, когда готов и рядом враги
         if (shockCd <= 0) {
@@ -466,9 +467,9 @@ public class Game {
         else if (weapon.equals("dough")) { speed = 11f; size = 0.4f; br = 0.97f; bg = 0.88f; bb = 0.62f; }
         else if (weapon.equals("minigun")) { speed = 27f; size = 0.12f; br = 1f; bg = 0.95f; bb = 0.72f; }
 
-        int pellets = (int) st[2];
+        int pellets = 1; // всегда одна пуля
         for (int pI = 0; pI < pellets; pI++) {
-            float a = ang + (rnd.nextFloat() * 2 - 1) * st[3];
+            float a = ang + (rnd.nextFloat() * 2 - 1) * 0.02f;
             Bullet b = new Bullet();
             b.x = px + (float) Math.sin(ang) * 1.05f;
             b.y = 1.15f;
@@ -476,7 +477,7 @@ public class Game {
             b.vx = (float) Math.sin(a) * speed;
             b.vz = (float) Math.cos(a) * speed;
             boolean isCrit = rnd.nextFloat() < crit;
-            b.dmg = st[0] * dmgMul * (isCrit ? critMul : 1);
+            b.dmg = st[0] * Math.max(1, st[2]) * 0.9f * dmgMul * (isCrit ? critMul : 1);
             b.crit = isCrit;
             b.life = 2.2f;
             b.size = size;

@@ -298,23 +298,14 @@ public class Renderer implements GLSurfaceView.Renderer {
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
         for (Game.Bullet b : game.bullets) {
+            // одна чистая пуля со свечением
             float ang = (float) Math.atan2(b.vx, b.vz);
-            // хвост из искр
-            for (int tI = 1; tI <= 3; tI++) {
-                float k = tI * 0.26f;
-                float ts = b.size * (1.35f - tI * 0.28f);
-                float[] tm = trs(b.x - b.vx * k, b.y, b.z - b.vz * k, ang, 1);
-                scale(tm, ts, ts * 1.1f, ts * 2.2f);
-                drawMesh(vaoSphere, sphereN, vp, tm, b.r, b.g, b.b, 0.55f - tI * 0.13f, 0, 0, ex, ey, ez);
-            }
-            // ядро
-            float[] m = trs(b.x, b.y, b.z, ang, 1);
-            scale(m, b.size * 1.15f, b.size * 1.15f, b.size * 3.4f);
-            drawMesh(vaoSphere, sphereN, vp, m, b.r, b.g, b.b, 1.25f, 0, 0, ex, ey, ez);
-            // ореол
             float[] halo = trs(b.x, b.y, b.z, 0, 1);
-            scale(halo, b.size * 3f, b.size * 3f, b.size * 3f);
-            drawMesh(vaoSphere, sphereN, vp, halo, b.r, b.g, b.b, 0.5f, 0, 0, ex, ey, ez);
+            scale(halo, b.size * 2.6f, b.size * 2.6f, b.size * 2.6f);
+            drawMesh(vaoSphere, sphereN, vp, halo, b.r, b.g, b.b, 0.32f, 0, 0, ex, ey, ez);
+            float[] m = trs(b.x, b.y, b.z, ang, 1);
+            scale(m, b.size * 1.2f, b.size * 1.2f, b.size * 3.2f);
+            drawMesh(vaoSphere, sphereN, vp, m, b.r, b.g, b.b, 1.25f, 0, 0, ex, ey, ez);
         }
         GLES30.glDisable(GLES30.GL_BLEND);
     }
@@ -391,52 +382,42 @@ public class Renderer implements GLSurfaceView.Renderer {
         float walk = (float) Math.sin(game.bobPhase);
         drawMesh(vaoDisc, discN, vp, shadowMat(game.px, game.pz, 0.85f), 0.05f, 0.03f, 0.08f, 0, 0, 0, ex, ey, ez);
 
-        // ===== КРАСИВЫЙ ПОВАР =====
+        // ===== СТИКМЕН: простой, чистый, с красивым лицом =====
         float f2x = (float) Math.sin(ang), f2z = (float) Math.cos(ang);
         float r2x = (float) Math.cos(ang), r2z = -(float) Math.sin(ang);
         float bob = Math.abs(walk) * 0.03f;
 
-        // ножки и туфельки
+        // ноги-палочки (качаются при ходьбе)
         for (int side = -1; side <= 1; side += 2) {
-            drawMesh(vaoSphere, sphereN, vp, compose(game.px + r2x * side * 0.155f, 0.3f + bob, game.pz + r2z * side * 0.155f, 0, ang, 0.155f, 0.2f, 0.155f), 0.97f, 0.95f, 0.99f, 0.06f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, compose(game.px + r2x * side * 0.155f + f2x * 0.05f, 0.125f, game.pz + r2z * side * 0.155f + f2z * 0.05f, 0, ang, 0.15f, 0.1f, 0.21f), 0.17f, 0.13f, 0.19f, 0.22f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(game.px + r2x * side * 0.1f, 0.42f + bob, game.pz + r2z * side * 0.1f, walk * side * 0.45f, ang, 0.055f, 0.62f, 0.055f), 0.13f, 0.11f, 0.16f, 0.1f, 0, 0, ex, ey, ez);
         }
-
-        // тело-яичко
-        drawMesh(vaoSphere, sphereN, vp, compose(game.px, 0.84f + bob, game.pz, 0, ang, 0.47f, 0.52f, 0.4f), 0.97f, 0.95f, 0.99f, 0.07f, 0, 0, ex, ey, ez);
-        // фартук
-        drawMesh(vaoSphere, sphereN, vp, compose(game.px + f2x * 0.22f, 0.8f + bob, game.pz + f2z * 0.22f, 0, ang, 0.3f, 0.42f, 0.15f), 1f, 0.99f, 0.97f, 0.09f, 0, 0, ex, ey, ez);
-        // красный платок
-        drawMesh(vaoSphere, sphereN, vp, compose(game.px, 1.16f + bob, game.pz, 0, ang, 0.25f, 0.11f, 0.25f), 0.92f, 0.3f, 0.34f, 0.15f, 0, 0, ex, ey, ez);
-
-        // руки по бокам
+        // корпус-палочка
+        drawMesh(vaoCyl, cylN, vp, compose(game.px, 1f + bob, game.pz, 0, ang, 0.07f, 1.02f, 0.07f), 0.15f, 0.12f, 0.18f, 0.12f, 0, 0, ex, ey, ez);
+        // руки-палочки к оружию
         for (int side = -1; side <= 1; side += 2) {
-            drawMesh(vaoSphere, sphereN, vp, compose(game.px + r2x * side * 0.43f + f2x * 0.1f, 0.92f + bob, game.pz + r2z * side * 0.43f + f2z * 0.1f, 0, ang, 0.13f, 0.27f, 0.13f), 0.96f, 0.94f, 0.98f, 0.07f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(game.px + r2x * side * 0.43f + f2x * 0.22f, 0.72f + bob, game.pz + r2z * side * 0.43f + f2z * 0.22f, 0, 0.115f), 1f, 0.87f, 0.73f, 0.08f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(game.px + r2x * side * 0.26f + f2x * 0.17f, 1.06f + bob, game.pz + r2z * side * 0.26f + f2z * 0.17f, 1.35f, ang + side * 0.5f, 0.048f, 0.52f, 0.048f), 0.13f, 0.11f, 0.16f, 0.1f, 0, 0, ex, ey, ez);
         }
 
         // голова
-        float hy = 1.5f + bob;
-        drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy, game.pz, 0, 0.33f), 1f, 0.87f, 0.73f, 0.07f, 0, 0, ex, ey, ez);
-        // глаза
+        float hy = 1.72f + bob;
+        drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy, game.pz, 0, 0.32f), 1f, 0.87f, 0.73f, 0.08f, 0, 0, ex, ey, ez);
+        // большие добрые глаза с бликами
         for (int side = -1; side <= 1; side += 2) {
-            float eX = game.px + f2x * 0.255f + r2x * side * 0.12f;
-            float eZ = game.pz + f2z * 0.255f + r2z * side * 0.12f;
-            float eY = hy + 0.055f;
-            drawMesh(vaoSphere, sphereN, vp, trs(eX, eY, eZ, 0, 0.092f), 0.99f, 0.99f, 0.99f, 0.14f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.052f, eY - 0.006f, eZ + f2z * 0.052f, 0, 0.046f), 0.1f, 0.07f, 0.12f, 0, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.072f + r2x * side * 0.028f, eY + 0.036f, eZ + f2z * 0.072f + r2z * side * 0.028f, 0, 0.017f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(game.px + f2x * 0.265f + r2x * side * 0.195f, hy - 0.11f, game.pz + f2z * 0.265f + r2z * side * 0.195f, 0, 0.07f), 1f, 0.62f, 0.55f, 0.25f, 0, 0, ex, ey, ez);
+            float eX = game.px + f2x * 0.25f + r2x * side * 0.115f;
+            float eZ = game.pz + f2z * 0.25f + r2z * side * 0.115f;
+            float eY = hy + 0.05f;
+            drawMesh(vaoSphere, sphereN, vp, trs(eX, eY, eZ, 0, 0.088f), 0.99f, 0.99f, 0.99f, 0.15f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.05f, eY - 0.005f, eZ + f2z * 0.05f, 0, 0.044f), 0.09f, 0.06f, 0.11f, 0, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.07f + r2x * side * 0.027f, eY + 0.034f, eZ + f2z * 0.07f + r2z * side * 0.027f, 0, 0.016f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.06f - r2x * side * 0.026f, eY - 0.032f, eZ + f2z * 0.06f - r2z * side * 0.026f, 0, 0.011f), 1f, 1f, 1f, 0.9f, 0, 0, ex, ey, ez);
         }
         // нос и улыбка
-        drawMesh(vaoSphere, sphereN, vp, trs(game.px + f2x * 0.315f, hy - 0.02f, game.pz + f2z * 0.315f, 0, 0.04f), 0.99f, 0.8f, 0.66f, 0.08f, 0, 0, ex, ey, ez);
-        drawMesh(vaoSphere, sphereN, vp, compose(game.px + f2x * 0.295f, hy - 0.115f, game.pz + f2z * 0.295f, 0, ang, 0.105f, 0.042f, 0.03f), 0.55f, 0.2f, 0.18f, 0, 0, 0, ex, ey, ez);
-
-        // пышный колпак
-        drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.285f, game.pz, 0, ang, 0.4f, 0.15f, 0.4f), 0.98f, 0.97f, 1f, 0.09f, 0, 0, ex, ey, ez);
-        drawMesh(vaoSphere, sphereN, vp, compose(game.px, hy + 0.45f, game.pz, 0, ang, 0.23f, 0.18f, 0.23f), 0.98f, 0.97f, 1f, 0.09f, 0, 0, ex, ey, ez);
-        drawMesh(vaoSphere, sphereN, vp, compose(game.px + r2x * 0.1f, hy + 0.48f, game.pz + r2z * 0.1f, 0, ang, 0.16f, 0.14f, 0.16f), 0.97f, 0.96f, 0.99f, 0.09f, 0, 0, ex, ey, ez);
-        drawMesh(vaoSphere, sphereN, vp, compose(game.px - r2x * 0.1f, hy + 0.48f, game.pz - r2z * 0.1f, 0, ang, 0.16f, 0.14f, 0.16f), 0.97f, 0.96f, 0.99f, 0.09f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(game.px + f2x * 0.305f, hy - 0.02f, game.pz + f2z * 0.305f, 0, 0.037f), 0.99f, 0.8f, 0.66f, 0.08f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, compose(game.px + f2x * 0.285f, hy - 0.115f, game.pz + f2z * 0.285f, 0, ang, 0.1f, 0.04f, 0.028f), 0.55f, 0.2f, 0.18f, 0, 0, 0, ex, ey, ez);
+        // щёчки
+        for (int side = -1; side <= 1; side += 2) {
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px + f2x * 0.26f + r2x * side * 0.19f, hy - 0.1f, game.pz + f2z * 0.26f + r2z * side * 0.19f, 0, 0.065f), 1f, 0.62f, 0.55f, 0.25f, 0, 0, ex, ey, ez);
+        }
 
         // оружие в руках, направлено на цель
         int stx = skinTex();

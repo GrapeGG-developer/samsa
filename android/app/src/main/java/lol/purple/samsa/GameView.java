@@ -11,6 +11,7 @@ public class GameView extends GLSurfaceView {
         super(c);
         game = g;
         setEGLContextClientVersion(3);
+        setEGLConfigChooser(8, 8, 8, 8, 16, 4); // MSAA 4x — сглаживание
         renderer = new lol.purple.samsa.Renderer();
         renderer.game = g;
         lol.purple.samsa.Renderer.assets = c.getAssets();
