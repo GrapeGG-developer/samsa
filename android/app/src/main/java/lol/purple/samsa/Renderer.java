@@ -19,6 +19,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     static int progCurrent;
 
     int vaoCube, vaoDisc, vaoSamsa, vaoSphere, vaoCyl, vaoTube, vaoQuad, vaoDigit;
+    int vaoTorus, torusN;
     int cubeN, discN, samsaN, sphereN, cylN, tubeN;
     int pointVao, pointVbo;
     FloatBuffer pointData;
@@ -66,6 +67,9 @@ public class Renderer implements GLSurfaceView.Renderer {
         cylN = cy.length / 9;
         vaoQuad = buildMesh(quadVerts());
         vaoDigit = buildMesh(digitQuadVerts());
+        float[] tor = torusVerts(14, 8, 0.5f, 0.22f);
+        vaoTorus = buildMesh(tor);
+        torusN = tor.length / 9;
         mageParts = loadSam("mage");
         samsaParts = loadSam("samsa");
 
@@ -566,6 +570,80 @@ public class Renderer implements GLSurfaceView.Renderer {
         } catch (Throwable ignored) {}
     }
 
+    void drawChainRing(float[] vp, float ex, float ey, float ez, float px, float pz,
+                       float radius, float yBase, float rot, float cr, float cg, float cb,
+                       int links, int type) {
+        for (int i = 0; i < links; i++) {
+            float a = rot + (float) (Math.PI * 2 * i / links);
+            float lx = px + (float) Math.cos(a) * radius;
+            float lz = pz + (float) Math.sin(a) * radius;
+            float ly = yBase + (float) Math.sin(a * 3f + rot * 2f) * 0.30f;
+            float lr = cr, lg = cg, lb = cb;
+            if (type == 4) { // радуга: цвет по фазе звена
+                lr = (float) (Math.sin(a * 1.7f + rot * 2f) * 0.5 + 0.5);
+                lg = (float) (Math.sin(a * 1.7f + rot * 2f + 2.1) * 0.5 + 0.5);
+                lb = (float) (Math.sin(a * 1.7f + rot * 2f + 4.2) * 0.5 + 0.5);
+            }
+            float rx = (i % 2 == 0) ? 1.5708f : 0f; // звенья чередуются как настоящая цепь
+            float[] m = compose(lx, ly, lz, rx, a + 1.5708f, 0.42f, 0.42f, 0.42f);
+            drawMesh(vaoTorus, torusN, vp, m, lr, lg, lb, 0.34f, 0, 0, ex, ey, ez);
+        }
+    }
+
+    void drawChainAura(float[] vp, float ex, float ey, float ez) {
+        float t = System.currentTimeMillis() * 0.001f;
+        float px = game.px, pz = game.pz;
+        float c1r = 1f, c1g = 1f, c1b = 1f, c2r = 1f, c2g = 1f, c2b = 1f, sr = 1f, sg = 1f, sb = 1f;
+        float sparkUp = 0f;
+        if (glowType == 5) { // огонь
+            c1r = 1.25f; c1g = 0.42f; c1b = 0.10f;
+            c2r = 1.10f; c2g = 0.22f; c2b = 0.06f;
+            sr = 1.3f; sg = 0.55f; sb = 0.12f; sparkUp = 1f;
+        } else if (glowType == 1) { // неон
+            c1r = 0.22f; c1g = 0.95f; c1b = 1.20f;
+            c2r = 0.15f; c2g = 0.55f; c2b = 1.25f;
+            sr = 0.45f; sg = 1.1f; sb = 1.25f;
+        } else if (glowType == 2) { // золото
+            c1r = 1.25f; c1g = 0.92f; c1b = 0.24f;
+            c2r = 1.15f; c2g = 0.72f; c2b = 0.12f;
+            sr = 1.3f; sg = 1.05f; sb = 0.35f;
+        } else if (glowType == 3) { // лёд
+            c1r = 0.62f; c1g = 0.92f; c1b = 1.30f;
+            c2r = 0.80f; c2g = 1.02f; c2b = 1.25f;
+            sr = 0.85f; sg = 1.0f; sb = 1.2f;
+        }
+        // две цепочки крутятся вокруг игрока в разные стороны
+        drawChainRing(vp, ex, ey, ez, px, pz, 1.32f, 0.62f, t * 0.85f, c1r, c1g, c1b, 14, glowType);
+        drawChainRing(vp, ex, ey, ez, px, pz, 1.10f, 1.22f, -t * 0.62f, c2r, c2g, c2b, 12, glowType);
+        // эффекты: искры и частицы кружатся и пульсируют
+        GLES30.glEnable(GLES30.GL_BLEND);
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
+        for (int i = 0; i < 12; i++) {
+            float ph = i * 0.5236f + t * (0.9f + (i % 3) * 0.22f) * ((i % 2 == 0) ? 1f : -1f);
+            float rad = 1.12f + 0.26f * (float) Math.sin(t * 1.7f + i * 1.3f);
+            float hy;
+            if (sparkUp > 0) {
+                hy = 0.30f + ((t * 0.55f + i * 0.173f) % 1.55f); // искры взлетают вверх
+            } else {
+                hy = 0.35f + 0.85f * ((i % 4) / 3f) + 0.22f * (float) Math.sin(t * 2.3f + i);
+            }
+            float sc = (0.10f + 0.05f * (float) Math.sin(t * 5.1f + i * 2.2f))
+                    * (sparkUp > 0 ? Math.max(0.2f, 1.25f - (hy - 0.3f) * 0.55f) : 1f);
+            float pr2 = sr, pg2 = sg, pb2 = sb;
+            if (glowType == 4) {
+                pr2 = (float) (Math.sin(t * 1.3f + i) * 0.5 + 0.5);
+                pg2 = (float) (Math.sin(t * 1.3f + i + 2.1) * 0.5 + 0.5);
+                pb2 = (float) (Math.sin(t * 1.3f + i + 4.2) * 0.5 + 0.5);
+            } else if (glowType == 1 && (i % 3) == 0) { // неон: стробы
+                float fl = 0.55f + 0.45f * (float) Math.sin(t * 11f + i);
+                pr2 *= fl; pg2 *= fl; pb2 *= fl;
+            }
+            float[] m = trs(px + (float) Math.cos(ph) * rad, hy, pz + (float) Math.sin(ph) * rad, 0, sc);
+            drawMesh(vaoCube, cubeN, vp, m, pr2, pg2, pb2, 0.9f, 0, 0, ex, ey, ez);
+        }
+        GLES30.glDisable(GLES30.GL_BLEND);
+    }
+
     void drawPlayer(float[] vp, float ex, float ey, float ez) {
         float ang = game.aimAngle;
         float mlv = (float) Math.sqrt(game.inX * game.inX + game.inZ * game.inZ);
@@ -590,47 +668,8 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoCyl, cylN, vp, compose(game.px, 2.9f + bob, game.pz, -0.16f, ang, 0.34f, 0.6f, 0.34f), 0.27f, 0.37f, 0.72f, 0.1f, 0, 0, ex, ey, ez);
         }
 
-        // ===== АУРА ИГРОКА: цвет скина, тонированный картой, насыщенная =====
-        {
-            long tt = System.currentTimeMillis();
-            float pulse = 0.86f + 0.14f * (float) Math.sin(tt * 0.005);
-            float ar, ag, ab;
-            if (glowType == 1) { ar = 0.30f; ag = 1.05f; ab = 1.18f; }
-            else if (glowType == 2) { ar = 1.18f; ag = 0.85f; ab = 0.22f; }
-            else if (glowType == 3) { ar = 0.48f; ag = 0.85f; ab = 1.22f; }
-            else if (glowType == 4) {
-                ar = (float) (Math.sin(tt * 0.0021) * 0.5 + 0.5);
-                ag = (float) (Math.sin(tt * 0.0021 + 2.1) * 0.5 + 0.5);
-                ab = (float) (Math.sin(tt * 0.0021 + 4.2) * 0.5 + 0.5);
-            } else {
-                // цвет скина игрока (профиль/аватар)
-                int sc = Net.AV_COLORS[Math.abs(Net.myColor) % Net.AV_COLORS.length];
-                ar = ((sc >> 16) & 255) / 255f;
-                ag = ((sc >> 8) & 255) / 255f;
-                ab = (sc & 255) / 255f;
-            }
-            // подтон карты
-            int map = game == null ? 0 : game.mapId;
-            float mr = map == 1 ? 1.06f : map == 2 ? 1.12f : map == 3 ? 1.02f : map == 4 ? 1.16f : 1.10f;
-            float mg = map == 1 ? 1.00f : map == 2 ? 1.00f : map == 3 ? 0.80f : map == 4 ? 1.06f : 0.97f;
-            float mb = map == 1 ? 1.10f : map == 2 ? 0.82f : map == 3 ? 1.28f : map == 4 ? 0.78f : 0.85f;
-            ar *= mr; ag *= mg; ab *= mb;
-            // насыщенность вверх
-            float lum = 0.299f * ar + 0.587f * ag + 0.114f * ab;
-            ar = (lum + (ar - lum) * 1.45f) * 1.12f;
-            ag = (lum + (ag - lum) * 1.45f) * 1.12f;
-            ab = (lum + (ab - lum) * 1.45f) * 1.12f;
-            if (ar < 0) ar = 0; if (ar > 1.25f) ar = 1.25f;
-            if (ag < 0) ag = 0; if (ag > 1.25f) ag = 1.25f;
-            if (ab < 0) ab = 0; if (ab > 1.25f) ab = 1.25f;
-            float[] g1 = trs(game.px, 0.05f, game.pz, 0, 1.52f * pulse);
-            float[] g2 = trs(game.px, 0.035f, game.pz, 0, 2.4f * pulse);
-            GLES30.glEnable(GLES30.GL_BLEND);
-            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
-            drawMesh(vaoDisc, discN, vp, g2, ar * 0.62f, ag * 0.62f, ab * 0.62f, 0.3f, 0, 0, ex, ey, ez);
-            drawMesh(vaoDisc, discN, vp, g1, ar, ag, ab, 0.85f, 0, 0, ex, ey, ez);
-            GLES30.glDisable(GLES30.GL_BLEND);
-        }
+        // ===== АУРА: 3D-цепочки с эффектами крутятся вокруг игрока (0 — без ауры) =====
+        if (glowType != 0) drawChainAura(vp, ex, ey, ez);
 
         // оружие в руках, направлено на цель
         int stx = skinTex();
@@ -1187,6 +1226,30 @@ public class Renderer implements GLSurfaceView.Renderer {
         out[o++] = 1;
         out[o++] = 1;
         return o;
+    }
+
+    static float[] torusVerts(int seg, int ring, float R, float r) {
+        float[] out = new float[seg * ring * 6 * 9];
+        int o = 0;
+        for (int i = 0; i < seg; i++) {
+            double a0 = Math.PI * 2 * i / seg, a1 = Math.PI * 2 * (i + 1) / seg;
+            for (int j = 0; j < ring; j++) {
+                double b0 = Math.PI * 2 * j / ring, b1 = Math.PI * 2 * (j + 1) / ring;
+                double[] aa = {a0, a1, a1, a0};
+                double[] bb = {b0, b0, b1, b1};
+                float[][] p = new float[4][3];
+                for (int k = 0; k < 4; k++) {
+                    double A = aa[k], B = bb[k];
+                    float cx = (float) (Math.cos(A) * R), cz = (float) (Math.sin(A) * R);
+                    float nx = (float) (Math.cos(A) * Math.cos(B));
+                    float ny = (float) Math.sin(B);
+                    float nz = (float) (Math.sin(A) * Math.cos(B));
+                    p[k] = new float[]{cx + nx * r, ny * r, cz + nz * r};
+                }
+                o = quad(out, o, p[0], p[1], p[2], p[3]);
+            }
+        }
+        return out;
     }
 
     static float[] sphereVerts(int lat, int lon) {

@@ -181,6 +181,7 @@ public class MainActivity extends Activity {
     volatile String serverWhatsNew = "";
     TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, hudWeapon;
     View hpFill, xpFill;
+    int lastHpState = -1;
     LinearLayout levelCards, deathStats, shopList, friendsList;
     TextView waveBanner;
     Typeface fontReg, fontBold;
@@ -1112,11 +1113,12 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] GLOWS = {
-            {"none", "\u0411\u0435\u0437 \u0441\u0432\u0435\u0447\u0435\u043D\u0438\u044F", "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u044B\u0439 \u0432\u0438\u0434", "0"},
-            {"neon", "\u041D\u0435\u043E\u043D", "\u0413\u043E\u043B\u0443\u0431\u043E\u0439 \u043E\u0440\u0435\u043E\u043B \u0432\u043E\u043A\u0440\u0443\u0433 \u0433\u0435\u0440\u043E\u044F", "500"},
-            {"gold", "\u0417\u043E\u043B\u043E\u0442\u043E", "\u0426\u0430\u0440\u0441\u043A\u0438\u0439 \u0431\u043B\u0435\u0441\u043A", "800"},
-            {"ice", "\u041B\u0451\u0434", "\u041C\u043E\u0440\u043E\u0437\u043D\u0430\u044F \u0434\u044B\u043C\u043A\u0430", "800"},
-            {"rainbow", "\u0420\u0430\u0434\u0443\u0433\u0430", "\u041F\u0435\u0440\u0435\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0432\u0441\u0435\u043C\u0438 \u0446\u0432\u0435\u0442\u0430\u043C\u0438", "1400"},
+            {"none", "Без ауры", "Чистый вид — на старте именно так", "0"},
+            {"fire", "Огненная цепь", "3D-цепь с искрами взлетает вокруг героя", "600"},
+            {"neon", "Неоновая цепь", "Голубая цепь с разрядами-стробами", "500"},
+            {"gold", "Золотая цепь", "Царская цепь, кружится и блестит", "800"},
+            {"ice", "Ледяная цепь", "Морозная цепь с снежными искрами", "800"},
+            {"rainbow", "Радужная цепь", "Переливается всеми цветами", "1400"},
     };
 
     static final String[][] THEMES = {
@@ -1134,6 +1136,8 @@ public class MainActivity extends Activity {
         else if (g.equals("gold")) gi = 2;
         else if (g.equals("ice")) gi = 3;
         else if (g.equals("rainbow")) gi = 4;
+        else if (g.equals("fire")) gi = 5;
+        else gi = 0; // none — без ауры
         Renderer.glowType = gi;
         String th = prefs.theme();
         String[] cfg = null;
@@ -1606,7 +1610,7 @@ public class MainActivity extends Activity {
         List<String> ownW = prefs.ownedWeapons();
         List<String> ownS = prefs.ownedWSkins();
 
-        shopList.addView(sectionLabel("СВЕЧЕНИЯ ПРОФИЛЯ  ·  ореол вокруг героя"));
+        shopList.addView(sectionLabel("АУРЫ  ·  3D-цепочки с эффектами вокруг героя"));
         for (final String[] s : GLOWS) {
             LinearLayout card = shopCardI("glow-" + s[0], s[1], s[2], dev || prefs.ownedGlows().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " С-коинов"));
             boolean isOwned = dev || prefs.ownedGlows().contains(s[0]) || s[3].equals("0");
@@ -2480,7 +2484,7 @@ public class MainActivity extends Activity {
             if (scrHud.getVisibility() == View.VISIBLE) {
                 hudWave.setText(game.waveActive
                         ? "Волна " + game.wave + " \u00B7 \u0432рагов: " + Math.max(0, game.waveQuota - game.spawned + game.samsas.size())
-                        : "\u041F\u0435\u0440\u0435\u0440\u044B\u0432 \u00B7 " + Math.max(0, (int) Math.ceil(7 - game.waveT)) + " \u0441");
+                        : "\u041F\u0435\u0440\u0435\u0440\u044B\u0432 \u00B7 " + Math.max(0, (int) Math.ceil(game.breakLen() - game.waveT)) + " \u0441");
                 if (merchantBtn != null) {
                     boolean showM = game.merchant != null && game.running && !game.paused && !game.dead;
                     merchantBtn.setVisibility(showM ? View.VISIBLE : View.GONE);
@@ -2503,15 +2507,28 @@ public class MainActivity extends Activity {
                     hudCoins.setScaleY(1.22f);
                     hudCoins.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
                 }
-                hudHp.setText((int) game.hp + "/" + (int) game.hpMax);
+                hudHp.setText(Math.round(game.hp) + "/" + Math.round(game.hpMax));
                 if (lastHpShown > 0 && game.hp < lastHpShown && damageVignette != null
                         && System.currentTimeMillis() - lastVigilAt > 420) {
                     lastVigilAt = System.currentTimeMillis();
                     damageVignette.setAlpha(0.6f);
                     damageVignette.animate().alpha(0f).setDuration(380).start();
                 }
+                if (game.hp < lastHpShown && lastHpShown > 0) {
+                    hpFill.setAlpha(0.45f);
+                    hpFill.animate().alpha(1f).setDuration(170).start();
+                }
                 lastHpShown = game.hp;
                 float hpFrac = game.hpMax > 0 ? game.hp / game.hpMax : 0;
+                int hpState = hpFrac > 0.55f ? 2 : hpFrac > 0.25f ? 1 : 0;
+                if (hpState != lastHpState) {
+                    lastHpState = hpState;
+                    android.graphics.drawable.GradientDrawable bg =
+                            (android.graphics.drawable.GradientDrawable) hpFill.getBackground();
+                    if (hpState == 2) bg.setColors(new int[]{0xFF7BE88A, 0xFF22C55E});
+                    else if (hpState == 1) bg.setColors(new int[]{0xFFF3C449, 0xFFEF7A2B});
+                    else bg.setColors(new int[]{0xFFFF6B7A, 0xFFFF2D46});
+                }
                 float xpFrac = game.xpNeed > 0 ? (float) game.xp / game.xpNeed : 0;
                 hpFill.setScaleX(hpFill.getScaleX() + (Math.max(0.013f, hpFrac) - hpFill.getScaleX()) * 0.4f);
                 xpFill.setScaleX(xpFill.getScaleX() + (Math.max(0.018f, xpFrac) - xpFill.getScaleX()) * 0.4f);

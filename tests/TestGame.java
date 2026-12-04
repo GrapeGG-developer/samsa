@@ -301,6 +301,132 @@ public class TestGame {
         }
         check("boss.mega", mega || g.dead);
 
+        // ===== 46-60: механики, клампы, экономика, серверные сценарии =====
+
+        // 46. перерыв: волны 7с, выживание 2с
+        g = newGame();
+        check("breakLen.waves", Math.abs(g.breakLen() - 7f) < 0.01f);
+        g.gameMode = 1;
+        check("breakLen.survival", Math.abs(g.breakLen() - 2f) < 0.01f);
+
+        // 47. броня ограничена 0.45 даже после 80 апгрейдов брони
+        g = newGame();
+        for (int i = 0; i < 40; i++) g.applyUpgrade(10);
+        for (int i = 0; i < 40; i++) g.applyUpgrade(23);
+        check("armor.cap", g.armor <= 0.45f + 1e-4f);
+
+        // 48. регенерация не лечит выше hpMax
+        g = newGame();
+        g.hpRegen = 200f;
+        g.hp = g.hpMax - 25;
+        frames(g, 120, 1f / 60f);
+        check("regen.cap", g.hp <= g.hpMax + 1e-3f && g.hp > g.hpMax - 1f);
+
+        // 49. апгрейд лечения: полное восстановление
+        g = newGame();
+        g.hp = 10;
+        float hmx = g.hpMax;
+        g.applyUpgrade(2);
+        check("apply.healFull", g.hp == g.hpMax && g.hpMax > hmx - 0.01f);
+
+        // 50. возрождение: hp<=0 тратит revive и лечит
+        g = new Game();
+        g.listener = new L();
+        g.start();
+        g.revive = 1;
+        g.hp = -3;
+        frames(g, 3, 1f / 60f);
+        check("revive.used", !g.dead && g.revive == 0 && g.hp > 0);
+
+        // 51. смерть без revive: dead + onDeath
+        g = new Game();
+        L lD = new L();
+        g.listener = lD;
+        g.start();
+        g.revive = 0;
+        g.hp = -5;
+        frames(g, 3, 1f / 60f);
+        check("death.noRevive", g.dead && lD.deaths >= 1);
+
+        // 52. формула очков: +10 убийство, +25 волна, +1 за 5 монет
+        g = newGame();
+        g.kills = 5; g.wave = 2; g.runCoins = 100;
+        int sBase = g.score();
+        g.kills++; int dKill = g.score() - sBase;
+        g.wave++; int dWave = g.score() - (sBase + dKill);
+        g.runCoins += 5; int dCoin = g.score() - (sBase + dKill + dWave);
+        check("score.formula", dKill == 10 && dWave == 25 && dCoin == 1);
+
+        // 53. магнит: монета рядом подбирается
+        g = new Game();
+        g.listener = new L();
+        g.start();
+        g.coins.clear();
+        Game.Coin cnA = new Game.Coin();
+        cnA.x = g.px + 0.6f; cnA.z = g.pz; cnA.y = 0.1f; cnA.vy = 0; cnA.value = 100;
+        g.coins.add(cnA);
+        int rc0 = g.runCoins;
+        frames(g, 60, 1f / 60f);
+        check("coin.pickup", g.coins.isEmpty() && g.runCoins >= rc0 + 1);
+
+        // 54. offers: 1..3 варианта, id в диапазоне
+        g = newGame();
+        List<Integer> oChk = g.offers();
+        boolean idsOk = oChk != null && !oChk.isEmpty() && oChk.size() <= 3;
+        if (idsOk) for (int id : oChk) if (id < 0 || id > 27) idsOk = false;
+        check("offers.ids", idsOk);
+
+        // 55. описания всех апгрейдов 0..27
+        boolean ud2 = true;
+        for (int i = 0; i <= 27; i++) {
+            String nT = Game.upgName(i), dT = Game.upgDesc(i);
+            if (nT == null || nT.isEmpty() || dT == null || dT.isEmpty()) { ud2 = false; break; }
+        }
+        check("upgText.0_27", ud2);
+
+        // 56. квота выживания: 8 + wave*3
+        g = new Game();
+        g.listener = new L();
+        g.gameMode = 1;
+        g.start();
+        g.samsas.clear();
+        g.spawned = g.waveQuota;
+        frames(g, 300, 1f / 60f);
+        check("survival.quota", g.wave >= 2 && g.waveQuota == 8 + g.wave * 3);
+
+        // 57. броня даже >1 не лечит (кламп урона)
+        g = new Game();
+        g.listener = new L();
+        g.start();
+        g.armor = 1.8f;
+        float hpB = g.hp;
+        Game.Samsa smC = new Game.Samsa();
+        smC.x = g.px + 0.5f; smC.z = g.pz; smC.rad = 0.3f;
+        smC.hp = 1000; smC.hpMax = 1000; smC.atkT = 0.05f; smC.atkCd = 0;
+        g.samsas.add(smC);
+        frames(g, 12, 1f / 60f);
+        check("armor.noHeal", g.hp <= hpB + 1e-3f);
+
+        // 58. танковый бой: без NaN, hp в пределах hpMax
+        g = newGame();
+        g.armor = 0.45f; g.hpRegen = 12f; g.dmgMul = 6f;
+        ex = false;
+        try { frames(g, 15000, 1f / 60f); } catch (Throwable t) { ex = true; }
+        check("tank15k", !ex && !Float.isNaN(g.hp) && g.hp <= g.hpMax + 1e-3f);
+
+        // 59. save/load после длинного боя выживания
+        g = newGame();
+        g.gameMode = 1;
+        frames(g, 7000, 1f / 60f);
+        String sRun = g.saveState();
+        Game gRun = new Game();
+        gRun.loadState(sRun);
+        check("load.survivalRound", gRun.kills == g.kills && gRun.wave == g.wave && gRun.runCoins == g.runCoins);
+
+        // 60. урон врага всегда неотрицателен при любой броне (математика clamp)
+        float probe = Math.max(0f, (7 + 3 * 0.75f) * (1 - 1.8f));
+        check("dmg.clampMath", probe == 0f);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }

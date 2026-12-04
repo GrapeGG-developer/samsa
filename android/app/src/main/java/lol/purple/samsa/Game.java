@@ -49,6 +49,7 @@ public class Game {
     public boolean running = false, paused = false, dead = false;
     public boolean demo = false;
     public int gameMode = 0; // 0 — волны, 1 — выживание
+    public float breakLen() { return gameMode == 1 ? 2f : 7f; }
 
     public int score() { return kills * 10 + wave * 25 + runCoins / 5; }
     float demoT = 0;
@@ -331,7 +332,7 @@ public class Game {
             }
         } else {
             waveT += dt;
-            if (waveT > (gameMode == 1 ? 2f : 7f)) {
+            if (waveT > breakLen()) {
                 waveT = 0;
                 wave++;
                 setMap((wave - 1) % 7);
@@ -409,7 +410,7 @@ public class Game {
                     float ddx = px - sm.x, ddz = pz - sm.z;
                     float dd2 = (float) Math.sqrt(ddx * ddx + ddz * ddz);
                     if (dd2 < sm.rad + 1.5f) {
-                        float dmgIn = (7 + wave * 0.75f) * (1 - armor);
+                        float dmgIn = Math.max(0f, (7 + wave * 0.75f) * (1 - armor));
                         hp -= dmgIn;
                         shake = 0.55f;
                         burst((px + sm.x) / 2, 1.25f, (pz + sm.z) / 2, 7, 1f, 0.55f, 0.25f);
