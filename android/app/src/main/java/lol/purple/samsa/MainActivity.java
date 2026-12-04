@@ -75,6 +75,96 @@ public class MainActivity extends Activity {
     boolean netOk = false;
     TextView updatePill;
     String updUrl = "", updVer = "", updNotes = "";
+    String myFcode = "";
+
+    final java.util.HashMap<Long, Integer> notifiedMsg = new java.util.HashMap<>();
+    final java.util.ArrayList<Long> notifiedCalls = new java.util.ArrayList<>();
+    AlertDialog currentCallDlg;
+    Runnable msgNotifPoll = new Runnable() {
+        @Override public void run() {
+            if (isFinishing()) return;
+            new Thread(() -> {
+                try {
+                    final org.json.JSONArray rows = Net.unreadSummary();
+                    runOnUiThread(() -> {
+                        for (int i = 0; i < rows.length(); i++) {
+                            try {
+                                org.json.JSONObject o = rows.getJSONObject(i);
+                                long fid = Long.parseLong(o.optString("from_id", "0"));
+                                int n = Integer.parseInt(o.optString("n", "0"));
+                                Integer prev = notifiedMsg.get(fid);
+                                if (prev != null && n > prev && chatPartnerId != fid) {
+                                    Notify.show(MainActivity.this,
+                                            o.optString("nickname", "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435"),
+                                            "\u041D\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 (" + n + ")");
+                                }
+                                notifiedMsg.put(fid, n);
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                } catch (Exception ignored) {}
+            }).start();
+            new Thread(() -> {
+                try {
+                    final org.json.JSONArray calls = Net.callPoll();
+                    runOnUiThread(() -> {
+                        for (int i = 0; i < calls.length(); i++) {
+                            try {
+                                org.json.JSONObject cc = calls.getJSONObject(i);
+                                String state = cc.optString("state", "");
+                                long to = Long.parseLong(cc.optString("to_id", "0"));
+                                long from = Long.parseLong(cc.optString("from_id", "0"));
+                                long cid = Long.parseLong(cc.optString("id", "0"));
+                                if (state.equals("ringing") && to == Net.myId && from != Net.myId
+                                        && !CallManager.active && !notifiedCalls.contains(cid)
+                                        && (currentCallDlg == null || !currentCallDlg.isShowing())) {
+                                    notifiedCalls.add(cid);
+                                    incomingCallDialog(cid, from, cc.optString("nickname", "\u0418\u0433\u0440\u043E\u043A"));
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                } catch (Exception ignored) {}
+            }).start();
+            overlay.postDelayed(this, 8000);
+        }
+    };
+
+    void incomingCallDialog(final long cid, final long fromId, final String nick) {
+        try {
+            LinearLayout body = dialogBody(" \u0412\u0445\u043E\u0434\u044F\u0449\u0438\u0439 \u0437\u0432\u043E\u043D\u043E\u043A", nick + " \u0437\u0432\u043E\u043D\u0438\u0442 \u0442\u0435\u0431\u0435");
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            TextView acc = shopBtn(" \u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C ", GREEN, 0xFF1B1226, v -> {
+                audio.play("click");
+                CallManager.acceptCall(cid, fromId, nick);
+                Notify.show(this, "\u0417\u0432\u043E\u043D\u043E\u043A", "\u041D\u0430 \u0441\u0432\u044F\u0437\u0438 \u0441 " + nick);
+                toast("\u041D\u0430 \u0441\u0432\u044F\u0437\u0438 \u0441 " + nick);
+                if (currentCallDlg != null) currentCallDlg.dismiss();
+            });
+            row.addView(acc);
+            TextView dec = shopBtn(" \u041E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C ", 0x33FF6B7A, 0xFFFF6B7A, v -> {
+                audio.play("click");
+                CallManager.declineCall(cid);
+                if (currentCallDlg != null) currentCallDlg.dismiss();
+            });
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlp.leftMargin = dp(8);
+            row.addView(dec, dlp);
+            body.addView(row);
+            currentCallDlg = new AlertDialog.Builder(this).setView(body).create();
+            currentCallDlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            currentCallDlg.show();
+            audio.play("level");
+        } catch (Exception ignored) {}
+    }
+
+    void startNotifPoll() {
+        overlay.removeCallbacks(msgNotifPoll);
+        overlay.post(msgNotifPoll);
+    }
+    volatile String serverWhatsNew = "";
     TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, hudWeapon;
     View hpFill, xpFill;
     LinearLayout levelCards, deathStats, shopList, friendsList;
@@ -218,6 +308,16 @@ public class MainActivity extends Activity {
         showMenu();
         checkUpdates(true);
         if (!versionName().equals(prefs.lastSeenVer())) {
+            try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS",
+                        "android.permission.RECORD_AUDIO"}, 777);
+            } else if (android.os.Build.VERSION.SDK_INT >= 23) {
+                requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, 777);
+            }
+        } catch (Exception ignored) {}
+        Notify.init(this);
+        prefetchWhatsNew();
             getWindow().getDecorView().postDelayed(this::showWhatsNew, 1000);
         }
     }
@@ -390,7 +490,7 @@ public class MainActivity extends Activity {
         LinearLayout verRow = new LinearLayout(this);
         verRow.setOrientation(LinearLayout.HORIZONTAL);
         verRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView vBig = tx(versionName() + "  (Build " + buildNumber() + ")", 13.5f, TXT, true);
+        TextView vBig = tx(versionName() + "  (Build " + buildNumber() + ")  \u00B7  " + codename() + "  \u00B7  " + channelLabel(), 13f, TXT, true);
         vBig.setShadowLayer(12, 0, 0, 0x66FFB347);
         verRow.addView(vBig);
         vBig.setOnClickListener(v -> onVersionTap());
@@ -428,6 +528,46 @@ public class MainActivity extends Activity {
         });
 
 
+        // === фидбек (только пилот/тестер) ===
+        if (!prefs.channel().equals("stable")) {
+            LinearLayout fb = card();
+            fb.setOrientation(LinearLayout.VERTICAL);
+            fb.addView(tx("ФИДБЕК РАЗРАБОТЧИКАМ  ·  " + channelLabel().toUpperCase(), 11.5f, ACCENT, true));
+            final EditText fbIn = new EditText(this);
+            fbIn.setHint("баги, идеи, доработки по этой версии\u2026");
+            fbIn.setHintTextColor(0x55FFFFFF);
+            fbIn.setTextColor(TXT);
+            fbIn.setTextSize(13);
+            fbIn.setSingleLine(false);
+            fbIn.setMaxLines(3);
+            fbIn.setPadding(dp(14), dp(8), dp(14), dp(8));
+            fbIn.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+            fb.addView(fbIn, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView fbSend = shopBtn("Отправить фидбек", ACCENT, 0xFF1B1226, v -> {
+                audio.play("click");
+                final String txt = fbIn.getText().toString().trim();
+                if (txt.isEmpty()) { toast("Напиши что-нибудь"); return; }
+                fbIn.setText("");
+                new Thread(() -> {
+                    try {
+                        Net.sendFeedback(versionName(), txt);
+                        runOnUiThread(() -> toast("Спасибо! Фидбек отправлен"));
+                    } catch (Exception e) {
+                        runOnUiThread(() -> toast("Не отправилось — нет сети"));
+                    }
+                }).start();
+            });
+            LinearLayout.LayoutParams fbp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            fbp.topMargin = dp(8);
+            fb.addView(fbSend, fbp);
+            LinearLayout.LayoutParams fblp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            fblp.leftMargin = dp(26); fblp.rightMargin = dp(26); fblp.bottomMargin = dp(8);
+            c.addView(fb, fblp);
+        }
+
         // === игровой расклад как в Archero: В БОЙ по центру снизу ===
         View menuSpacer = new View(this);
         c.addView(menuSpacer, new LinearLayout.LayoutParams(1, 0, 1f));
@@ -451,7 +591,7 @@ public class MainActivity extends Activity {
             refreshCoinsLabels();
             showOnly(scrShop);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowTop.addView(menuBtnSm(iconIco("icon_players.png", "Игроки"), 0x22FFFFFF, TXT, v -> {
+        rowTop.addView(menuBtnSm(iconIco("icon_players.png", "Друзья"), 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshFriends();
             showOnly(scrFriends);
@@ -1520,9 +1660,8 @@ public class MainActivity extends Activity {
                 Net.registerSync(this);
                 Net.execute("UPDATE players SET last_seen = ? WHERE id = ?",
                         System.currentTimeMillis(), Net.myId);
-                final org.json.JSONArray rows = Net.query(
-                        "SELECT id, nickname, avatar_color, kills, waves, last_seen FROM players WHERE id != ? AND nickname NOT IN ('\u0421\u0430\u043C\u0441\u0430','\u0441\u0430\u043C\u0441\u0430','\u0422\u0435\u0441\u0442','\u0442\u0435\u0441\u0442','Test','test','Samsa','samsa') ORDER BY last_seen DESC LIMIT 60",
-                        Net.myId);
+                myFcode = Net.ensureFcode();
+                final org.json.JSONArray rows = Net.listFriends();
                 Net.execute("UPDATE gifts SET claimed = 1 WHERE to_id = ? AND claimed = 0", Net.myId);
                 runOnUiThread(() -> refreshFriendsUi(rows));
             } catch (Exception e) {
@@ -1538,10 +1677,58 @@ public class MainActivity extends Activity {
 
     void refreshFriendsUi(org.json.JSONArray rows) {
         friendsList.removeAllViews();
+        // === мой код друга ===
+        LinearLayout my = card();
+        my.setOrientation(LinearLayout.VERTICAL);
+        my.addView(tx("МОЙ КОД ДРУГА", 11.5f, ACCENT, true));
+        TextView code = tx(myFcode.isEmpty() ? "——————" : myFcode, 30, GOLD, true);
+        code.setLetterSpacing(0.22f);
+        my.addView(code);
+        my.addView(tx("Покажи код другу — он введёт его у себя в этом меню", 11, SUB, false));
+        friendsList.addView(my);
+        // === добавить по коду ===
+        LinearLayout addRow = card();
+        addRow.setOrientation(LinearLayout.HORIZONTAL);
+        addRow.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText codeIn = new EditText(this);
+        codeIn.setHint("код друга (6 знаков)");
+        codeIn.setHintTextColor(0x55FFFFFF);
+        codeIn.setTextColor(TXT);
+        codeIn.setTextSize(15);
+        codeIn.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.AllCaps(), new android.text.InputFilter.LengthFilter(6)});
+        codeIn.setSingleLine(true);
+        codeIn.setPadding(dp(16), 0, dp(16), 0);
+        codeIn.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        addRow.addView(codeIn, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        TextView addB = shopBtn("Добавить", GREEN, 0xFF1B1226, v -> {
+            audio.play("click");
+            final String codeStr = codeIn.getText().toString().trim();
+            if (codeStr.length() != 6) { toast("Код — 6 знаков"); return; }
+            new Thread(() -> {
+                try {
+                    final String r = Net.addFriendByCode(codeStr);
+                    runOnUiThread(() -> {
+                        if (r.equals("ok")) { toast("Друг добавлен!"); refreshFriends(); }
+                        else if (r.equals("self")) toast("Это твой собственный код!");
+                        else if (r.equals("exists")) toast("Он уже у тебя в друзьях");
+                        else toast("Игрок с таким кодом не найден");
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> toast("Нет соединения с сервером"));
+                }
+            }).start();
+        });
+        LinearLayout.LayoutParams abp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        abp.leftMargin = dp(8);
+        addRow.addView(addB, abp);
+        friendsList.addView(addRow);
+        // === топ ===
         TextView lbBtn = shopBtn("\uD83C\uDFC6  \u0422\u043E\u043F \u0438\u0433\u0440\u043E\u043A\u043E\u0432", GOLD, 0xFF1B1226, v -> openLeaderboard());
         friendsList.addView(lbBtn);
         if (rows.length() == 0) {
-            TextView empty = tx("Пока никого нет — стань первым!", 13, SUB, false);
+            TextView empty = tx("Пока нет друзей — добавь по коду!", 13, SUB, false);
             empty.setGravity(Gravity.CENTER);
             friendsList.addView(empty);
         }
@@ -1552,7 +1739,6 @@ public class MainActivity extends Activity {
                 final long pid = Long.parseLong(o.getString("id"));
                 final String nick0 = o.optString("nickname", "Игрок");
                 final String nick = "Grape".equalsIgnoreCase(nick0) ? nick0 + "  \u2605 \u0420\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A" : nick0;
-                if (fakeNick(nick)) continue;
                 final int color = Integer.parseInt(o.optString("avatar_color", "0"));
                 long seen = Long.parseLong(o.optString("last_seen", "0"));
                 boolean online = now - seen < 90000;
@@ -1566,20 +1752,40 @@ public class MainActivity extends Activity {
                 LinearLayout mid = new LinearLayout(this);
                 mid.setOrientation(LinearLayout.VERTICAL);
                 mid.addView(tx(nick, 15, TXT, true));
-                TextView st = tx((online ? "онлайн" : "был(а) недавно") + "  \u00B7  волна " + o.optString("waves", "0"), 11.5f, online ? GREEN : SUB, false);
+                TextView st = tx((online ? "\u043E\u043D\u043B\u0430\u0439\u043D" : "\u0431\u044B\u043B(\u0430) \u043D\u0435\u0434\u0430\u0432\u043D\u043E") + "  \u00B7  \u0432\u043E\u043B\u043D\u0430 " + o.optString("waves", "0"),
+                        11.5f, online ? GREEN : SUB, false);
                 st.setPadding(0, dp(3), 0, 0);
                 mid.addView(st);
                 card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView chatB = shopBtn("  \u2709  ", ACCENT, 0xFF1B1226, v -> {
+                    audio.play("click");
+                    openChat(pid, nick0);
+                });
+                LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cbp.rightMargin = dp(6);
+                card.addView(chatB, cbp);
                 TextView giftB = shopBtn("\uD83E\uDD1E", GREEN, 0xFF1B1226, v -> sendGift(pid, nick));
                 LinearLayout.LayoutParams gbp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                gbp.rightMargin = dp(8);
+                gbp.rightMargin = dp(6);
                 card.addView(giftB, gbp);
-                TextView open = shopBtn("Открыть", ACCENT, 0xFF1B1226, v -> {
+                TextView open = shopBtn("\u041F\u0440\u043E\u0444\u0438\u043B\u044C", 0x33FFFFFF, TXT, v -> {
                     audio.play("click");
                     openProfile(pid, nick, color);
                 });
                 card.addView(open);
+                TextView rm = shopBtn("  \u2715  ", 0x22FFFFFF, SUB, v -> {
+                    audio.play("click");
+                    new Thread(() -> {
+                        try { Net.removeFriend(pid); } catch (Exception ignored) {}
+                        runOnUiThread(() -> refreshFriends());
+                    }).start();
+                });
+                LinearLayout.LayoutParams rmp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rmp.leftMargin = dp(6);
+                card.addView(rm, rmp);
             } catch (Exception ignored) {}
         }
     }
@@ -1750,6 +1956,28 @@ public class MainActivity extends Activity {
         scrChat.removeAllViews();
         scrChat.setBackground(orbsBg());
         scrChat.addView(header("Чат \u00B7 " + nick));
+        LinearLayout callRow = new LinearLayout(this);
+        callRow.setOrientation(LinearLayout.HORIZONTAL);
+        callRow.setGravity(Gravity.CENTER_VERTICAL);
+        callRow.setPadding(dp(14), 0, dp(14), dp(6));
+        TextView callB = shopBtn(" \uD83D\uDCDE \u041F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C ", ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            if (CallManager.active) { toast("\u0423\u0436\u0435 \u0438\u0434\u0451\u0442 \u0437\u0432\u043E\u043D\u043E\u043A"); return; }
+            CallManager.startCall(pid, nick);
+            Notify.show(this, "\u0417\u0432\u043E\u043D\u043E\u043A", "\u0417\u0432\u043E\u043D\u044E " + nick + "\u2026");
+            toast("\u0417\u0432\u043E\u043D\u044E " + nick + "\u2026");
+        });
+        callRow.addView(callB);
+        TextView hangB = shopBtn(" \u26AB \u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C ", 0x33FF6B7A, 0xFFFF6B7A, v -> {
+            audio.play("click");
+            CallManager.hangup();
+            toast("\u0417\u0432\u043E\u043D\u043E\u043A \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D");
+        });
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.leftMargin = dp(8);
+        callRow.addView(hangB, hlp);
+        scrChat.addView(callRow);
         chatList = new LinearLayout(this);
         chatList.setOrientation(LinearLayout.VERTICAL);
         chatList.setPadding(dp(14), dp(6), dp(14), dp(10));
@@ -1812,28 +2040,41 @@ public class MainActivity extends Activity {
 
     void loadChat() {
         if (chatPartnerId == 0) return;
+        final long partner = chatPartnerId;
         new Thread(() -> {
             try {
-                final org.json.JSONArray rows = Net.query(
-                        "SELECT id, from_id, text, ts FROM messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY id ASC LIMIT 120",
-                        Net.myId, chatPartnerId, chatPartnerId, Net.myId);
+                Net.markRead(partner);
+                final org.json.JSONArray rows = Net.listMessagesAll(partner);
                 runOnUiThread(() -> {
-                    if (chatList == null) return;
+                    if (chatList == null || chatPartnerId != partner) return;
                     chatList.removeAllViews();
+                    java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT);
                     for (int i = 0; i < rows.length(); i++) {
                         try {
                             org.json.JSONObject o = rows.getJSONObject(i);
                             boolean mine = o.optString("from_id", "").equals(String.valueOf(Net.myId));
+                            LinearLayout cell = new LinearLayout(this);
+                            cell.setOrientation(LinearLayout.VERTICAL);
+                            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                            clp.topMargin = dp(5);
+                            clp.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
                             TextView bubble = tx(o.optString("text", ""), 13.5f, mine ? 0xFF1B1226 : TXT, false);
                             bubble.setBackground(pillTex(mine ? ACCENT : 0x22FFFFFF, dp(16)));
                             bubble.setPadding(dp(14), dp(9), dp(14), dp(9));
-                            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                            lp.topMargin = dp(5);
-                            lp.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
-                            chatList.addView(bubble, lp);
+                            cell.addView(bubble);
+                            long ts = 0, readAt = 0;
+                            try { ts = Long.parseLong(o.optString("ts", "0")); } catch (Exception ignored) {}
+                            try { readAt = Long.parseLong(o.optString("read_at", "0")); } catch (Exception ignored) {}
+                            String meta = (ts > 0 ? fmt.format(new java.util.Date(ts)) : "")
+                                    + (mine ? (readAt > 0 ? "  \u2713\u2713" : "  \u2713") : "");
+                            TextView mt = tx(meta, 9.5f, SUB, false);
+                            mt.setPadding(dp(6), dp(2), dp(6), 0);
+                            cell.addView(mt);
+                            chatList.addView(cell, clp);
                         } catch (Exception ignored) {}
                     }
+                    try { ScrollView sv = (ScrollView) (chatList.getParent()); if (sv != null) sv.post(() -> sv.fullScroll(View.FOCUS_DOWN)); } catch (Exception ignored) {}
                 });
             } catch (Exception ignored) {}
         }).start();
@@ -2235,6 +2476,7 @@ public class MainActivity extends Activity {
         super.onResume();
         overlay.removeCallbacks(hudTick);
         overlay.post(hudTick);
+        startNotifPoll();
         if (gameView != null) gameView.onResume();
         if (!restoredOnce) {
             restoredOnce = true;
@@ -2939,6 +3181,207 @@ public class MainActivity extends Activity {
         dd[0].show();
     }
 
+    String relChannelLabel(String ch) {
+        return ch.equals("pilot") ? "\u041F\u0438\u043B\u043E\u0442" : ch.equals("tester") ? "\u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F" : "\u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F";
+    }
+
+    void adminChannelsDialog() {
+        LinearLayout body = dialogBody(" \u041A\u0430\u043D\u0430\u043B\u044B \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439",
+                "\u041F\u0438\u043B\u043E\u0442 \u2192 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F \u2192 \u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F. \u041D\u0430\u0437\u0430\u0434 \u0432 \u043F\u0438\u043B\u043E\u0442 \u043D\u0435\u043B\u044C\u0437\u044F.");
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        TextView create = shopBtn(" \u0421\u043E\u0437\u0434\u0430\u0442\u044C \u043F\u0438\u043B\u043E\u0442 \u0438\u0437 \u0442\u0435\u043A\u0443\u0449\u0435\u0439 (" + versionName() + ")", ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            new Thread(() -> {
+                try {
+                    String notes = serverWhatsNew != null && !serverWhatsNew.isEmpty() ? serverWhatsNew : whatIsNew("0", versionName());
+                    Net.createRelease(versionName(), buildNumber(), "pilot",
+                            "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/Samsa-v" + versionName() + "-release.apk", notes);
+                    runOnUiThread(() -> { toast("\u041F\u0438\u043B\u043E\u0442 \u0441\u043E\u0437\u0434\u0430\u043D"); adminChannelsDialogRefresh(list); });
+                } catch (Exception e) {
+                    runOnUiThread(() -> toast("\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u043E\u0437\u0434\u0430\u043D\u0438\u044F"));
+                }
+            }).start();
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(10);
+        body.addView(create, clp);
+        adminChannelsDialogRefresh(list);
+        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        TextView close = shopBtn(" \u0417\u0430\u043A\u0440\u044B\u0442\u044C ", 0x22FFFFFF, TXT, v -> d.dismiss());
+        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        xlp.topMargin = dp(10);
+        body.addView(close, xlp);
+        d.show();
+    }
+
+    void adminChannelsDialogRefresh(final LinearLayout list) {
+        list.removeAllViews();
+        list.addView(tx(" \u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E\u2026", 12, SUB, false));
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.fetchReleases();
+                runOnUiThread(() -> {
+                    list.removeAllViews();
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            final org.json.JSONObject o = rows.getJSONObject(i);
+                            final long rid = Long.parseLong(o.getString("id"));
+                            final String ch = o.optString("channel", "stable");
+                            LinearLayout row = card();
+                            row.setOrientation(LinearLayout.VERTICAL);
+                            row.addView(tx(o.optString("version", "?") + "  (" + o.optString("build", "?") + ")  \u00B7  " + relChannelLabel(ch)
+                                    + (o.optString("target_id", "0").equals("0") ? "" : "  \u00B7  \u0446\u0435\u043B\u044C: " + o.optString("target_id")), 13, TXT, true));
+                            LinearLayout bts = new LinearLayout(this);
+                            bts.setOrientation(LinearLayout.HORIZONTAL);
+                            if (ch.equals("pilot")) {
+                                bts.addView(shopBtn(" \u2192 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F ", GOLD, 0xFF1B1226, v -> {
+                                    new Thread(() -> { try { Net.promoteRelease(rid, "tester"); } catch (Exception ignored) {}
+                                        runOnUiThread(() -> adminChannelsDialogRefresh(list)); }).start();
+                                }));
+                            }
+                            if (ch.equals("pilot") || ch.equals("tester")) {
+                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F ", GREEN, 0xFF1B1226, v -> {
+                                    new Thread(() -> { try { Net.promoteRelease(rid, "stable"); } catch (Exception ignored) {}
+                                        runOnUiThread(() -> adminChannelsDialogRefresh(list)); }).start();
+                                }));
+                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431. \u0446\u0435\u043B\u0435\u0432\u043E ", 0x33FFFFFF, TXT, v -> {
+                                    new Thread(() -> { try { Net.promoteRelease(rid, "stable"); Net.setReleaseTarget(rid, Net.myId); } catch (Exception ignored) {}
+                                        runOnUiThread(() -> adminChannelsDialogRefresh(list)); }).start();
+                                }));
+                            }
+                            row.addView(bts);
+                            list.addView(row);
+                        } catch (Exception ignored) {}
+                    }
+                    if (rows.length() == 0) list.addView(tx(" \u0420\u0435\u043B\u0438\u0437\u043E\u0432 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442", 12, SUB, false));
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { list.removeAllViews(); list.addView(tx(" \u041D\u0435\u0442 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F", 12, 0xFFFF6B7A, false)); });
+            }
+        }).start();
+    }
+
+    void adminFeedbackDialog() {
+        LinearLayout body = dialogBody(" \u0424\u0438\u0434\u0431\u0435\u043A \u0438\u0433\u0440\u043E\u043A\u043E\u0432", "\u0418\u0437 \u043F\u0438\u043B\u043E\u0442\u0430 \u0438 \u0442\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438");
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        list.addView(tx(" \u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E\u2026", 12, SUB, false));
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.listFeedback();
+                runOnUiThread(() -> {
+                    list.removeAllViews();
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            org.json.JSONObject o = rows.getJSONObject(i);
+                            LinearLayout row = card();
+                            row.setOrientation(LinearLayout.VERTICAL);
+                            row.addView(tx(o.optString("nick", "?") + "  \u00B7  " + o.optString("version", "") + "  \u00B7  " + o.optString("created_at", ""), 11, SUB, false));
+                            TextView t = tx(o.optString("text", ""), 13, TXT, false);
+                            t.setPadding(0, dp(4), 0, dp(4));
+                            row.addView(t);
+                            if (o.optString("status", "new").equals("new")) {
+                                row.addView(shopBtn(" \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043E ", 0x22FFFFFF, TXT, v -> {
+                                    new Thread(() -> { try { Net.feedbackSeen(Long.parseLong(o.optString("id", "0"))); } catch (Exception ignored) {} }).start();
+                                    v.setVisibility(View.GONE);
+                                }));
+                            }
+                            list.addView(row);
+                        } catch (Exception ignored) {}
+                    }
+                    if (rows.length() == 0) list.addView(tx(" \u0424\u0438\u0434\u0431\u0435\u043A\u043E\u0432 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442", 12, SUB, false));
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { list.removeAllViews(); list.addView(tx(" \u041D\u0435\u0442 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F", 12, 0xFFFF6B7A, false)); });
+            }
+        }).start();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        TextView close = shopBtn(" \u0417\u0430\u043A\u0440\u044B\u0442\u044C ", 0x22FFFFFF, TXT, v -> d.dismiss());
+        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        xlp.topMargin = dp(10);
+        body.addView(close, xlp);
+        d.show();
+    }
+
+    void adminTestersDialog() {
+        LinearLayout body = dialogBody(" \u0422\u0435\u0441\u0442\u0435\u0440\u044B",
+                "\u041A\u0442\u043E \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 \u0442\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0438\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F");
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        LinearLayout addRow = new LinearLayout(this);
+        addRow.setOrientation(LinearLayout.HORIZONTAL);
+        addRow.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText idIn = new EditText(this);
+        idIn.setHint("id игрока");
+        idIn.setHintTextColor(0x55FFFFFF);
+        idIn.setTextColor(TXT);
+        idIn.setTextSize(13);
+        idIn.setSingleLine(true);
+        idIn.setPadding(dp(14), 0, dp(14), 0);
+        idIn.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        addRow.addView(idIn, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        addRow.addView(shopBtn(" + ", GREEN, 0xFF1B1226, v -> {
+            try {
+                long uid = Long.parseLong(idIn.getText().toString().trim());
+                final long fuid = uid;
+                new Thread(() -> { try { Net.setTester(fuid, true); } catch (Exception ignored) {}
+                    runOnUiThread(() -> adminTestersDialogRefresh(list)); }).start();
+                idIn.setText("");
+            } catch (Exception e) { toast("id — число"); }
+        }));
+        LinearLayout.LayoutParams arp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        arp.topMargin = dp(10);
+        body.addView(addRow, arp);
+        adminTestersDialogRefresh(list);
+        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        TextView close = shopBtn(" \u0417\u0430\u043A\u0440\u044B\u0442\u044C ", 0x22FFFFFF, TXT, v -> d.dismiss());
+        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        xlp.topMargin = dp(10);
+        body.addView(close, xlp);
+        d.show();
+    }
+
+    void adminTestersDialogRefresh(final LinearLayout list) {
+        list.removeAllViews();
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.listTesters();
+                runOnUiThread(() -> {
+                    list.removeAllViews();
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            org.json.JSONObject o = rows.getJSONObject(i);
+                            final long uid = Long.parseLong(o.optString("user_id", "0"));
+                            LinearLayout row = card();
+                            row.setGravity(Gravity.CENTER_VERTICAL);
+                            row.addView(tx(o.optString("nickname", "id " + uid) + "  (" + uid + ")", 13, TXT, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                            row.addView(shopBtn(" \u2715 ", 0x22FFFFFF, SUB, v -> {
+                                new Thread(() -> { try { Net.setTester(uid, false); } catch (Exception ignored) {}
+                                    runOnUiThread(() -> adminTestersDialogRefresh(list)); }).start();
+                            }));
+                            list.addView(row);
+                        } catch (Exception ignored) {}
+                    }
+                    if (rows.length() == 0) list.addView(tx(" \u0422\u0435\u0441\u0442\u0435\u0440\u043E\u0432 \u043D\u0435\u0442", 12, SUB, false));
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { list.removeAllViews(); list.addView(tx(" \u041D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438", 12, 0xFFFF6B7A, false)); });
+            }
+        }).start();
+    }
+
     void buildAdmin() {
         scrAdmin.setBackground(orbsBg());
         scrAdmin.addView(header("Админ-панель"));
@@ -2968,6 +3411,18 @@ public class MainActivity extends Activity {
         glob.addView(menuBtn(" \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0438\u0433\u0440\u043E\u0439", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             adminControlDialog();
+        }));
+        glob.addView(menuBtn(" \u041A\u0430\u043D\u0430\u043B\u044B \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminChannelsDialog();
+        }));
+        glob.addView(menuBtn(" \u0424\u0438\u0434\u0431\u0435\u043A \u0438\u0433\u0440\u043E\u043A\u043E\u0432", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminFeedbackDialog();
+        }));
+        glob.addView(menuBtn(" \u0422\u0435\u0441\u0442\u0435\u0440\u044B", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminTestersDialog();
         }));
         glob.addView(menuBtn("\uD83D\uDD04 \u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u0435\u0441\u0441\u0438\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
@@ -3389,6 +3844,121 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.4.0.0.34", "Samsa Smash 1.4.0.0.34 — большой ребилд!"},
+            {"1.4.0.0.34", "Игра перевёрнута в альбомный режим, fullscreen под вырезом"},
+            {"1.4.0.0.34", "Название Samsa Smash, разработка GrapeScript"},
+            {"1.4.0.0.34", "Оранжево-жёлтая тема как цвет самсы"},
+            {"1.4.0.0.34", "Нарисованные иконки кнопкам и коинам (не эмодзи)"},
+            {"1.4.0.0.34", "Версия в правом верхнем углу"},
+            {"1.4.0.0.34", "Новая модель самсы — настоящий пирожок"},
+            {"1.4.0.0.34", "Полоски здоровья врагов больше не плавают и отцентрированы"},
+            {"1.4.0.0.34", "Зона торговца прозрачная"},
+            {"1.4.0.0.34", "Музыка разная для меню и боя (14 треков)"},
+            {"1.4.0.0.34", "Бейдж «Разработчик» в списке игроков"},
+            {"1.4.0.0.34", "Сейвы теперь хранят апгрейды рана"},
+            {"1.4.0.0.34", "Фикс переполнения коинов/опыта"},
+            {"1.4.0.0.34", "Прокачана проверка обновлений"},
+            {"1.3.1.0", "Что нового (Build 33):"},
+            {"1.3.1.0", "Кнопка «В БОЙ» — красивая, с отступами, ничего не обрезается"},
+            {"1.3.1.0", "Профиль больше не вылетает — открывается твой профиль с аватаркой"},
+            {"1.3.1.0", "Кино-режим убран из паузы"},
+            {"1.3.1.0", "Код разработчика убран: админ-панель видна только аккаунту Grape"},
+            {"1.3.1.0", "В админке: «Последнее обновление всем» — одним нажатием уведомить"},
+            {"1.3.1.0", "всех игроков о новой версии"},
+            {"1.3.1.0", "Джойстики меньше и снова фиксированные"},
+            {"1.3.1.0", "Звуки выстрелов разнообразные: 4 варианта + случайный тон"},
+            {"1.3.1.0", "Фикс: при загрузке сохранения терялась карта"},
+            {"1.3.1.0", "ПРОВЕДЕНО 34 ТЕСТА: стабильность, экономика, баги — все зелёные"},
+            {"1.3.0.2", "Фикс (Build 32):"},
+            {"1.3.0.2", "Новые текстуры панелей и кнопок — чистое тёмное стекло"},
+            {"1.3.0.2", "с мягкой полосой света вместо мутных пятен. Панель"},
+            {"1.3.0.2", "обновления и все диалоги выглядят достойно"},
+            {"1.3.0.1", "Срочный фикс (Build 31):"},
+            {"1.3.0.1", "Исправлен вылет при запуске (серый экран) — всё обновление"},
+            {"1.3.0.1", "Build 30 снова работает: кино-режим, новое меню, джойстики,"},
+            {"1.3.0.1", "карты, ежедневки, аватарки и всё остальное на месте"},
+            {"1.3.0.0", "Что нового (Build 30):"},
+            {"1.3.0.0", "Демо за меню теперь без игрового интерфейса — чистое геймплей-видео"},
+            {"1.3.0.0", "Кино-режим: скрой весь UI для записи видео (пауза → Кино-режим)"},
+            {"1.3.0.0", "Новое меню как в Archero: «В БОЙ» по центру снизу, кнопки по-игровому"},
+            {"1.3.0.0", "Джойстики переработаны: ручка всегда под пальцем, плавный ход"},
+            {"1.3.0.0", "UI стал прозрачнее и живее: анимации появления, пульсация кнопок"},
+            {"1.3.0.0", "Аватарка профиля: 8 вариантов на выбор"},
+            {"1.3.0.0", "Ежедневные награды за серию входов + ежедневное задание"},
+            {"1.3.0.0", "2 НОВЫЕ КАРТЫ: Космос и Пустыня + 3D-фон с горами и облаками"},
+            {"1.3.0.0", "Новые виды самсы: розовый кошмар и великан"},
+            {"1.3.0.0", "Полоски HP у врагов ровные, игрок не проваливается под пол"},
+            {"1.3.0.0", "Музыка: +5 бодрых треков (15 всего)"},
+            {"1.3.0.0", "Рабочий донат: кнопка «Поддержать» → CloudTips"},
+            {"1.3.0.0", "Админка: отчёты (вылеты/FPS по устройствам) и управление игрой"},
+            {"1.3.0.0", "(баннер в меню, скорость спавна, техработы) в реальном времени"},
+            {"1.2.6.0", "Что нового (Build 29):"},
+            {"1.2.6.0", "Торговец снова работает! Нашли и починили вылет при открытии его лавки"},
+            {"1.2.6.0", "Над торговцем появилась красивая подпись — его сразу видно на карте"},
+            {"1.2.6.0", "Кнопка «Продолжить» в паузе — яркая золотая, больше не чёрная"},
+            {"1.2.6.0", "10 НОВЫХ прокачек (28 всего!): пробивающие пули, самонаведение,"},
+            {"1.2.6.0", "мощные снаряды, скоростные пули, точность, живучесть, учёный,"},
+            {"1.2.6.0", "феникс, золотая лихорадка, шок-мастер"},
+            {"1.2.6.0", "Пули теперь магические: фиолетово-голубо-розовые с свечением"},
+            {"1.2.6.0", "Игра динамичнее: враги появляются быстрее с каждой волной"},
+            {"1.2.6.0", "Автодетектор вылетов: отчёты сами уходят на сервер"},
+            {"1.2.6.0", "Авто-оптимизация: следит за FPS и подстраивает качество под телефон"},
+            {"1.2.6.0", "В админ-панели: трансляции в реальном времени — текст, картинки"},
+            {"1.2.6.0", "и оповещения прямо в меню игроков"},
+            {"1.2.6.0", "Много фиксов стабильности"},
+            {"1.2.5.0", "1.2.5.0 (28) — Живое меню!"},
+            {"1.2.5.0", "1. ГЛАВНОЕ МЕНЮ: за ним идёт НАСТОЯЩИЙ ГЕЙМПЛЕЙ!"},
+            {"1.2.5.0", "Игра сама симулируется: самса бегает, стреляет,"},
+            {"1.2.5.0", "волны идут! Сверху — затемнение и мягкое размытие!"},
+            {"1.2.5.0", "2. Меню больше НЕ СЪЕЗЖАЕТ при вводе — исправлено!"},
+            {"1.2.5.0", "3. Панель обновлений красивая и понятная:"},
+            {"1.2.5.0", "твоя версия → новая, что нового, кнопка установки!"},
+            {"1.2.5.0", "4. Админ-панель УСИЛЕНА: смена ника, выдача монет,"},
+            {"1.2.5.0", "обнуление статистики, кик из сессии, удаление,"},
+            {"1.2.5.0", "сообщение всем, сброс сессий, чистка фейков!"},
+            {"1.2.5.0", "5. Текстуры мягкие (размытые) и прозрачные!"},
+            {"1.2.5.0", "6. 19 тестов стабильности пройдено: 32000 кадров"},
+            {"1.2.5.0", "симуляции без единого сбоя!"},
+            {"1.2.4.1", "1.2.4.1 (27) — Торговец починен!"},
+            {"1.2.4.1", "1. Торговец — перекрашенная самса: золотой, с глазами,"},
+            {"1.2.4.1", "большой и заметный! Так гораздо лучше!"},
+            {"1.2.4.1", "2. Торговец БОЛЬШЕ НЕ ПРОПАДАЕТ — стоит пока ты"},
+            {"1.2.4.1", "не подойдёшь и не заглянешь в лавку!"},
+            {"1.2.4.1", "3. Даже если волна уже началась — он ждёт тебя!"},
+            {"1.2.4.1", "4. Новый торговец не заменяет старого, пока не купишь!"},
+            {"1.2.4.1", "5. Автовзаимодействие: диалог открывается сразу при"},
+            {"1.2.4.1", "подходе, радиус больше — работать должно всегда!"},
+            {"1.2.4.0", "1.2.4.0 (26) — Динамика!"},
+            {"1.2.4.0", "1. Кнопка «Торговец рядом» УБРАНА — лавка открывается сама!"},
+            {"1.2.4.0", "2. Торговец — настоящий: балахон, борода, шляпа, прилавок с товарами!"},
+            {"1.2.4.0", "3. Только реальные игроки — «Тест» и «Самса» удалены навсегда"},
+            {"1.2.4.0", "4. Монетки В 2 РАЗА крупнее и ярче!"},
+            {"1.2.4.0", "5. Опыт: крупная строка Ур. + полоса без наложений"},
+            {"1.2.4.0", "6. Игра быстрее: игрок +17%, пули +25%, враги +30%!"},
+            {"1.2.4.0", "7. Перерыв между волнами 7 секунд вместо 14!"},
+            {"1.2.4.0", "8. Враги появляются быстрее — экшена больше!"},
+            {"1.2.4.0", "9. Текстуры UI разнообразнее и прозрачнее: стекло, волны,"},
+            {"1.2.4.0", "точки, дерево лавки — всё сквозное, как стекло!"},
+            {"1.2.3.0", "1.2.3.0 (25) — Обновление"},
+            {"1.2.3.0", "1. Игрок быстрее! Скорость +20%"},
+            {"1.2.3.0", "2. Камера плавно отстаёт от игрока — кинематографичный эффект"},
+            {"1.2.3.0", "3. Игра НЕ сбрасывается при сворачивании — всё сохраняется!"},
+            {"1.2.3.0", "4. Цвета в настройках — идеально ровные кружки"},
+            {"1.2.3.0", "5. Монеты и опыт В 2 РАЗА больше: и с врагов, и за волны!"},
+            {"1.2.3.0", "6. Крупные счётчики монет и опыта"},
+            {"1.2.3.0", "7. Текстуры по всему интерфейсу: туманность в меню,"},
+            {"1.2.3.0", "металл кнопок, бронза, пергамент карточек, камень"},
+            {"1.2.3.0", "диалогов, стеклянные пилюли HUD"},
+            {"1.2.2.1", "1.2.2.1 (24) — Исправления"},
+            {"1.2.2.1", "1. НЕ ВЫЛЕТАЕТ при открытии торговца — полностью починено"},
+            {"1.2.2.1", "2. Автовзаимодействие: подошёл к торговцу — лавка открылась сама!"},
+            {"1.2.2.1", "3. HP-бары ровные и стабильные — больше не «плывут»"},
+            {"1.2.2.1", "4. Игрок не прыгает: покачивание только при движении"},
+            {"1.2.2.1", "5. Игра плавная на любых экранах (реальное время кадров)"},
+            {"1.2.2.1", "6. Джойстики отзывчивее: умный дедзон, меньше лагов"},
+            {"1.2.2.1", "7. Кнопки цвета в настройках — ровные кружки с подсветкой"},
+            {"1.2.2.1", "8. Торговец красиво выглядит сверху: прилавок, товары, фонарь"},
+            // --- архив ---
             {"1.1.1.1", "Модели игрока и самсы снова видны: надёжная загрузка и сборка геометрии"},
             {"1.1.1.1", "Виньетка урона мягче и не заливает экран красным"},
             {"1.1.1.0", "Красная виньетка на экране, когда по игроку попадают"},
@@ -3431,9 +4001,63 @@ public class MainActivity extends Activity {
         return sb.toString().trim();
     }
 
+    boolean isGrapeAcct() {
+        return Net.myNick != null && Net.myNick.equalsIgnoreCase("Grape");
+    }
+
+    /** true = показано обновление из каналов, обычную проверку не делаем */
+    boolean checkChannelReleases(boolean silent) {
+        boolean hold = false;
+        try {
+            org.json.JSONArray rel = Net.fetchReleases();
+            org.json.JSONArray testers = Net.listTesters();
+            boolean tester = isGrapeAcct();
+            for (int i = 0; i < testers.length(); i++) {
+                if (testers.getJSONObject(i).optString("user_id", "").equals(String.valueOf(Net.myId))) tester = true;
+            }
+            org.json.JSONArray me = Net.query("SELECT level, playtime, waves FROM players WHERE id = ?", Net.myId);
+            if (!tester && me.length() > 0) {
+                org.json.JSONObject m = me.getJSONObject(0);
+                int lvl = Integer.parseInt(m.optString("level", "1"));
+                long pt = Long.parseLong(m.optString("playtime", "0"));
+                int wv = Integer.parseInt(m.optString("waves", "0"));
+                if (lvl >= 12 || pt >= 5400 || wv >= 12) tester = true; // «кто долго играет»
+            }
+            for (int i = 0; i < rel.length(); i++) {
+                org.json.JSONObject r = rel.getJSONObject(i);
+                String ch = r.optString("channel", "stable");
+                int build = Integer.parseInt(r.optString("build", "0"));
+                if (build <= buildNumber()) continue;
+                long target = 0;
+                try { target = Long.parseLong(r.optString("target_id", "0")); } catch (Exception ignored) {}
+                boolean ok;
+                if (ch.equals("pilot")) ok = isGrapeAcct();
+                else if (ch.equals("tester")) ok = tester;
+                else ok = (target == 0 || target == Net.myId);
+                if (!ok) { hold = true; continue; }
+                final String fUrl = r.optString("url", ""), fVer = r.optString("version", build + "");
+                String nt = r.optString("notes", "");
+                if (nt.isEmpty()) nt = "Улучшения и исправления";
+                final String fNotes = nt;
+                prefs.setChannel(ch);
+                updUrl = fUrl; updVer = fVer; updNotes = fNotes;
+                runOnUiThread(() -> {
+                    if (updatePill != null) {
+                        updatePill.setText("\u2B06 " + (ch.equals("pilot") ? "\u041F\u0438\u043B\u043E\u0442: " : ch.equals("tester") ? "\u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F: " : "") + "обновление " + fVer + " \u00B7 \u043D\u0430\u0436\u043C\u0438");
+                        updatePill.setVisibility(View.VISIBLE);
+                    }
+                    if (!silent) showUpdateDialog(fVer, fNotes, fUrl);
+                });
+                return true;
+            }
+        } catch (Exception ignored) {}
+        return hold;
+    }
+
     void checkUpdates(boolean silent) {
         if (!silent) toast("Проверяю обновления\u2026");
         new Thread(() -> {
+            if (checkChannelReleases(silent)) return;
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(
                         "https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
@@ -3485,16 +4109,27 @@ public class MainActivity extends Activity {
                     c2.setConnectTimeout(8000);
                     c2.setReadTimeout(8000);
                     String line = readAll(c2).trim();
-                    String[] parts = line.split("\\s+");
-                    String latest = parts[0].replaceFirst("^v", "");
-                    String apkUrl = parts.length > 1 ? parts[1]
+                    String[] parts = line.split("\\|", 3);
+                    if (parts.length == 1) parts = line.split("\\s+", 2);
+                    String latest = parts[0].replaceFirst("^v", "").trim();
+                    String apkUrl = parts.length > 1 && parts[1].startsWith("http") ? parts[1].trim()
                             : "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/Samsa-v" + latest + "-release.apk";
+                    String notesHf = parts.length > 2 ? parts[2].trim() : "";
+                    if (notesHf.isEmpty()) {
+                        StringBuilder sb2 = new StringBuilder();
+                        for (String[] cc : CHANGES) {
+                            if (cc[0].equals(latest)) sb2.append("\u2022 ").append(cc[1]).append("\n");
+                        }
+                        notesHf = sb2.toString().trim();
+                    }
+                    if (notesHf.isEmpty()) notesHf = "\u0423\u043B\u0443\u0447\u0448\u0435\u043D\u0438\u044F \u0438 \u0438\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u044F";
+                    final String fNotesHf = notesHf;
                     netOk = true;
                     runOnUiThread(() -> setBadge(netBadge, true));
                     if (cmpVer(latest, versionName()) > 0) {
                         final String fUrl = apkUrl, fVer = latest;
                         runOnUiThread(() -> {
-                            updUrl = fUrl; updVer = fVer; updNotes = "Улучшения и исправления";
+                            updUrl = fUrl; updVer = fVer; updNotes = fNotesHf;
                             if (updatePill != null) {
                                 updatePill.setText("⬆ Доступно обновление " + fVer + "!");
                                 updatePill.setVisibility(View.VISIBLE);
@@ -3505,7 +4140,7 @@ public class MainActivity extends Activity {
                             pa.setRepeatMode(android.animation.ValueAnimator.REVERSE);
                             pa.start();
                             }
-                            if (!silent) showUpdateDialog(fVer, "Улучшения и исправления", fUrl);
+                            if (!silent) showUpdateDialog(fVer, fNotesHf, fUrl);
                         });
                     } else if (!silent) {
                         runOnUiThread(() -> showUpToDate());
@@ -3549,9 +4184,54 @@ public class MainActivity extends Activity {
         }
     }
 
+    String codename() {
+        String v = versionName();
+        if (v.startsWith("1.5")) return "\u00AB\u0414\u0440\u0443\u0436\u0431\u0430\u00BB";
+        if (v.startsWith("1.4")) return "\u00AB\u041F\u0438\u0440\u043E\u0436\u043E\u043A\u00BB";
+        if (v.startsWith("1.3.1")) return "\u00AB\u041E\u0440\u0430\u043D\u0436\u0435\u0432\u044B\u0439\u00BB";
+        if (v.startsWith("1.3")) return "\u00AB\u0421\u0442\u0435\u043A\u043B\u043E\u00BB";
+        return "\u00AB\u0421\u0430\u043C\u0441\u0430\u00BB";
+    }
+
+    String channelLabel() {
+        String c = prefs.channel();
+        if (c.equals("pilot")) return "\u041F\u0438\u043B\u043E\u0442";
+        if (c.equals("tester")) return "\u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F";
+        return "\u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F";
+    }
+
+    void prefetchWhatsNew() {
+        new Thread(() -> {
+            try {
+                org.json.JSONArray rows = Net.query(
+                        "SELECT notes FROM releases WHERE version = ? ORDER BY build DESC LIMIT 1", versionName());
+                if (rows.length() > 0) {
+                    String n = rows.getJSONObject(0).optString("notes", "");
+                    if (!n.isEmpty()) serverWhatsNew = n;
+                }
+                if (serverWhatsNew.isEmpty()) {
+                    rows = Net.query("SELECT notes FROM versions WHERE version = ? LIMIT 1", versionName());
+                    if (rows.length() > 0) {
+                        String n = rows.getJSONObject(0).optString("notes", "");
+                        if (!n.isEmpty()) serverWhatsNew = n;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
     void showWhatsNew() {
         String from = prefs.lastSeenVer();
-        String nw = whatIsNew(from.isEmpty() ? "0" : from, versionName());
+        String nw = "";
+        if (serverWhatsNew != null && !serverWhatsNew.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (String line : serverWhatsNew.split("\\n")) {
+                line = line.trim().replaceAll("^[\u2022*\\s]+", "");
+                if (!line.isEmpty()) sb.append("\u2022 ").append(line).append("\n");
+            }
+            nw = sb.toString().trim();
+        }
+        if (nw.isEmpty()) nw = whatIsNew(from.isEmpty() ? "0" : from, versionName());
         if (nw.isEmpty()) {
             StringBuilder sb = new StringBuilder();
             for (String[] c : CHANGES) {

@@ -289,4 +289,137 @@ public class Net {
     public static void pushClientState(int coins, String version) throws Exception {
         execute("UPDATE players SET coins = ?, app_version = ? WHERE id = ?", coins, version, myId);
     }
+
+    public static void pushStats(int level, long playtime, int waves, int kills) throws Exception {
+        execute("UPDATE players SET level = ?, playtime = ?, waves = ?, kills = ? WHERE id = ?",
+                level, playtime, waves, kills, myId);
+    }
+
+    // ===== Друзья по коду (как в Brawl Stars) =====
+    static String fcodeCache = "";
+
+    public static String ensureFcode() throws Exception {
+        if (fcodeCache != null && fcodeCache.length() == 6) return fcodeCache;
+        org.json.JSONArray rows = query("SELECT fcode FROM players WHERE id = ?", myId);
+        String code = rows.length() > 0 ? rows.getJSONObject(0).optString("fcode", "") : "";
+        if (code == null || code.length() != 6) {
+            final String AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            StringBuilder sb = new StringBuilder();
+            java.util.Random r = new java.util.Random();
+            for (int i = 0; i < 6; i++) sb.append(AB.charAt(r.nextInt(AB.length())));
+            code = sb.toString();
+            execute("UPDATE players SET fcode = ? WHERE id = ?", code, myId);
+        }
+        fcodeCache = code;
+        return code;
+    }
+
+    public static org.json.JSONArray listFriends() throws Exception {
+        return query("SELECT p.id, p.nickname, p.avatar_color, p.kills, p.waves, p.last_seen, p.app_version "
+                + "FROM friendships f JOIN players p ON p.id = f.friend_id WHERE f.user_id = ? "
+                + "ORDER BY p.last_seen DESC LIMIT 100", myId);
+    }
+
+    /** ok | self | notfound | exists */
+    public static String addFriendByCode(String code) throws Exception {
+        String c = code.trim().toUpperCase();
+        if (c.length() != 6) return "notfound";
+        org.json.JSONArray rows = query("SELECT id FROM players WHERE fcode = ?", c);
+        if (rows.length() == 0) return "notfound";
+        long fid = Long.parseLong(rows.getJSONObject(0).getString("id"));
+        if (fid == myId) return "self";
+        org.json.JSONArray ex = query("SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ?", myId, fid);
+        if (ex.length() > 0) return "exists";
+        execute("INSERT INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, datetime('now'))", myId, fid);
+        execute("INSERT INTO friendships (user_id, friend_id, created_at) VALUES (?, ?, datetime('now'))", fid, myId);
+        return "ok";
+    }
+
+    public static void removeFriend(long fid) throws Exception {
+        execute("DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)",
+                myId, fid, fid, myId);
+    }
+
+    // ===== Каналы обновлений: pilot -> tester -> stable =====
+    public static org.json.JSONArray fetchReleases() throws Exception {
+        return query("SELECT id, version, build, channel, url, notes, target_id, created_at FROM releases ORDER BY build DESC LIMIT 20");
+    }
+
+    public static org.json.JSONArray listTesters() throws Exception {
+        return query("SELECT t.user_id, p.nickname FROM testers t LEFT JOIN players p ON p.id = t.user_id");
+    }
+
+    public static void setTester(long uid, boolean on) throws Exception {
+        if (on) execute("INSERT OR REPLACE INTO testers (user_id) VALUES (?)", uid);
+        else execute("DELETE FROM testers WHERE user_id = ?", uid);
+    }
+
+    /** channel: tester | stable. Обратно в pilot — нельзя никогда. */
+    public static void promoteRelease(long rid, String channel) throws Exception {
+        if (!channel.equals("tester") && !channel.equals("stable")) return;
+        execute("UPDATE releases SET channel = ? WHERE id = ?", channel, rid);
+    }
+
+    public static void setReleaseTarget(long rid, long targetId) throws Exception {
+        execute("UPDATE releases SET target_id = ? WHERE id = ?", targetId, rid);
+    }
+
+    public static void createRelease(String version, int build, String channel, String url, String notes) throws Exception {
+        execute("INSERT INTO releases (version, build, channel, url, notes, target_id, created_at) VALUES (?, ?, ?, ?, ?, NULL, datetime('now'))",
+                version, build, channel, url, notes);
+    }
+
+    // ===== Фидбек (пилот/тестер) =====
+    public static void sendFeedback(String version, String text) throws Exception {
+        execute("INSERT INTO feedback (user_id, nick, version, text, status, created_at) VALUES (?, ?, ?, ?, 'new', datetime('now'))",
+                myId, myNick, version, text);
+    }
+
+    public static org.json.JSONArray listFeedback() throws Exception {
+        return query("SELECT id, nick, version, text, status, created_at FROM feedback ORDER BY id DESC LIMIT 60");
+    }
+
+    public static void feedbackSeen(long id) throws Exception {
+        execute("UPDATE feedback SET status = 'read' WHERE id = ?", id);
+    }
+
+    // ===== Звонки (сигналинг через базу) =====
+    public static long callCreate(long toId) throws Exception {
+        execute("INSERT INTO calls (from_id, to_id, state, created_at, updated_at) VALUES (?, ?, 'ringing', ?, ?)",
+                myId, toId, System.currentTimeMillis(), System.currentTimeMillis());
+        org.json.JSONArray rows = query("SELECT MAX(id) AS m FROM calls WHERE from_id = ?", myId);
+        return rows.length() > 0 ? Long.parseLong(rows.getJSONObject(0).optString("m", "0")) : 0;
+    }
+
+    public static void callState(long id, String state) throws Exception {
+        execute("UPDATE calls SET state = ?, updated_at = ? WHERE id = ?", state, System.currentTimeMillis(), id);
+    }
+
+    public static org.json.JSONArray callPoll() throws Exception {
+        return query("SELECT c.id, c.from_id, c.to_id, c.state, p.nickname FROM calls c "
+                + "LEFT JOIN players p ON p.id = c.from_id "
+                + "WHERE (c.to_id = ? OR c.from_id = ?) AND c.state IN ('ringing','active') "
+                + "AND c.updated_at > ? ORDER BY c.id DESC LIMIT 5",
+                myId, myId, System.currentTimeMillis() - 120000);
+    }
+
+    // ===== Чат: непрочитанные + отметки прочтения =====
+    public static org.json.JSONArray unreadSummary() throws Exception {
+        return query("SELECT m.from_id AS from_id, p.nickname AS nickname, COUNT(*) AS n FROM messages m LEFT JOIN players p ON p.id = m.from_id WHERE m.to_id = ? AND (m.read_at = 0 OR m.read_at IS NULL) GROUP BY m.from_id", myId);
+    }
+
+    public static void markRead(long fromId) throws Exception {
+        execute("UPDATE messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND (read_at = 0 OR read_at IS NULL)",
+                System.currentTimeMillis(), fromId, myId);
+    }
+
+    public static org.json.JSONArray listMessages(long partner, long afterId) throws Exception {
+        return query("SELECT id, from_id, text, ts, read_at FROM messages WHERE ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)) AND id > ? ORDER BY id ASC LIMIT 200",
+                myId, partner, partner, myId, afterId);
+    }
+
+    public static org.json.JSONArray listMessagesAll(long partner) throws Exception {
+        return query("SELECT id, from_id, text, ts, read_at FROM messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY id ASC LIMIT 200",
+                myId, partner, partner, myId);
+    }
 }

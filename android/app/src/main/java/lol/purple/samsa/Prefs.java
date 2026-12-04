@@ -99,6 +99,9 @@ public class Prefs {
         }
     }
 
+    public String channel() { return sp.getString("channel", "stable"); }
+    public void setChannel(String v) { sp.edit().putString("channel", v).apply(); }
+
     public String lastSeenVer() { return sp.getString("last_seen_ver", ""); }
     public void setLastSeenVer(String v) { sp.edit().putString("last_seen_ver", v).apply(); }
 

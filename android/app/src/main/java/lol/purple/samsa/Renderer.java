@@ -224,22 +224,23 @@ public class Renderer implements GLSurfaceView.Renderer {
         if (game != null && game.mapId == 1) {
             floorTex = texStone;
             wallTex = texStoneWall;
-            fr = fg = fb = 0.95f;
+            fr = 0.88f; fg = 0.92f; fb = 1.10f;
         } else if (game != null && game.mapId == 2) {
             floorTex = texFloor;
             wallTex = texWall;
+            fr = 1.10f; fg = 0.99f; fb = 0.86f;
         } else if (game != null && game.mapId == 3) {
             floorTex = texCosmos;
             wallTex = texWall;
-            fr = 0.8f; fg = 0.85f; fb = 1.3f;
+            fr = 0.72f; fg = 0.78f; fb = 1.45f;
         } else if (game != null && game.mapId == 4) {
             floorTex = texSand;
             wallTex = texWall;
-            fr = 1.3f; fg = 1.12f; fb = 0.8f;
+            fr = 1.42f; fg = 1.12f; fb = 0.66f;
         } else {
             floorTex = texTiles;
             wallTex = texWall;
-            fr = 1.05f; fb = 0.95f;
+            fr = 1.16f; fg = 1.0f; fb = 0.86f;
         }
         fr *= mapTintR; fg *= mapTintG; fb *= mapTintB;
         // земля под ареной + горы + облака = нормальный 3D-фон
@@ -581,23 +582,45 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoCyl, cylN, vp, compose(game.px, 2.9f + bob, game.pz, -0.16f, ang, 0.34f, 0.6f, 0.34f), 0.27f, 0.37f, 0.72f, 0.1f, 0, 0, ex, ey, ez);
         }
 
-        // свечение профиля
-        if (glowType > 0) {
-            float gr, gg, gb;
+        // ===== АУРА ИГРОКА: цвет скина, тонированный картой, насыщенная =====
+        {
             long tt = System.currentTimeMillis();
-            if (glowType == 1) { gr = 0.25f; gg = 0.9f; gb = 1f; }
-            else if (glowType == 2) { gr = 1f; gg = 0.82f; gb = 0.3f; }
-            else if (glowType == 3) { gr = 0.55f; gg = 0.85f; gb = 1f; }
-            else {
-                gr = (float) (Math.sin(tt * 0.0021) * 0.5 + 0.5);
-                gg = (float) (Math.sin(tt * 0.0021 + 2.1) * 0.5 + 0.5);
-                gb = (float) (Math.sin(tt * 0.0021 + 4.2) * 0.5 + 0.5);
+            float pulse = 0.86f + 0.14f * (float) Math.sin(tt * 0.005);
+            float ar, ag, ab;
+            if (glowType == 1) { ar = 0.30f; ag = 1.05f; ab = 1.18f; }
+            else if (glowType == 2) { ar = 1.18f; ag = 0.85f; ab = 0.22f; }
+            else if (glowType == 3) { ar = 0.48f; ag = 0.85f; ab = 1.22f; }
+            else if (glowType == 4) {
+                ar = (float) (Math.sin(tt * 0.0021) * 0.5 + 0.5);
+                ag = (float) (Math.sin(tt * 0.0021 + 2.1) * 0.5 + 0.5);
+                ab = (float) (Math.sin(tt * 0.0021 + 4.2) * 0.5 + 0.5);
+            } else {
+                // цвет скина игрока (профиль/аватар)
+                int sc = Net.AV_COLORS[Math.abs(Net.myColor) % Net.AV_COLORS.length];
+                ar = ((sc >> 16) & 255) / 255f;
+                ag = ((sc >> 8) & 255) / 255f;
+                ab = (sc & 255) / 255f;
             }
-            float pulse = 0.88f + 0.12f * (float) Math.sin(tt * 0.005);
-            float[] g = trs(game.px, 0.05f, game.pz, 0, 1.45f * pulse);
+            // подтон карты
+            int map = game == null ? 0 : game.mapId;
+            float mr = map == 1 ? 1.06f : map == 2 ? 1.12f : map == 3 ? 1.02f : map == 4 ? 1.16f : 1.10f;
+            float mg = map == 1 ? 1.00f : map == 2 ? 1.00f : map == 3 ? 0.80f : map == 4 ? 1.06f : 0.97f;
+            float mb = map == 1 ? 1.10f : map == 2 ? 0.82f : map == 3 ? 1.28f : map == 4 ? 0.78f : 0.85f;
+            ar *= mr; ag *= mg; ab *= mb;
+            // насыщенность вверх
+            float lum = 0.299f * ar + 0.587f * ag + 0.114f * ab;
+            ar = (lum + (ar - lum) * 1.45f) * 1.12f;
+            ag = (lum + (ag - lum) * 1.45f) * 1.12f;
+            ab = (lum + (ab - lum) * 1.45f) * 1.12f;
+            if (ar < 0) ar = 0; if (ar > 1.25f) ar = 1.25f;
+            if (ag < 0) ag = 0; if (ag > 1.25f) ag = 1.25f;
+            if (ab < 0) ab = 0; if (ab > 1.25f) ab = 1.25f;
+            float[] g1 = trs(game.px, 0.05f, game.pz, 0, 1.52f * pulse);
+            float[] g2 = trs(game.px, 0.035f, game.pz, 0, 2.4f * pulse);
             GLES30.glEnable(GLES30.GL_BLEND);
             GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
-            drawMesh(vaoDisc, discN, vp, g, gr, gg, gb, 0.8f, 0, 0, ex, ey, ez);
+            drawMesh(vaoDisc, discN, vp, g2, ar * 0.62f, ag * 0.62f, ab * 0.62f, 0.3f, 0, 0, ex, ey, ez);
+            drawMesh(vaoDisc, discN, vp, g1, ar, ag, ab, 0.85f, 0, 0, ex, ey, ez);
             GLES30.glDisable(GLES30.GL_BLEND);
         }
 
