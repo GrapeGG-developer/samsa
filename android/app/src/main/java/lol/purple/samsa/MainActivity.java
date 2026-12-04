@@ -228,7 +228,15 @@ public class MainActivity extends Activity {
     }
 
     void buildMenu() {
-        scrMenu.setBackground(orbsBg());
+        android.graphics.Bitmap mbb = texBmp("ui_bg");
+        if (mbb != null) {
+            TexBg tbg = new TexBg(mbb, 0, 0, 0, 0, 0);
+            tbg.setAlpha(225);
+            scrMenu.setBackground(new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{orbsBg(), tbg}));
+        } else {
+            scrMenu.setBackground(orbsBg());
+        }
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -287,7 +295,7 @@ public class MainActivity extends Activity {
         c.addView(menuCoins, clp2);
         updatePill = tx("⬆ Доступно обновление!", 12.5f, 0xFF1B1226, true);
         updatePill.setGravity(Gravity.CENTER);
-        updatePill.setBackground(solid(GOLD, dp(14)));
+        updatePill.setBackground(solidTex(GOLD, dp(14)));
         updatePill.setPadding(dp(18), dp(10), dp(18), dp(10));
         updatePill.setVisibility(View.GONE);
         LinearLayout.LayoutParams uplp = new LinearLayout.LayoutParams(
@@ -373,7 +381,7 @@ public class MainActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout wavePill = new LinearLayout(this);
-        wavePill.setBackground(pill(0xB320162F, dp(999)));
+        wavePill.setBackground(pillTex(0xB320162F, dp(999)));
         wavePill.setPadding(dp(14), dp(7), dp(14), dp(7));
         hudWave = tx("Волна 1", 14.5f, GOLD, true);
         wavePill.addView(hudWave);
@@ -386,9 +394,9 @@ public class MainActivity extends Activity {
         top.addView(mpChip, mcp);
         top.addView(new LinearLayout(this), new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout coinPill = new LinearLayout(this);
-        coinPill.setBackground(pill(0xB34A3410, dp(999)));
+        coinPill.setBackground(pillTex(0xB34A3410, dp(999)));
         coinPill.setPadding(dp(14), dp(7), dp(14), dp(7));
-        hudCoins = tx("\u2666 0", 14.5f, GOLD, true);
+        hudCoins = tx("\u2666 0", 17f, GOLD, true);
         coinPill.addView(hudCoins);
         top.addView(coinPill);
         TextView menu = tx("   \u2630", 19, TXT, true);
@@ -402,7 +410,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
 
         merchantBtn = tx("\uD83D\uDED2  \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u0440\u044F\u0434\u043E\u043C! \u2014 \u043D\u0430\u0436\u043C\u0438  ", 13f, 0xFF1B1226, true);
-        merchantBtn.setBackground(pill(GOLD, dp(999)));
+        merchantBtn.setBackground(pillTex(GOLD, dp(999)));
         merchantBtn.setGravity(Gravity.CENTER);
         merchantBtn.setPadding(dp(16), dp(7), dp(16), dp(7));
         merchantBtn.setVisibility(View.GONE);
@@ -416,11 +424,11 @@ public class MainActivity extends Activity {
         LinearLayout hpCard = new LinearLayout(this);
         hpCard.setOrientation(LinearLayout.HORIZONTAL);
         hpCard.setGravity(Gravity.CENTER_VERTICAL);
-        hpCard.setBackground(pill(0xC2221733, dp(20)));
+        hpCard.setBackground(pillTex(0xC2221733, dp(20)));
         hpCard.setPadding(dp(12), dp(8), dp(12), dp(8));
         hpCard.addView(tx("\u2764", 13, 0xFFFF6B7A, true));
         FrameLayout hpBar = new FrameLayout(this);
-        hpBar.setBackground(pill(0x8C2A1D3F, dp(999)));
+        hpBar.setBackground(pillTex(0x8C2A1D3F, dp(999)));
         hpFill = new View(this);
         android.graphics.drawable.GradientDrawable hpGrad = new android.graphics.drawable.GradientDrawable();
         hpGrad.setColors(new int[]{0xFFFF8A93, 0xFFFF4D5E});
@@ -442,7 +450,7 @@ public class MainActivity extends Activity {
         hudXp = tx("Ур. 1", 11.5f, ACCENT, true);
         xpRow.addView(hudXp);
         FrameLayout xpBar = new FrameLayout(this);
-        xpBar.setBackground(pill(0x8C241A36, dp(999)));
+        xpBar.setBackground(pillTex(0x8C241A36, dp(999)));
         xpFill = new View(this);
         android.graphics.drawable.GradientDrawable xpGrad = new android.graphics.drawable.GradientDrawable();
         xpGrad.setColors(new int[]{0xFFB44CFF, 0xFF7A2BE0});
@@ -452,7 +460,7 @@ public class MainActivity extends Activity {
         xpFill.setScaleX(0.02f);
         xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(110), dp(8)));
         xpRow.addView(xpBar, new LinearLayout.LayoutParams(dp(118), dp(8)));
-        hudLevel = tx(" ", 11, SUB, true);
+        hudLevel = tx(" ", 13, SUB, true);
         hudLevel.setPadding(dp(7), 0, 0, 0);
         xpRow.addView(hudLevel);
         scrHud.addView(xpRow, new LinearLayout.LayoutParams(
@@ -462,7 +470,7 @@ public class MainActivity extends Activity {
         LinearLayout wpPill = new LinearLayout(this);
         wpPill.setOrientation(LinearLayout.HORIZONTAL);
         wpPill.setGravity(Gravity.CENTER_VERTICAL);
-        wpPill.setBackground(pill(0xB320162F, dp(999)));
+        wpPill.setBackground(pillTex(0xB320162F, dp(999)));
         wpPill.setPadding(dp(13), dp(6), dp(13), dp(6));
         hudWeapon = tx("Вилка · Классика", 11.5f, SUB, true);
         wpPill.addView(hudWeapon);
@@ -526,6 +534,7 @@ public class MainActivity extends Activity {
     TextView merchantBtn;
     AlertDialog merchDialog;
     boolean merchNear = false;
+    boolean restoredOnce = false;
     int logoTaps = 0, verTaps = 0, balTaps = 0;
 
     void onLogoTap(ImageView logo) {
@@ -1014,7 +1023,7 @@ public class MainActivity extends Activity {
         nickInput.setTextSize(14);
         nickInput.setSingleLine(true);
         nickInput.setPadding(dp(16), 0, dp(16), 0);
-        nickInput.setBackground(pill(0x14FFFFFF, 0x2EFFFFFF));
+        nickInput.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
         nickInput.setText(Net.myNick);
         LinearLayout.LayoutParams nickLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
@@ -1024,35 +1033,28 @@ public class MainActivity extends Activity {
         LinearLayout avRow = new LinearLayout(this);
         avRow.setOrientation(LinearLayout.HORIZONTAL);
         avRow.setGravity(Gravity.CENTER_VERTICAL);
-        final TextView[] avSel = new TextView[1];
+        final View[] avSel = new View[1];
         for (int i = 0; i < Net.AV_COLORS.length; i++) {
             final int ci = i;
-            TextView dot = tx("", 16, TXT, true);
-            dot.setGravity(Gravity.CENTER);
+            View dot = new View(this);
             android.graphics.drawable.GradientDrawable gd2 = new android.graphics.drawable.GradientDrawable();
             gd2.setShape(android.graphics.drawable.GradientDrawable.OVAL);
             gd2.setColor(Net.AV_COLORS[i]);
             dot.setBackground(gd2);
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(44), dp(44));
             dlp.rightMargin = dp(10);
             avRow.addView(dot, dlp);
             dot.setOnClickListener(v -> {
                 Net.myColor = ci;
                 if (avSel[0] != null) {
                     try { ((android.graphics.drawable.GradientDrawable) avSel[0].getBackground()).setStroke(0, 0x00000000); } catch (Exception ignored) {}
-                    avSel[0].setScaleX(1f);
-                    avSel[0].setScaleY(1f);
                 }
-                try { ((android.graphics.drawable.GradientDrawable) v.getBackground()).setStroke(dp(3), 0xFFFFFFFF); } catch (Exception ignored) {}
-                v.setScaleX(1.1f);
-                v.setScaleY(1.22f);
-                avSel[0] = (TextView) v;
+                try { ((android.graphics.drawable.GradientDrawable) v.getBackground()).setStroke(dp(4), 0xFFFFFFFF); } catch (Exception ignored) {}
+                avSel[0] = v;
                 audio.play("click");
             });
             if (Net.myColor == ci) {
-                gd2.setStroke(dp(3), 0xFFFFFFFF);
-                dot.setScaleX(1.1f);
-                dot.setScaleY(1.1f);
+                gd2.setStroke(dp(4), 0xFFFFFFFF);
                 avSel[0] = dot;
             }
         }
@@ -1112,11 +1114,11 @@ public class MainActivity extends Activity {
         code.setTextSize(14);
         code.setSingleLine(true);
         code.setPadding(dp(16), 0, dp(16), 0);
-        code.setBackground(pill(0x14FFFFFF, 0x2EFFFFFF));
+        code.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
         codeRow.addView(code, new LinearLayout.LayoutParams(0, dp(48), 1f));
         TextView apply = tx("OK", 14, 0xFF1B1226, true);
         apply.setGravity(Gravity.CENTER);
-        apply.setBackground(solid(GREEN, dp(16)));
+        apply.setBackground(solidTex(GREEN, dp(16)));
         apply.setPadding(dp(20), dp(12), dp(20), dp(12));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1313,7 +1315,7 @@ public class MainActivity extends Activity {
     TextView shopBtn(String text, int fill, int textColor, View.OnClickListener clk) {
         TextView b = tx(text, 12, textColor, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(solid(fill, dp(15)));
+        b.setBackground(solidTex(fill, dp(15)));
         b.setPadding(dp(15), dp(8), dp(15), dp(8));
         if (clk != null) {
             b.setOnClickListener(clk);
@@ -1551,11 +1553,11 @@ public class MainActivity extends Activity {
         chatInput.setTextSize(14);
         chatInput.setSingleLine(true);
         chatInput.setPadding(dp(16), 0, dp(16), 0);
-        chatInput.setBackground(pill(0x14FFFFFF, 0x2EFFFFFF));
+        chatInput.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
         inputRow.addView(chatInput, new LinearLayout.LayoutParams(0, dp(50), 1f));
         TextView send = tx("  \u27A4  ", 18, 0xFF1B1226, true);
         send.setGravity(Gravity.CENTER);
-        send.setBackground(solid(ACCENT, dp(16)));
+        send.setBackground(solidTex(ACCENT, dp(16)));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(56), dp(50));
         slp.leftMargin = dp(8);
         inputRow.addView(send, slp);
@@ -1605,7 +1607,7 @@ public class MainActivity extends Activity {
                             org.json.JSONObject o = rows.getJSONObject(i);
                             boolean mine = o.optString("from_id", "").equals(String.valueOf(Net.myId));
                             TextView bubble = tx(o.optString("text", ""), 13.5f, mine ? 0xFF1B1226 : TXT, false);
-                            bubble.setBackground(pill(mine ? ACCENT : 0x22FFFFFF, dp(16)));
+                            bubble.setBackground(pillTex(mine ? ACCENT : 0x22FFFFFF, dp(16)));
                             bubble.setPadding(dp(14), dp(9), dp(14), dp(9));
                             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1795,6 +1797,7 @@ public class MainActivity extends Activity {
         game.paused = true;
         game.running = false;
         game.firing = false;
+        prefs.setSavedGame("");
         showOnly(scrMenu);
         audio.music("menu");
     }
@@ -1932,9 +1935,32 @@ public class MainActivity extends Activity {
         overlay.removeCallbacks(hudTick);
         overlay.post(hudTick);
         if (gameView != null) gameView.onResume();
+        if (!restoredOnce) {
+            restoredOnce = true;
+            String snap = prefs.savedGame();
+            if (snap != null && snap.length() > 0) {
+                try {
+                    int mapId = 0;
+                    for (String kv : snap.split(";")) {
+                        String[] p2 = kv.split("=", 2);
+                        if (p2.length == 2 && p2[0].equals("mapId")) mapId = Integer.parseInt(p2[1]);
+                    }
+                    startGame(mapId);
+                    game.loadState(snap);
+                    hudWave.setText("\u0412\u043E\u043B\u043D\u0430 " + game.wave);
+                    showOnly(scrHud);
+                } catch (Exception ignored) {}
+            }
+        }
         if (bgPaused) {
             bgPaused = false;
-            showMenu();
+            if (game != null && game.running && !game.dead) {
+                game.paused = false;
+                game.firing = false;
+                showOnly(scrHud);
+            } else {
+                showMenu();
+            }
         }
         if (audio != null) audio.music(game != null && game.running && !game.dead ? "battle" : "menu");
     }
@@ -1944,6 +1970,11 @@ public class MainActivity extends Activity {
         super.onPause();
         overlay.removeCallbacks(hudTick);
         if (game != null && game.running && !game.paused) bgPaused = true;
+        if (game != null && game.running && !game.dead) {
+            try { prefs.setSavedGame(game.saveState()); } catch (Exception ignored) {}
+        } else if (game != null && game.dead) {
+            prefs.setSavedGame("");
+        }
         game.paused = true;
         game.firing = false;
         if (audio != null) audio.stopMusic();
@@ -1966,7 +1997,7 @@ public class MainActivity extends Activity {
     TextView makeBadge(String label) {
         TextView b = tx(label, 11.5f, SUB, true);
         b.setPadding(dp(11), dp(5), dp(11), dp(5));
-        b.setBackground(pill(0x22FFFFFF, dp(12)));
+        b.setBackground(pillTex(0x22FFFFFF, dp(12)));
         return b;
     }
 
@@ -1975,7 +2006,7 @@ public class MainActivity extends Activity {
         String label = badge.getText().toString().split(" ")[0];
         badge.setText(label + (ok ? "  \u2713" : "  \u2717"));
         badge.setTextColor(ok ? GREEN : 0xFFFF6B7A);
-        badge.setBackground(pill(ok ? 0x263FD37A : 0x26FF6B7A, dp(12)));
+        badge.setBackground(pillTex(ok ? 0x263FD37A : 0x26FF6B7A, dp(12)));
     }
 
     LinearLayout volRow(String title, int start, final boolean isSfx) {
@@ -2060,7 +2091,7 @@ public class MainActivity extends Activity {
         body.addView(how, hlp);
         TextView close = tx("Понятно!", 13, 0xFF1B1226, true);
         close.setGravity(Gravity.CENTER);
-        close.setBackground(solid(ACCENT, dp(15)));
+        close.setBackground(solidTex(ACCENT, dp(15)));
         close.setPadding(dp(18), dp(11), dp(18), dp(11));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2085,9 +2116,9 @@ public class MainActivity extends Activity {
         row.setLayoutParams(rlp);
         row.addView(tx(label, 12, SUB, true), new LinearLayout.LayoutParams(dp(112), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout track = new LinearLayout(this);
-        track.setBackground(pill(0x22FFFFFF, dp(6)));
+        track.setBackground(pillTex(0x22FFFFFF, dp(6)));
         View fill = new View(this);
-        fill.setBackground(solid(color, dp(6)));
+        fill.setBackground(solidTex(color, dp(6)));
         track.addView(fill, new LinearLayout.LayoutParams(0, dp(8), Math.max(0.03f, frac)));
         row.addView(track, new LinearLayout.LayoutParams(0, dp(10), 1f));
         return row;
@@ -2420,7 +2451,7 @@ public class MainActivity extends Activity {
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         input.setSingleLine(true);
         input.setPadding(dp(16), 0, dp(16), 0);
-        input.setBackground(pill(0x14FFFFFF, 0x2EFFFFFF));
+        input.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
         ilp.topMargin = dp(10);
@@ -2440,7 +2471,7 @@ public class MainActivity extends Activity {
         body.addView(chips, cpl2);
         TextView ok = tx("Установить", 13, 0xFF1B1226, true);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(solid(GREEN, dp(15)));
+        ok.setBackground(solidTex(GREEN, dp(15)));
         ok.setPadding(dp(18), dp(11), dp(18), dp(11));
         LinearLayout.LayoutParams okl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2821,7 +2852,7 @@ public class MainActivity extends Activity {
         body.addView(list, lpl);
         TextView ok = tx("Отлично!", 13, 0xFF1B1226, true);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(solid(ACCENT, dp(15)));
+        ok.setBackground(solidTex(ACCENT, dp(15)));
         ok.setPadding(dp(18), dp(11), dp(18), dp(11));
         LinearLayout.LayoutParams okl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2884,7 +2915,7 @@ public class MainActivity extends Activity {
         later.setPadding(dp(14), dp(10), dp(14), dp(10));
         row.addView(later);
         TextView go = tx("Обновиться", 13, 0xFF1B1226, true);
-        go.setBackground(solid(ACCENT, dp(15)));
+        go.setBackground(solidTex(ACCENT, dp(15)));
         go.setPadding(dp(18), dp(10), dp(18), dp(10));
         row.addView(go);
         body.addView(row);
@@ -2926,7 +2957,7 @@ public class MainActivity extends Activity {
         }
         TextView ok = tx("Отлично!", 13, 0xFF1B1226, true);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(solid(ACCENT, dp(15)));
+        ok.setBackground(solidTex(ACCENT, dp(15)));
         ok.setPadding(dp(18), dp(11), dp(18), dp(11));
         LinearLayout.LayoutParams okl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2962,7 +2993,7 @@ public class MainActivity extends Activity {
         close.setPadding(dp(14), dp(10), dp(14), dp(10));
         row.addView(close);
         TextView retry = tx("Повторить", 13, 0xFF1B1226, true);
-        retry.setBackground(solid(ACCENT, dp(15)));
+        retry.setBackground(solidTex(ACCENT, dp(15)));
         retry.setPadding(dp(18), dp(10), dp(18), dp(10));
         row.addView(retry);
         body.addView(row);
@@ -3148,7 +3179,7 @@ public class MainActivity extends Activity {
         close.setPadding(dp(14), dp(10), dp(14), dp(10));
         row.addView(close);
         TextView retry = tx("Повторить", 13, 0xFF1B1226, true);
-        retry.setBackground(solid(ACCENT, dp(15)));
+        retry.setBackground(solidTex(ACCENT, dp(15)));
         retry.setPadding(dp(18), dp(10), dp(18), dp(10));
         row.addView(retry);
         body.addView(row);
@@ -3206,15 +3237,50 @@ public class MainActivity extends Activity {
         return wrap;
     }
 
+    final java.util.Map<String, android.graphics.Bitmap> texCache = new java.util.HashMap<>();
+
+    android.graphics.Bitmap texBmp(String name) {
+        try {
+            android.graphics.Bitmap b = texCache.get(name);
+            if (b == null) {
+                b = android.graphics.BitmapFactory.decodeStream(getAssets().open("textures/ui/" + name + ".png"));
+                if (b != null) texCache.put(name, b);
+            }
+            return b;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    android.graphics.drawable.Drawable pillTex(int fill, int stroke) {
+        android.graphics.Bitmap b = texBmp("ui_chip");
+        if (b == null) return pill(fill, stroke);
+        int a = fill >>> 24;
+        return new TexBg(b, dp(999), fill, a == 0 ? 255 : a, stroke, stroke != 0 ? dp(1) : 0);
+    }
+
+    android.graphics.drawable.Drawable solidTex(int fill, float rad) {
+        boolean warm = ((fill >> 16) & 0xFF) > 120 && ((fill >> 8) & 0xFF) > 50 && (fill & 0xFF) < 170;
+        android.graphics.Bitmap b = texBmp(warm ? "ui_btn_gold" : "ui_btn");
+        if (b == null) return solid(fill, rad);
+        int a = fill >>> 24;
+        return new TexBg(b, rad, fill, Math.min(165, a == 0 ? 255 : a), 0x26FFFFFF, dp(1));
+    }
+
     LinearLayout card() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setPadding(dp(15), dp(14), dp(15), dp(14));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColors(new int[]{0xC2201634, 0xD9180F28});
-        bg.setCornerRadius(dp(20));
-        bg.setStroke(dp(1), 0x33FFFFFF);
-        l.setBackground(bg);
+        android.graphics.Bitmap cb = texBmp("ui_card");
+        if (cb != null) {
+            l.setBackground(new TexBg(cb, dp(20), 0xC8201634, 150, 0x33FFFFFF, dp(1)));
+        } else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColors(new int[]{0xC2201634, 0xD9180F28});
+            bg.setCornerRadius(dp(20));
+            bg.setStroke(dp(1), 0x33FFFFFF);
+            l.setBackground(bg);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(10);
@@ -3226,11 +3292,16 @@ public class MainActivity extends Activity {
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(24), dp(22), dp(24), dp(12));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF150D22);
-        bg.setCornerRadius(dp(24));
-        bg.setStroke(dp(1), 0x2EC86BFF);
-        body.setBackground(bg);
+        android.graphics.Bitmap db = texBmp("ui_panel");
+        if (db != null) {
+            body.setBackground(new TexBg(db, dp(24), 0xFF150D22, 130, 0x2EC86BFF, dp(1)));
+        } else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xFF150D22);
+            bg.setCornerRadius(dp(24));
+            bg.setStroke(dp(1), 0x2EC86BFF);
+            body.setBackground(bg);
+        }
         View strip = new View(this);
         GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{0xFFB44CFF, 0xFFFFC24B});
@@ -3259,13 +3330,13 @@ public class MainActivity extends Activity {
         row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final TextView sw = tx(on ? "ВКЛ" : "ВЫКЛ", 11, 0xFF1B1226, true);
         sw.setGravity(Gravity.CENTER);
-        sw.setBackground(solid(on ? GREEN : 0x33FFFFFF, dp(13)));
+        sw.setBackground(solidTex(on ? GREEN : 0x33FFFFFF, dp(13)));
         sw.setPadding(dp(15), dp(7), dp(15), dp(7));
         final boolean[] state = {on};
         sw.setOnClickListener(v -> {
             state[0] = !state[0];
             sw.setText(state[0] ? "ВКЛ" : "ВЫКЛ");
-            sw.setBackground(solid(state[0] ? GREEN : 0x33FFFFFF, dp(13)));
+            sw.setBackground(solidTex(state[0] ? GREEN : 0x33FFFFFF, dp(13)));
             audio.play("click");
             cb.run(state[0]);
         });

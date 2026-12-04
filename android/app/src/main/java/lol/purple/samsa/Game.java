@@ -26,7 +26,7 @@ public class Game {
     // игрок
     public float px = 0, pz = 0;
     public float hp = 100, hpMax = 100;
-    public float speed = 4.3f;
+    public float speed = 5.2f;
 
     // оружие
     public String weapon = "fork";
@@ -170,7 +170,7 @@ public class Game {
         pitch = 0;
         hp = 100;
         hpMax = 100;
-        speed = 4.3f;
+        speed = 5.2f;
         dmgMul = 1;
         rateMul = 1;
         crit = 0.06f;
@@ -295,7 +295,7 @@ public class Game {
             if (spawned >= waveQuota && samsas.isEmpty() && !dead) {
                 waveActive = false;
                 waveT = 0;
-                runCoins += 12 + wave * 3;
+                runCoins += 25 + wave * 6;
                 spawnMerchant();
                 if (listener != null) listener.onWaveCleared(wave);
             }
@@ -581,9 +581,9 @@ public class Game {
         c.z = sm.z;
         c.y = 1f;
         c.vy = 3.2f;
-        c.value = sm.type == 3 ? 25 : sm.type == 4 ? 60 : sm.type == 2 ? 8 : 4;
+        c.value = sm.type == 3 ? 50 : sm.type == 4 ? 120 : sm.type == 2 ? 16 : 8;
         coins.add(c);
-        gainXp(sm.type == 4 ? 30 : sm.type == 2 ? 12 : 5);
+        gainXp(sm.type == 4 ? 60 : sm.type == 2 ? 24 : 10);
     }
 
     static float raySphere(float ox, float oy, float oz, float dx, float dy, float dz,
@@ -616,6 +616,56 @@ public class Game {
                 if (sm.hp <= 0) killSamsa(i, sm);
             }
         }
+    }
+
+    public String saveState() {
+        try {
+            return "px=" + px + ";pz=" + pz + ";hp=" + hp + ";hpMax=" + hpMax
+                    + ";speed=" + speed + ";dmgMul=" + dmgMul + ";rateMul=" + rateMul
+                    + ";crit=" + crit + ";critMul=" + critMul + ";lifesteal=" + lifesteal
+                    + ";magnet=" + magnet + ";hpRegen=" + hpRegen + ";armor=" + armor
+                    + ";coinMul=" + coinMul + ";xpMul=" + xpMul + ";revive=" + revive
+                    + ";level=" + level + ";xp=" + xp + ";xpNeed=" + xpNeed
+                    + ";kills=" + kills + ";wave=" + wave + ";waveQuota=" + waveQuota
+                    + ";spawned=" + spawned + ";runCoins=" + runCoins
+                    + ";mapId=" + mapId + ";weapon=" + weapon + ";wskin=" + wskin;
+        } catch (Exception e) { return ""; }
+    }
+
+    public void loadState(String s) {
+        try {
+            java.util.Map<String, String> kv = new java.util.HashMap<>();
+            for (String part : s.split(";")) {
+                String[] p2 = part.split("=", 2);
+                if (p2.length == 2) kv.put(p2[0], p2[1]);
+            }
+            px = Float.parseFloat(kv.get("px"));
+            pz = Float.parseFloat(kv.get("pz"));
+            hp = Float.parseFloat(kv.get("hp"));
+            hpMax = Float.parseFloat(kv.get("hpMax"));
+            speed = Float.parseFloat(kv.get("speed"));
+            dmgMul = Float.parseFloat(kv.get("dmgMul"));
+            rateMul = Float.parseFloat(kv.get("rateMul"));
+            crit = Float.parseFloat(kv.get("crit"));
+            critMul = Float.parseFloat(kv.get("critMul"));
+            lifesteal = Float.parseFloat(kv.get("lifesteal"));
+            magnet = Float.parseFloat(kv.get("magnet"));
+            hpRegen = Float.parseFloat(kv.get("hpRegen"));
+            armor = Float.parseFloat(kv.get("armor"));
+            coinMul = Float.parseFloat(kv.get("coinMul"));
+            xpMul = Float.parseFloat(kv.get("xpMul"));
+            revive = Integer.parseInt(kv.get("revive"));
+            level = Integer.parseInt(kv.get("level"));
+            xp = Integer.parseInt(kv.get("xp"));
+            xpNeed = Integer.parseInt(kv.get("xpNeed"));
+            kills = Integer.parseInt(kv.get("kills"));
+            wave = Integer.parseInt(kv.get("wave"));
+            waveQuota = Integer.parseInt(kv.get("waveQuota"));
+            spawned = Integer.parseInt(kv.get("spawned"));
+            runCoins = Integer.parseInt(kv.get("runCoins"));
+            weapon = kv.get("weapon");
+            wskin = kv.get("wskin");
+        } catch (Exception ignored) {}
     }
 
     void gainXp(int v) {

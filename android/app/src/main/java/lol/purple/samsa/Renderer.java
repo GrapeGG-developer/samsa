@@ -179,12 +179,10 @@ public class Renderer implements GLSurfaceView.Renderer {
             if (dt > 0.05f) dt = 0.05f;
             if (dt < 0.004f) dt = 0.004f;
             game.update(dt);
-        }
-
-        // камера сверху как в Brotato: плавно следует за игроком
-        if (game != null) {
-            camX += (game.px - camX) * 0.18f;
-            camZ += (game.pz - camZ) * 0.18f;
+            // камера плавно отстаёт от игрока — кинематографичный эффект
+            float cf = 1f - (float) Math.exp(-dt * 3.4f);
+            camX += (game.px - camX) * cf;
+            camZ += (game.pz - camZ) * cf;
         }
         float shake = game != null ? game.shake : 0;
         float ex = camX + (float) Math.sin(System.currentTimeMillis() * 0.05) * shake * 0.3f;

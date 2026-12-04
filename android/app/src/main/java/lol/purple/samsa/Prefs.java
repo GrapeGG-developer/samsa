@@ -13,6 +13,10 @@ public class Prefs {
         sp = c.getSharedPreferences("samsa", Context.MODE_PRIVATE);
     }
 
+    public String savedGame() { return sp.getString("saved_game", ""); }
+
+    public void setSavedGame(String v) { sp.edit().putString("saved_game", v == null ? "" : v).apply(); }
+
     public int coins() { return sp.getInt("coins", 0); }
 
     public void setCoins(int v) { sp.edit().putInt("coins", v).apply(); }
