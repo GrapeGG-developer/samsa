@@ -356,10 +356,25 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMeshTex(vaoSamsa, samsaN, vp, m, r * 1.36f, g * 1.14f, b * 0.76f, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
         }
 
+        // глаза — самса смотрит на камеру
+        float camA = (float) Math.atan2(ex - bx, ez - bz);
+        float ux = (float) Math.sin(camA), uz = (float) Math.cos(camA);
+        float sx = -uz, sz = ux;
+        float eyeY = bounce + s.rad * 0.82f;
+        for (int side = -1; side <= 1; side += 2) {
+            float eX = bx + ux * s.rad * 0.36f + sx * side * s.rad * 0.21f;
+            float eZ = bz + uz * s.rad * 0.36f + sz * side * s.rad * 0.21f;
+            drawMesh(vaoSphere, sphereN, vp, trs(eX, eyeY, eZ, 0, s.rad * 0.17f), 0.99f, 0.98f, 0.96f, 0.15f, 0, 0, ex, ey, ez);
+            float pX = eX + ux * s.rad * 0.12f - sx * side * s.rad * 0.03f;
+            float pZ = eZ + uz * s.rad * 0.12f - sz * side * s.rad * 0.03f;
+            drawMesh(vaoSphere, sphereN, vp, trs(pX, eyeY + s.rad * 0.035f, pZ, 0, s.rad * 0.08f), 0.05f, 0.04f, 0.07f, 0, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
+        }
+
         // полоса жизни при стрельбе
         if (s.hp < s.hpMax && s.hp > 0) {
             float frac = Math.max(0.02f, s.hp / s.hpMax);
-            float topY = bounce + s.rad * 1.3f;
+            float topY = bounce + s.rad * 1.5f;
             float[] bg = trs(bx, topY, bz, 0, 1);
             scale(bg, 1.45f, 0.05f, 0.2f);
             drawMesh(vaoCube, cubeN, vp, bg, 0.1f, 0.07f, 0.12f, 0.2f, 0, 0, ex, ey, ez);

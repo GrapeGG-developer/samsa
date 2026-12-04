@@ -25,7 +25,7 @@ public class Game {
     // игрок
     public float px = 0, pz = 0;
     public float hp = 100, hpMax = 100;
-    public float speed = 6.2f;
+    public float speed = 4.3f;
 
     // оружие
     public String weapon = "fork";
@@ -158,7 +158,7 @@ public class Game {
         pitch = 0;
         hp = 100;
         hpMax = 100;
-        speed = 6.2f;
+        speed = 4.3f;
         dmgMul = 1;
         rateMul = 1;
         crit = 0.06f;

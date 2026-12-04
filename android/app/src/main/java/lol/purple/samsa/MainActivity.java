@@ -68,6 +68,8 @@ public class MainActivity extends Activity {
     volatile boolean blockedNow = false;
     String offeredVersion = "";
     TextView menuCoins, shopCoins;
+    View damageVignette;
+    float lastHpShown = 0;
     TextView netBadge;
     boolean netOk = false;
     TextView updatePill;
@@ -151,6 +153,11 @@ public class MainActivity extends Activity {
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        damageVignette = new View(this);
+        damageVignette.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(), vignetteBitmap()));
+        damageVignette.setAlpha(0f);
+        addContentView(damageVignette, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         buildScreens();
         showMenu();
@@ -1312,6 +1319,11 @@ public class MainActivity extends Activity {
                     hudCoins.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
                 }
                 hudHp.setText((int) game.hp + "/" + (int) game.hpMax);
+                if (lastHpShown > 0 && game.hp < lastHpShown && damageVignette != null) {
+                    damageVignette.setAlpha(0.9f);
+                    damageVignette.animate().alpha(0f).setDuration(560).start();
+                }
+                lastHpShown = game.hp;
                 float hpFrac = game.hpMax > 0 ? game.hp / game.hpMax : 0;
                 float xpFrac = game.xpNeed > 0 ? (float) game.xp / game.xpNeed : 0;
                 hpFill.setScaleX(hpFill.getScaleX() + (Math.max(0.013f, hpFrac) - hpFill.getScaleX()) * 0.4f);
@@ -2039,6 +2051,9 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.1.1.0", "Красная виньетка на экране, когда по игроку попадают"},
+            {"1.1.1.0", "Самса снова треугольная, теперь стоит и смотрит глазами"},
+            {"1.1.1.0", "Скорость игрока снижена"},
             {"1.1.0.1", "Модель волшебника раскрашена: яркие цвета вместо чёрного силуэта"},
             {"1.1.0.1", "Самса — настоящий румяный треугольный пирожок с кунжутом, цельный и без лишних частей"},
             {"1.1.0.0", "Персонаж — настоящая 3D-модель волшебника: колпак, плащ, пояс, цельная и не рассыпается"},
@@ -2817,6 +2832,23 @@ public class MainActivity extends Activity {
     int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
                 getResources().getDisplayMetrics());
+    }
+
+    Bitmap vignetteBitmap() {
+        int S = 220;
+        Bitmap bmp = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
+        float c = S / 2f;
+        for (int y = 0; y < S; y++) {
+            for (int x = 0; x < S; x++) {
+                float dx = (x - c) / c, dy = (y - c) / c;
+                float d = (float) Math.sqrt(dx * dx + dy * dy);
+                float a = Math.max(0f, Math.min(1f, (d - 0.4f) / 0.62f));
+                a = a * a * (3 - 2 * a);
+                int ai = (int) (a * 210);
+                bmp.setPixel(x, y, (ai << 24) | (172 << 16) | (18 << 8) | 30);
+            }
+        }
+        return bmp;
     }
 
     String versionName() {
