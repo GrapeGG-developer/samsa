@@ -172,7 +172,14 @@ public class Renderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 gl) {
-        if (game != null) game.update(0.016f);
+        if (game != null) {
+            long nowNs = System.nanoTime();
+            float dt = lastFrameNs == 0 ? 0.016f : (nowNs - lastFrameNs) / 1000000000f;
+            lastFrameNs = nowNs;
+            if (dt > 0.05f) dt = 0.05f;
+            if (dt < 0.004f) dt = 0.004f;
+            game.update(dt);
+        }
 
         // камера сверху как в Brotato: плавно следует за игроком
         if (game != null) {
@@ -333,36 +340,34 @@ public class Renderer implements GLSurfaceView.Renderer {
 
     void drawMerchant(float[] vp, Game.Merchant m, float ex, float ey, float ez) {
         m.hop += 0.03f;
-        float bob = (float) Math.abs(Math.sin(m.hop)) * 0.05f;
+        float bob = (float) Math.abs(Math.sin(m.hop)) * 0.04f;
         float ang = (float) Math.atan2(ex - m.x, ez - m.z);
         float fx = (float) Math.sin(ang), fz = (float) Math.cos(ang);
-        // тень; область взаимодействия прозрачная — никаких светящихся ореолов
-        drawMesh(vaoDisc, discN, vp, trs(m.x, 0.03f, m.z, 0, 1.75f), 0.05f, 0.04f, 0.08f, 0.35f, 0, 0, ex, ey, ez);
-        // прилавок
-        drawMesh(vaoCube, cubeN, vp, compose(m.x + fx * 1.05f, 0.82f, m.z + fz * 1.05f, 0, ang, 1.8f, 0.14f, 0.9f), 0.72f, 0.5f, 0.28f, 0.08f, 0, 0, ex, ey, ez);
-        drawMesh(vaoCube, cubeN, vp, compose(m.x + fx * 1.05f, 0.4f, m.z + fz * 1.05f, 0, ang, 1.6f, 0.84f, 0.75f), 0.56f, 0.38f, 0.2f, 0.06f, 0, 0, ex, ey, ez);
-        // столбы и навес
+        // тень; зона взаимодействия полностью прозрачная — никаких ореолов
+        drawMesh(vaoDisc, discN, vp, trs(m.x, 0.03f, m.z, 0, 1.5f), 0.05f, 0.04f, 0.08f, 0.32f, 0, 0, ex, ey, ez);
+        // прилавок: столешница и тумба
+        float cx = m.x + fx * 0.95f, cz = m.z + fz * 0.95f;
+        drawMesh(vaoCube, cubeN, vp, compose(cx, 0.78f, cz, 0, ang, 1.5f, 0.12f, 0.8f), 0.72f, 0.5f, 0.28f, 0.08f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCube, cubeN, vp, compose(cx, 0.38f, cz, 0, ang, 1.35f, 0.72f, 0.62f), 0.55f, 0.37f, 0.2f, 0.06f, 0, 0, ex, ey, ez);
+        // столбы и маленький навес СЗАДИ — ничего не закрывает вид сверху
         for (int k = -1; k <= 1; k += 2) {
-            drawMesh(vaoCyl, cylN, vp, compose(m.x + fx * 1.35f + fz * 0.85f * k, 1.15f, m.z + fz * 1.35f - fx * 0.85f * k, 0, 0, 0.055f, 2.3f, 0.055f), 0.45f, 0.3f, 0.18f, 0.06f, 0, 0, ex, ey, ez);
-            drawMesh(vaoCyl, cylN, vp, compose(m.x - fx * 0.75f + fz * 0.85f * k, 1.15f, m.z - fz * 0.75f - fx * 0.85f * k, 0, 0, 0.055f, 2.3f, 0.055f), 0.45f, 0.3f, 0.18f, 0.06f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(m.x - fx * 0.55f + fz * 0.8f * k, 1f, m.z - fz * 0.55f - fx * 0.8f * k, 0, 0, 0.05f, 2f, 0.05f), 0.42f, 0.28f, 0.17f, 0.06f, 0, 0, ex, ey, ez);
         }
-        drawMesh(vaoCube, cubeN, vp, compose(m.x + fx * 0.3f, 2.32f, m.z + fz * 0.3f, 0, ang, 2.6f, 0.12f, 2f), 0.72f, 0.24f, 0.22f, 0.12f, 0, 0, ex, ey, ez);
-        drawMesh(vaoCube, cubeN, vp, compose(m.x + fx * 0.3f, 2.45f, m.z + fz * 0.3f, 0, ang, 2.7f, 0.1f, 0.36f), 0.92f, 0.72f, 0.3f, 0.16f, 0, 0, ex, ey, ez);
-        // торговец за прилавком
-        float hx = m.x - fx * 0.42f, hz = m.z - fz * 0.42f;
-        drawMesh(vaoCyl, cylN, vp, compose(hx, 0.8f + bob, hz, 0, ang, 0.42f, 1.5f, 0.42f), 0.52f, 0.33f, 0.2f, 0.1f, 0, 0, ex, ey, ez);
-        drawMesh(vaoSphere, sphereN, vp, trs(hx, 1.88f + bob, hz, 0, 0.3f), 0.94f, 0.73f, 0.56f, 0.1f, 0, 0, ex, ey, ez);
-        // усы (вперёд по взгляду) и широкополая шляпа
-        drawMesh(vaoCube, cubeN, vp, compose(hx + fx * 0.26f, 1.8f + bob, hz + fz * 0.26f, 0, ang, 0.32f, 0.06f, 0.09f), 0.3f, 0.2f, 0.12f, 0, 0, 0, ex, ey, ez);
-        drawMesh(vaoCyl, cylN, vp, compose(hx, 2.12f + bob, hz, 0, ang, 0.5f, 0.07f, 0.5f), 0.58f, 0.22f, 0.18f, 0.12f, 0, 0, ex, ey, ez);
-        drawMesh(vaoCyl, cylN, vp, compose(hx, 2.32f + bob, hz, 0, ang, 0.28f, 0.32f, 0.28f), 0.64f, 0.28f, 0.22f, 0.12f, 0, 0, ex, ey, ez);
-        // товары на прилавке: золото, кристалл, зелье
+        drawMesh(vaoCube, cubeN, vp, compose(m.x - fx * 0.55f, 1.98f, m.z - fz * 0.55f, 0, ang, 1.75f, 0.1f, 0.6f), 0.72f, 0.26f, 0.24f, 0.12f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCube, cubeN, vp, compose(m.x - fx * 0.55f, 2.08f, m.z - fz * 0.55f, 0, ang, 1.85f, 0.08f, 0.2f), 0.92f, 0.72f, 0.3f, 0.16f, 0, 0, ex, ey, ez);
+        // торговец — компактный, читается сверху
+        float hx = m.x - fx * 0.3f, hz = m.z - fz * 0.3f;
+        drawMesh(vaoCyl, cylN, vp, compose(hx, 0.62f + bob, hz, 0, ang, 0.38f, 1.15f, 0.38f), 0.52f, 0.33f, 0.2f, 0.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(hx, 1.42f + bob, hz, 0, 0.28f), 0.94f, 0.73f, 0.56f, 0.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCyl, cylN, vp, compose(hx, 1.62f + bob, hz, 0, ang, 0.42f, 0.06f, 0.42f), 0.58f, 0.22f, 0.18f, 0.12f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCyl, cylN, vp, compose(hx, 1.8f + bob, hz, 0, ang, 0.22f, 0.28f, 0.22f), 0.64f, 0.28f, 0.22f, 0.12f, 0, 0, ex, ey, ez);
+        // товары на столешнице: золото, кристалл, зелье
         long tt = System.currentTimeMillis();
-        drawMesh(vaoSphere, sphereN, vp, trs(m.x + fx * 1.0f + fz * 0.55f, 1f + bob * 0.3f, m.z + fz * 1.0f - fx * 0.55f, 0, 0.15f), 1f, 0.82f, 0.28f, 0.5f, 0, 0, ex, ey, ez);
-        drawMesh(vaoCube, cubeN, vp, compose(m.x + fx * 1.0f, 1.03f + bob * 0.3f, m.z + fz * 1.0f, 0.6f, (float) (tt * 0.001), 0.16f, 0.16f, 0.16f), 0.35f, 0.85f, 1f, 1.1f, 0, 0, ex, ey, ez);
-        drawMesh(vaoSphere, sphereN, vp, trs(m.x + fx * 1.0f - fz * 0.55f, 1.01f + bob * 0.3f, m.z + fz * 1.0f + fx * 0.55f, 0, 0.14f), 1f, 0.35f, 0.6f, 0.85f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(cx - fz * 0.42f, 0.94f + bob * 0.3f, cz + fx * 0.42f, 0, 0.13f), 1f, 0.82f, 0.28f, 0.5f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCube, cubeN, vp, compose(cx, 0.97f + bob * 0.3f, cz, 0.6f, (float) (tt * 0.001), 0.14f, 0.14f, 0.14f), 0.35f, 0.85f, 1f, 1.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(cx + fz * 0.42f, 0.95f + bob * 0.3f, cz - fx * 0.42f, 0, 0.12f), 1f, 0.35f, 0.6f, 0.85f, 0, 0, ex, ey, ez);
         // фонарь на столбе
-        drawMesh(vaoSphere, sphereN, vp, trs(m.x + fx * 1.35f + fz * 0.85f, 2.22f, m.z + fz * 1.35f - fx * 0.85f, 0, 0.14f), 1f, 0.85f, 0.45f, 1.3f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(m.x - fx * 0.55f + fz * 0.8f, 2.02f, m.z - fz * 0.55f - fx * 0.8f, 0, 0.12f), 1f, 0.85f, 0.45f, 1.2f, 0, 0, ex, ey, ez);
     }
 
     float[] shadowMat(float x, float z, float rad) {
@@ -427,19 +432,18 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
         }
 
-        // полоса жизни — развёрнута к камере, у босса всегда видна
+        // полоса жизни — плоская и стабильная, не «плывёт» и не косит
         if ((s.hp < s.hpMax && s.hp > 0) || s.boss) {
             float frac = Math.max(0.02f, s.hp / s.hpMax);
-            float topY = bounce + s.rad * (s.boss ? 1.42f : 1.5f);
-            float barW = s.boss ? 2.5f : 1.45f;
-            float camA2 = (float) Math.atan2(ex - bx, ez - bz);
-            float rx = (float) Math.cos(camA2), rz = -(float) Math.sin(camA2);
-            float[] bg = compose(bx, topY, bz, 0, camA2, barW, 0.05f, 0.2f);
-            drawMesh(vaoCube, cubeN, vp, bg, 0.1f, 0.07f, 0.12f, 0.2f, 0, 0, ex, ey, ez);
-            float fo = (barW / 2f) * (frac - 1f);
-            float[] fl = compose(bx + rx * fo, topY + 0.035f, bz + rz * fo, 0, camA2, barW * frac, 0.055f, 0.16f);
+            float topY = s.rad * 2.1f + 0.3f;
+            float barW = s.boss ? 2.4f : 1.35f;
+            float[] bg = trs(bx, topY, bz, 0, 1);
+            scale(bg, barW, 0.02f, 0.22f);
+            drawMesh(vaoCube, cubeN, vp, bg, 0.08f, 0.06f, 0.1f, 0.35f, 0, 0, ex, ey, ez);
+            float[] fl = trs(bx - barW * (1 - frac) / 2, topY + 0.02f, bz, 0, 1);
+            scale(fl, barW * frac, 0.02f, 0.18f);
             float hr = 0.95f - frac * 0.65f, hg = 0.3f + frac * 0.6f;
-            drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.25f, 0.5f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.25f, 0.55f, 0, 0, ex, ey, ez);
         }
     }
 
@@ -453,6 +457,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     SamPart[] mageParts;
     SamPart[] samsaParts;
     public static int glowType = 0;
+    long lastFrameNs = 0;
     public static float mapTintR = 1, mapTintG = 1, mapTintB = 1;
 
     SamPart[] loadSam(String name) {
@@ -512,12 +517,14 @@ public class Renderer implements GLSurfaceView.Renderer {
 
     void drawPlayer(float[] vp, float ex, float ey, float ez) {
         float ang = game.aimAngle;
-        float walk = (float) Math.sin(game.bobPhase);
+        float mlv = (float) Math.sqrt(game.inX * game.inX + game.inZ * game.inZ);
+        float walkAmp = Math.min(1f, mlv * 3f);
+        float walk = (float) Math.sin(game.bobPhase) * walkAmp;
 
         // ===== СТИКМЕН: простой, чистый, с красивым лицом =====
         float f2x = (float) Math.sin(ang), f2z = (float) Math.cos(ang);
         float bob = Math.abs(walk) * 0.05f;
-        float sway = (float) Math.sin(game.bobPhase * 1.7f) * 0.05f;
+        float sway = (float) Math.sin(game.bobPhase * 1.7f) * 0.05f * walkAmp;
         if (mageParts == null) mageParts = loadSam("mage");
         if (mageParts != null) {
             // готовая 3D-модель волшебника (KayKit Mage, CC0), цельная, не рассыпается

@@ -20,6 +20,9 @@ public class JoystickView extends View {
     long lastTouch = 0;
 
     Paint pRing, pBase, pThumb, pGlow, pIcon;
+    final RadialGradient[] shCache = new RadialGradient[2];
+    final float[] shX = new float[2], shY = new float[2], shR = new float[2];
+    final int[] shCol = new int[2];
     public static int leftColor = 0xFF3FA9FF, rightColor = 0xFFFF7043;
 
     public JoystickView(Context c, Game g) {
@@ -124,11 +127,13 @@ public class JoystickView extends View {
             tAimZ = (rty - rcy) / max * 1.14f;
         }
         // мягкий дедзон: центр не дёргается
-        float dz = 0.13f;
-        if (Math.abs(tInX) < dz) tInX = 0;
-        if (Math.abs(tInZ) < dz) tInZ = 0;
-        if (Math.abs(tAimX) < dz) tAimX = 0;
-        if (Math.abs(tAimZ) < dz) tAimZ = 0;
+        float dz = 0.14f;
+        float mI = (float) Math.sqrt(tInX * tInX + tInZ * tInZ);
+        if (mI < dz) { tInX = 0; tInZ = 0; }
+        else { float kI = (mI - dz) / (1 - dz) / mI; tInX *= kI; tInZ *= kI; }
+        float mA = (float) Math.sqrt(tAimX * tAimX + tAimZ * tAimZ);
+        if (mA < dz) { tAimX = 0; tAimZ = 0; }
+        else { float kA = (mA - dz) / (1 - dz) / mA; tAimX *= kA; tAimZ *= kA; }
         // сглаживание при касании; БЕЗ касания — полный сброс (анти-дрейф)
         float k = 0.5f;
         if (lAct) {
@@ -198,9 +203,15 @@ public class JoystickView extends View {
         }
         float tr = rad * (act ? 0.46f : 0.42f);
         Shader old = pThumb.getShader();
-        pThumb.setShader(new RadialGradient(tx - tr * 0.3f, ty - tr * 0.35f, tr * 1.35f,
-                new int[]{lighten(col), col, darken(col)},
-                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        int ci = left ? 0 : 1;
+        if (shCache[ci] == null || shCol[ci] != col || Math.abs(tx - shX[ci]) > 1.5f
+                || Math.abs(ty - shY[ci]) > 1.5f || Math.abs(tr - shR[ci]) > 0.5f) {
+            shX[ci] = tx; shY[ci] = ty; shR[ci] = tr; shCol[ci] = col;
+            shCache[ci] = new RadialGradient(tx - tr * 0.3f, ty - tr * 0.35f, tr * 1.35f,
+                    new int[]{lighten(col), col, darken(col)},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+        }
+        pThumb.setShader(shCache[ci]);
         cv.drawCircle(tx, ty, tr, pThumb);
         pThumb.setShader(old);
         pIcon.setColor(Color.WHITE);
