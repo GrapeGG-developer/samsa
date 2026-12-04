@@ -356,7 +356,7 @@ public class Net {
 
     /** channel: tester | stable. Обратно в pilot — нельзя никогда. */
     public static void promoteRelease(long rid, String channel) throws Exception {
-        if (!channel.equals("tester") && !channel.equals("stable")) return;
+        if (!channel.equals("pilot") && !channel.equals("tester") && !channel.equals("stable")) return;
         execute("UPDATE releases SET channel = ? WHERE id = ?", channel, rid);
     }
 

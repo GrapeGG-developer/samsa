@@ -281,6 +281,26 @@ public class TestGame {
         frames(g, 600, 1f / 60f);
         check("balance.earlyAlive", !g.dead || g.wave >= 2);
 
+        // 44. выживание: волны идут быстро, без исключений
+        g = newGame();
+        g.gameMode = 1;
+        ex = false;
+        try { frames(g, 30000, 1f / 60f); } catch (Throwable t) { ex = true; }
+        check("survival.noException", !ex);
+        check("survival.wavesFast", g.wave >= 5 || g.dead);
+        check("survival.score", g.score() >= 0);
+
+        // 45. мега-босс появляется к 10-й волне
+        g = newGame();
+        boolean mega = false;
+        for (int i = 0; i < 250000 && !mega && !g.dead; i++) {
+            if (g.paused) { List<Integer> o = g.offers(); if (o != null && !o.isEmpty()) g.applyUpgrade(o.get(0)); }
+            if (g.firing) g.fire();
+            g.update(1f / 60f);
+            for (Game.Samsa sm5 : g.samsas) if (sm5.type == 5) { mega = true; break; }
+        }
+        check("boss.mega", mega || g.dead);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }

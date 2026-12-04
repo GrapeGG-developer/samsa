@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     TextView updatePill;
     String updUrl = "", updVer = "", updNotes = "";
     String myFcode = "";
+    int menuMode = 0; // 0 — волны, 1 — выживание
 
     final java.util.HashMap<Long, Integer> notifiedMsg = new java.util.HashMap<>();
     final java.util.ArrayList<Long> notifiedCalls = new java.util.ArrayList<>();
@@ -508,11 +509,11 @@ public class MainActivity extends Activity {
         vBig.setShadowLayer(12, 0, 0, 0x66FFB347);
         verRow.addView(vBig);
         vBig.setOnClickListener(v -> onVersionTap());
-        android.widget.FrameLayout.LayoutParams vlp = new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vlp.gravity = Gravity.TOP | Gravity.END;
-        vlp.topMargin = dp(10); vlp.rightMargin = dp(14);
-        scrMenu.addView(verRow, vlp);
+        verRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vlp.bottomMargin = dp(2);
+        c.addView(verRow, 0, vlp);
 
         TextView meta = tx("лучшая волна: " + prefs.bestWave(), 11.5f, SUB, false);
         meta.setGravity(Gravity.CENTER);
@@ -666,6 +667,28 @@ public class MainActivity extends Activity {
         scrMap.setBackground(orbsBg());
         LinearLayout head = header("\u25B6 Выбор карты");
         scrMap.addView(head);
+        final TextView modeBtn = shopBtn(menuMode == 1 ? " \u0420\u0435\u0436\u0438\u043C: \u0412\u042B\u0416\u0418\u0412\u0410\u041D\u0418\u0415 " : " \u0420\u0435\u0436\u0438\u043C: \u0412\u041E\u041B\u041D\u042B ",
+                menuMode == 1 ? GOLD : ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            menuMode = menuMode == 1 ? 0 : 1;
+            scrMap.removeAllViews();
+            buildMapSelect();
+            showOnly(scrMap);
+        });
+        LinearLayout.LayoutParams mblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mblp.leftMargin = dp(18); mblp.rightMargin = dp(18); mblp.topMargin = dp(4); mblp.bottomMargin = dp(6);
+        scrMap.addView(modeBtn, mblp);
+        if (!prefs.channel().equals("stable")) {
+            TextView mpBtn = shopBtn(" \uD83D\uDC65 \u0421\u043E\u0432\u043C\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430 (\u0431\u0435\u0442\u0430) ", 0x33FFFFFF, TXT, v -> {
+                audio.play("click");
+                mpJoinDialog();
+            });
+            LinearLayout.LayoutParams mplp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mplp.leftMargin = dp(18); mplp.rightMargin = dp(18); mplp.bottomMargin = dp(6);
+            scrMap.addView(mpBtn, mplp);
+        }
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout list = new LinearLayout(this);
@@ -681,6 +704,8 @@ public class MainActivity extends Activity {
                 {"\u25CF  Зал", "Паркет и колонны"},
                 {"\u25CF  Космос", "Звёздный пол, тёмная бездна"},
                 {"\u25CF  Пустыня", "Тёплый песок, горы вокруг"},
+                {"\u25CF  Парк", "Зелёная трава, деревья вокруг"},
+                {"\u25CF  Лава", "Раскалённый пол, огненные горы"},
         };
         for (int i = 0; i < MAPS.length; i++) {
             final int mapId = i;
@@ -1332,6 +1357,50 @@ public class MainActivity extends Activity {
         sv.addView(friendsList);
         scrFriends.addView(sv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    }
+
+    void mpJoinDialog() {
+        LinearLayout body = dialogBody(" \u0421\u043E\u0432\u043C\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430",
+                "\u0421\u043E\u0437\u0434\u0430\u0439 \u043A\u043E\u043C\u043D\u0430\u0442\u0443 \u0438\u043B\u0438 \u0432\u0432\u0435\u0434\u0438 \u043A\u043E\u0434 \u0434\u0440\u0443\u0433\u0430");
+        final EditText in = new EditText(this);
+        in.setHint("\u043A\u043E\u0434 \u043A\u043E\u043C\u043D\u0430\u0442\u044B (4-6 \u0437\u043D\u0430\u043A\u0430)");
+        in.setHintTextColor(0x55FFFFFF);
+        in.setTextColor(TXT);
+        in.setTextSize(15);
+        in.setAllCaps(true);
+        in.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.AllCaps(), new android.text.InputFilter.LengthFilter(6)});
+        in.setSingleLine(true);
+        in.setPadding(dp(14), 0, dp(14), 0);
+        in.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        body.addView(in, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(shopBtn(" \u0421\u043E\u0437\u0434\u0430\u0442\u044C \u043A\u043E\u043C\u043D\u0430\u0442\u0443 ", ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            String code = "" + (char) ('A' + new java.util.Random().nextInt(26))
+                    + (char) ('A' + new java.util.Random().nextInt(26))
+                    + (char) ('A' + new java.util.Random().nextInt(26))
+                    + (char) ('A' + new java.util.Random().nextInt(26));
+            toast("\u041A\u043E\u043C\u043D\u0430\u0442\u0430: " + code + " \u2014 \u0441\u043A\u0430\u0436\u0438 \u043A\u043E\u0434 \u0434\u0440\u0443\u0433\u0443");
+            MpSync.join(game, code);
+            startGame(game.mapId);
+        }));
+        row.addView(shopBtn(" \u0412\u043E\u0439\u0442\u0438 ", GREEN, 0xFF1B1226, v -> {
+            audio.play("click");
+            String code = in.getText().toString().trim();
+            if (code.length() < 4) { toast("\u041A\u043E\u0434 \u2014 \u043E\u0442 4 \u0437\u043D\u0430\u043A\u043E\u0432"); return; }
+            MpSync.join(game, code);
+            startGame(game.mapId);
+        }));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(10);
+        body.addView(row, rlp);
+        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        d.show();
     }
 
     void feedbackComposeDialog() {
@@ -2297,6 +2366,7 @@ public class MainActivity extends Activity {
     }
 
     void startGame(int mapId) {
+        game.gameMode = menuMode;
         game.weapon = prefs.weapon();
         game.wskin = prefs.wskin();
         game.start(mapId);
@@ -3290,6 +3360,9 @@ public class MainActivity extends Activity {
                 final org.json.JSONArray rows = Net.fetchReleases();
                 runOnUiThread(() -> {
                     list.removeAllViews();
+                    TextView cur = tx("\u0421\u0435\u0439\u0447\u0430\u0441 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430: " + versionName() + "  (Build " + buildNumber() + ")  \u00B7  " + channelLabel(), 12.5f, ACCENT, true);
+                    cur.setPadding(dp(2), dp(2), dp(2), dp(6));
+                    list.addView(cur);
                     for (int i = 0; i < rows.length(); i++) {
                         try {
                             final org.json.JSONObject o = rows.getJSONObject(i);
@@ -3297,35 +3370,72 @@ public class MainActivity extends Activity {
                             final String ch = o.optString("channel", "stable");
                             LinearLayout row = card();
                             row.setOrientation(LinearLayout.VERTICAL);
-                            row.addView(tx(o.optString("version", "?") + "  (" + o.optString("build", "?") + ")  \u00B7  " + relChannelLabel(ch)
-                                    + (o.optString("target_id", "0").equals("0") ? "" : "  \u00B7  \u0446\u0435\u043B\u044C: " + o.optString("target_id")), 13, TXT, true));
+                            LinearLayout head = new LinearLayout(this);
+                            head.setOrientation(LinearLayout.HORIZONTAL);
+                            head.setGravity(Gravity.CENTER_VERTICAL);
+                            head.addView(tx(o.optString("version", "?") + "  (" + o.optString("build", "?") + ")", 15, TXT, true),
+                                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                            TextView chip = tx(" " + relChannelLabel(ch) + " ", 11, 0xFF1B1226, true);
+                            chip.setBackground(solidTex(ch.equals("pilot") ? 0xFFFF8A3D : ch.equals("tester") ? GOLD : GREEN, dp(10)));
+                            head.addView(chip);
+                            row.addView(head);
+                            String notes = o.optString("notes", "");
+                            if (notes.length() > 110) notes = notes.substring(0, 110) + "\u2026";
+                            TextView nt = tx(notes.isEmpty() ? "\u0431\u0435\u0437 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u044F" : notes, 11.5f, SUB, false);
+                            nt.setPadding(0, dp(5), 0, dp(2));
+                            row.addView(nt);
+                            String tgt = o.optString("target_id", "0").equals("0") ? "" : "  \u00B7  \u0446\u0435\u043B\u044C: " + o.optString("target_id");
+                            row.addView(tx("id " + rid + "  \u00B7  " + o.optString("created_at", "—") + tgt, 10, SUB, false));
                             LinearLayout bts = new LinearLayout(this);
                             bts.setOrientation(LinearLayout.HORIZONTAL);
-                            if (ch.equals("pilot")) {
-                                bts.addView(shopBtn(" \u2192 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F ", GOLD, 0xFF1B1226, v -> {
-                                    new Thread(() -> { try { Net.promoteRelease(rid, "tester"); } catch (Exception ignored) {}
-                                        runOnUiThread(() -> adminChannelsDialogRefresh(list)); }).start();
-                                }));
+                            bts.setPadding(0, dp(8), 0, 0);
+                            if (ch.equals("pilot") && isGrapeAcct()) {
+                                bts.addView(shopBtn(" \u2192 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F ", GOLD, 0xFF1B1226, v -> promote(rid, "tester", list)));
+                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F ", GREEN, 0xFF1B1226, v -> promote(rid, "stable", list)));
+                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431. (\u043C\u043D\u0435) ", 0x33FFFFFF, TXT, v -> promoteTarget(rid, list)));
+                            } else if (ch.equals("tester")) {
+                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F ", GREEN, 0xFF1B1226, v -> promote(rid, "stable", list)));
+                                if (isGrapeAcct()) {
+                                    bts.addView(shopBtn(" \u2190 \u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C \u0432 \u043F\u0438\u043B\u043E\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
+                                }
+                            } else if (ch.equals("stable") && isGrapeAcct()) {
+                                bts.addView(shopBtn(" \u2190 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F ", 0x33FFC94A, 0xFFFFC94A, v -> promote(rid, "tester", list)));
+                                bts.addView(shopBtn(" \u2190 \u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C \u0432 \u043F\u0438\u043B\u043E\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
                             }
-                            if (ch.equals("pilot") || ch.equals("tester")) {
-                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F ", GREEN, 0xFF1B1226, v -> {
-                                    new Thread(() -> { try { Net.promoteRelease(rid, "stable"); } catch (Exception ignored) {}
-                                        runOnUiThread(() -> adminChannelsDialogRefresh(list)); }).start();
-                                }));
-                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431. \u0446\u0435\u043B\u0435\u0432\u043E ", 0x33FFFFFF, TXT, v -> {
-                                    new Thread(() -> { try { Net.promoteRelease(rid, "stable"); Net.setReleaseTarget(rid, Net.myId); } catch (Exception ignored) {}
-                                        runOnUiThread(() -> adminChannelsDialogRefresh(list)); }).start();
-                                }));
-                            }
-                            row.addView(bts);
+                            if (bts.getChildCount() > 0) row.addView(bts);
                             list.addView(row);
                         } catch (Exception ignored) {}
                     }
                     if (rows.length() == 0) list.addView(tx(" \u0420\u0435\u043B\u0438\u0437\u043E\u0432 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442", 12, SUB, false));
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> { list.removeAllViews(); list.addView(tx(" \u041D\u0435\u0442 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F", 12, 0xFFFF6B7A, false)); });
+                runOnUiThread(() -> {
+                    list.removeAllViews();
+                    list.addView(tx(" \u041D\u0435\u0442 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F", 12, 0xFFFF6B7A, false));
+                });
             }
+        }).start();
+    }
+
+    void promote(final long rid, final String ch, final LinearLayout list) {
+        audio.play("click");
+        new Thread(() -> {
+            try { Net.promoteRelease(rid, ch); } catch (Exception ignored) {}
+            runOnUiThread(() -> {
+                toast("\u041A\u0430\u043D\u0430\u043B: " + relChannelLabel(ch));
+                adminChannelsDialogRefresh(list);
+            });
+        }).start();
+    }
+
+    void promoteTarget(final long rid, final LinearLayout list) {
+        audio.play("click");
+        new Thread(() -> {
+            try { Net.promoteRelease(rid, "stable"); Net.setReleaseTarget(rid, Net.myId); } catch (Exception ignored) {}
+            runOnUiThread(() -> {
+                toast("\u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0442\u0435\u0431\u0435");
+                adminChannelsDialogRefresh(list);
+            });
         }).start();
     }
 
@@ -4078,14 +4188,6 @@ public class MainActivity extends Activity {
             for (int i = 0; i < testers.length(); i++) {
                 if (testers.getJSONObject(i).optString("user_id", "").equals(String.valueOf(Net.myId))) tester = true;
             }
-            org.json.JSONArray me = Net.query("SELECT level, playtime, waves FROM players WHERE id = ?", Net.myId);
-            if (!tester && me.length() > 0) {
-                org.json.JSONObject m = me.getJSONObject(0);
-                int lvl = Integer.parseInt(m.optString("level", "1"));
-                long pt = Long.parseLong(m.optString("playtime", "0"));
-                int wv = Integer.parseInt(m.optString("waves", "0"));
-                if (lvl >= 12 || pt >= 5400 || wv >= 12) tester = true; // «кто долго играет»
-            }
             for (int i = 0; i < rel.length(); i++) {
                 org.json.JSONObject r = rel.getJSONObject(i);
                 String ch = r.optString("channel", "stable");
@@ -4249,6 +4351,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6")) return "\u00AB\u0412\u044B\u0436\u0438\u0432\u0430\u043D\u0438\u0435\u00BB";
         if (v.startsWith("1.5")) return "\u00AB\u0414\u0440\u0443\u0436\u0431\u0430\u00BB";
         if (v.startsWith("1.4")) return "\u00AB\u041F\u0438\u0440\u043E\u0436\u043E\u043A\u00BB";
         if (v.startsWith("1.3.1")) return "\u00AB\u041E\u0440\u0430\u043D\u0436\u0435\u0432\u044B\u0439\u00BB";

@@ -237,6 +237,14 @@ public class Renderer implements GLSurfaceView.Renderer {
             floorTex = texSand;
             wallTex = texWall;
             fr = 1.42f; fg = 1.12f; fb = 0.66f;
+        } else if (game != null && game.mapId == 5) {
+            floorTex = texTiles;
+            wallTex = texWall;
+            fr = 0.7f; fg = 1.2f; fb = 0.68f;
+        } else if (game != null && game.mapId == 6) {
+            floorTex = texSand;
+            wallTex = texStoneWall;
+            fr = 1.5f; fg = 0.6f; fb = 0.4f;
         } else {
             floorTex = texTiles;
             wallTex = texWall;

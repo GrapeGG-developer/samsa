@@ -48,6 +48,9 @@ public class Game {
     public float waveT = 0, spawnT = 0, time = 0, fireT = 0;
     public boolean running = false, paused = false, dead = false;
     public boolean demo = false;
+    public int gameMode = 0; // 0 — волны, 1 — выживание
+
+    public int score() { return kills * 10 + wave * 25 + runCoins / 5; }
     float demoT = 0;
     public int pierce = 0;
     public float homing = 0, shotSpd = 1f, bulletSize = 1f;
@@ -323,20 +326,20 @@ public class Game {
                 waveActive = false;
                 waveT = 0;
                 runCoins = addSat(runCoins, 25 + wave * 6);
-                spawnMerchant();
+                if (gameMode == 0) spawnMerchant();
                 if (listener != null) listener.onWaveCleared(wave);
             }
         } else {
             waveT += dt;
-            if (waveT > 7) {
+            if (waveT > (gameMode == 1 ? 2f : 7f)) {
                 waveT = 0;
                 wave++;
-                setMap((wave - 1) % 3);
+                setMap((wave - 1) % 7);
                 if (merchant != null && merchant.used) merchant = null;
-                waveQuota = (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
+                waveQuota = gameMode == 1 ? (8 + wave * 3) : (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
                 spawned = 0;
                 waveActive = true;
-                if (wave % 5 == 0) spawnBoss();
+                if (wave % 10 == 0) spawnMegaBoss(); else if (wave % 5 == 0) spawnBoss();
                 if (listener != null) listener.onWave(wave);
             }
         }
@@ -628,6 +631,15 @@ public class Game {
         }
     }
 
+    void spawnMegaBoss() {
+        spawnBoss();
+        if (!samsas.isEmpty()) {
+            Samsa sm = samsas.get(samsas.size() - 1);
+            sm.hp *= 3f; sm.hpMax *= 3f; sm.rad *= 1.45f; sm.speed *= 0.82f;
+            sm.type = 5;
+        }
+    }
+
     void killSamsa(int idx, Samsa sm) {
         samsas.remove(idx);
         kills++;
@@ -638,9 +650,9 @@ public class Game {
         c.z = sm.z;
         c.y = 1f;
         c.vy = 3.2f;
-        c.value = sm.type == 3 ? 50 : sm.type == 4 ? 120 : sm.type == 2 ? 16 : 8;
+        c.value = sm.type == 5 ? 300 : sm.type == 3 ? 50 : sm.type == 4 ? 120 : sm.type == 2 ? 16 : 8;
         coins.add(c);
-        gainXp(sm.type == 4 ? 60 : sm.type == 2 ? 24 : 10);
+        gainXp(sm.type == 5 ? 150 : sm.type == 4 ? 60 : sm.type == 2 ? 24 : 10);
     }
 
     static float raySphere(float ox, float oy, float oz, float dx, float dy, float dz,
