@@ -39,7 +39,7 @@ public class JoystickView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        rad = Math.min(w * 0.192f, h * 0.112f); // чуть крупнее
+        rad = Math.min(w * 0.148f, h * 0.082f); // компактные
         lhx = lcx = w * 0.235f;
         rhx = rcx = w * 0.765f;
         lhy = rhy = lcy = rcy = h - rad - dpx(58);
@@ -61,11 +61,9 @@ public class JoystickView extends View {
                 int id = e.getPointerId(i);
                 if (x < getWidth() / 2f && lId == -1) {
                     lId = id; lAct = true;
-                    recenter(true, x, y);
                     moveThumb(x, y, true);
                 } else if (x >= getWidth() / 2f && rId == -1) {
                     rId = id; rAct = true;
-                    recenter(false, x, y);
                     moveThumb(x, y, false);
                 }
                 pushGame();
@@ -190,18 +188,14 @@ public class JoystickView extends View {
         super.onDraw(cv);
         long t = System.currentTimeMillis();
         boolean moving = false;
-        if (!lAct && (Math.abs(ltx - lcx) > 1 || Math.abs(lty - lcy) > 1 || Math.abs(lcx - lhx) > 1 || Math.abs(lcy - lhy) > 1)) {
+        if (!lAct && (Math.abs(ltx - lcx) > 1 || Math.abs(lty - lcy) > 1)) {
             ltx += (lcx - ltx) * 0.32f;
             lty += (lcy - lty) * 0.32f;
-            lcx += (lhx - lcx) * 0.18f;
-            lcy += (lhy - lcy) * 0.18f;
             moving = true;
         }
-        if (!rAct && (Math.abs(rtx - rcx) > 1 || Math.abs(rty - rcy) > 1 || Math.abs(rcx - rhx) > 1 || Math.abs(rcy - rhy) > 1)) {
+        if (!rAct && (Math.abs(rtx - rcx) > 1 || Math.abs(rty - rcy) > 1)) {
             rtx += (rcx - rtx) * 0.32f;
             rty += (rcy - rty) * 0.32f;
-            rcx += (rhx - rcx) * 0.18f;
-            rcy += (rhy - rcy) * 0.18f;
             moving = true;
         }
         drawStick(cv, lcx, lcy, ltx, lty, lAct, leftColor, t, true);

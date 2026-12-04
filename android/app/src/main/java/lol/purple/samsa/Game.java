@@ -716,8 +716,12 @@ public class Game {
             waveQuota = Integer.parseInt(kv.get("waveQuota"));
             spawned = Integer.parseInt(kv.get("spawned"));
             runCoins = Integer.parseInt(kv.get("runCoins"));
-            weapon = kv.get("weapon");
-            wskin = kv.get("wskin");
+            String mMap = kv.get("mapId");
+            if (mMap != null) mapId = Integer.parseInt(mMap);
+            String mWpn = kv.get("weapon");
+            if (mWpn != null) weapon = mWpn;
+            String mSkin = kv.get("wskin");
+            if (mSkin != null) wskin = mSkin;
         } catch (Exception ignored) {}
     }
 

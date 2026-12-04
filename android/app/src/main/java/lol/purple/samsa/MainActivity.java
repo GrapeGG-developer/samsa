@@ -438,31 +438,46 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = dp(8);
-        rowTop.addView(menuBtn(" \u041F\u0440\u043E\u0444\u0438\u043B\u044C", 0x22FFFFFF, TXT, v -> {
+        rowTop.addView(menuBtnSm(" \u041F\u0440\u043E\u0444\u0438\u043B\u044C", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
-            showOnly(scrProfile);
+            try {
+                openProfile(Net.myId, Net.myNick == null ? " \u0418\u0433\u0440\u043E\u043A" : Net.myNick, 3);
+            } catch (Throwable e) {
+                toast(" \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D");
+            }
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowTop.addView(menuBtn(" \u041C\u0430\u0433\u0430\u0437\u0438\u043D", 0x22FFFFFF, TXT, v -> {
+        rowTop.addView(menuBtnSm(" \u041C\u0430\u0433\u0430\u0437\u0438\u043D", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshShop();
             refreshCoinsLabels();
             showOnly(scrShop);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowTop.addView(menuBtn(" \u0418\u0433\u0440\u043E\u043A\u0438", 0x22FFFFFF, TXT, v -> {
+        rowTop.addView(menuBtnSm(" \u0418\u0433\u0440\u043E\u043A\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshFriends();
             showOnly(scrFriends);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         c.addView(rowTop, rlp);
 
-        View playBtn = gradBtn(" \u0412   \u0411   \u041E   \u0419", 0xFFC86BFF, 0xFF8E4BFF, 0xFFFFFFFF, v -> {
+        TextView playBtn = tx("  \u0412 \u0411 \u041E \u0419", 19f, 0xFFFFFFFF, true);
+        playBtn.setGravity(Gravity.CENTER);
+        GradientDrawable pgb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFFC86BFF, 0xFF7B4DFF});
+        pgb.setCornerRadius(dp(26));
+        playBtn.setBackground(pgb);
+        liveGradient(pgb, 0xFFC86BFF, 0xFF7B4DFF);
+        playBtn.setPadding(dp(26), dp(15), dp(26), dp(15));
+        playBtn.setOnClickListener(v -> {
             audio.play("click");
             startGame();
         });
+        pressFx(playBtn);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        plp.topMargin = dp(4);
-        plp.bottomMargin = dp(10);
+        plp.leftMargin = dp(26);
+        plp.rightMargin = dp(26);
+        plp.topMargin = dp(6);
+        plp.bottomMargin = dp(12);
         c.addView(playBtn, plp);
         try {
             android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofFloat(1f, 1.045f);
@@ -479,15 +494,15 @@ public class MainActivity extends Activity {
 
         LinearLayout rowBottom = new LinearLayout(this);
         rowBottom.setOrientation(LinearLayout.HORIZONTAL);
-        rowBottom.addView(menuBtn(" \u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C", 0x22FFFFFF, TXT, v -> {
+        rowBottom.addView(menuBtnSm(" \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             loadSlotDialog();
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowBottom.addView(menuBtn(" \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", 0x22FFFFFF, TXT, v -> {
+        rowBottom.addView(menuBtnSm(" \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             showOnly(scrSettings);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowBottom.addView(menuBtn(" \u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0430\u0442\u044C", 0x22FFFFFF, TXT, v -> {
+        rowBottom.addView(menuBtnSm(" \u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0430\u0442\u044C", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             openDonate();
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1281,45 +1296,15 @@ public class MainActivity extends Activity {
         saveLp.topMargin = dp(12);
         c.addView(saveProf, saveLp);
 
-        c.addView(sectionLabel("\uD83D\uDD11 КОД РАЗРАБОТЧИКА"));
-        LinearLayout codeRow = new LinearLayout(this);
-        codeRow.setOrientation(LinearLayout.HORIZONTAL);
-        codeRow.setGravity(Gravity.CENTER_VERTICAL);
-        EditText code = new EditText(this);
-        code.setHint("введи код…");
-        code.setHintTextColor(0x55FFFFFF);
-        code.setTextColor(TXT);
-        code.setTextSize(14);
-        code.setSingleLine(true);
-        code.setPadding(dp(16), 0, dp(16), 0);
-        code.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
-        codeRow.addView(code, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        TextView apply = tx("OK", 14, 0xFF1B1226, true);
-        apply.setGravity(Gravity.CENTER);
-        apply.setBackground(solidTex(GREEN, dp(16)));
-        apply.setPadding(dp(20), dp(12), dp(20), dp(12));
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        alp.leftMargin = dp(10);
-        codeRow.addView(apply, alp);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.topMargin = dp(10);
-        c.addView(codeRow, clp);
-        apply.setOnClickListener(v -> {
-            if (code.getText().toString().trim().equalsIgnoreCase("grp")) {
-                if (myRole == 2) {
-                    audio.play("level");
-                    refreshAdmin();
-                    showOnly(scrAdmin);
-                } else {
-                    audio.play("hurt");
-                    toast("Нет доступа: панель только для админа (ник Grape)");
-                }
-            } else {
-                toast("Неверный код");
-            }
-        });
+        // Админ-панель — ТОЛЬКО для аккаунта Grape
+        if (myRole == 2 || (Net.myNick != null && Net.myNick.equalsIgnoreCase("Grape"))) {
+            c.addView(sectionLabel("\uD83D\uDEE1 \u0410\u0414\u041C\u0418\u041D"));
+            c.addView(actionRow(" \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u044C", v -> {
+                audio.play("level");
+                refreshAdmin();
+                showOnly(scrAdmin);
+            }));
+        }
 
         c.addView(sectionLabel("\uD83D\uDD04 ОБНОВЛЕНИЯ"));
         c.addView(actionRow("✨ Что нового в версии", v -> {
@@ -1468,7 +1453,7 @@ public class MainActivity extends Activity {
             card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> showBuyError()));
         }
 
-        TextView note = tx("Монеты зарабатываются в бою. Донат пока недоступен — но код разработчика открывает всё ;)", 11.5f, SUB, false);
+        TextView note = tx("Монеты зарабатываются в бою. поддержать игру можно через кнопку «Поддержать» ❤", 11.5f, SUB, false);
         note.setPadding(dp(6), dp(12), dp(6), 0);
         shopList.addView(note);
     }
@@ -1519,7 +1504,7 @@ public class MainActivity extends Activity {
     }
 
     void showBuyError() {
-        LinearLayout body = dialogBody("Покупка недоступна", "Оплата временно недоступна. Попробуй позже — или введи код разработчика в настройках ;)");
+        LinearLayout body = dialogBody("Покупка недоступна", "Оплата временно недоступна. Попробуй позже — или поддержи игру через «Поддержать» ❤");
         AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         d.show();
@@ -1617,8 +1602,11 @@ public class MainActivity extends Activity {
         profileNick = nick;
         profileColor = color;
         scrProfile.removeAllViews();
-        // === ВЫБОР АВАТАРКИ ===
+        // === ВЫБОР АВАТАРКИ (только свой профиль) ===
         try {
+            boolean ownProfile = (pid == Net.myId)
+                    || (Net.myNick != null && nick != null && nick.equalsIgnoreCase(Net.myNick));
+            if (ownProfile) {
             LinearLayout avRow = card();
             avRow.setOrientation(LinearLayout.VERTICAL);
             avRow.addView(tx(" \u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430", 13f, ACCENT, true));
@@ -1650,7 +1638,8 @@ public class MainActivity extends Activity {
             }
             avRow.addView(avGrid);
             scrProfile.addView(avRow);
-        } catch (Exception ignored) {}
+            }
+        } catch (Throwable ignored) {}
         scrProfile.setBackground(orbsBg());
         scrProfile.addView(header(nick));
         LinearLayout c = new LinearLayout(this);
@@ -2475,12 +2464,7 @@ public class MainActivity extends Activity {
             game.paused = false;
             showOnly(scrHud);
         }));
-        c.addView(menuBtn(" \u041A\u0438\u043D\u043E-\u0440\u0435\u0436\u0438\u043C: \u0441\u043A\u0440\u044B\u0442\u044C UI", 0x22FFFFFF, TXT, v -> {
-            audio.play("click");
-            cinemaMode = true;
-            showOnly(scrHud);
-            toast("UI \u0441\u043A\u0440\u044B\u0442 \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C: \u0442\u0430\u043F \u0432 \u043B\u0435\u0432\u044B\u0439 \u0432\u0435\u0440\u0445\u043D\u0438\u0439 \u0443\u0433\u043E\u043B");
-        }));
+
         c.addView(menuBtn("\uD83D\uDCBE  Сохранить игру", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             saveSlotDialog();
@@ -2757,6 +2741,10 @@ public class MainActivity extends Activity {
             hd[0] = d2;
             d2.show();
         }));
+        body.addView(menuBtn(" \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            pushUpdateAll();
+        }));
         body.addView(menuBtn(" \u0421\u043F\u0430\u0432\u043D: \u043C\u0435\u0434\u043B\u0435\u043D\u043D\u0435\u0435 (x0.7)", 0x22FFFFFF, TXT, v -> setConfig("spawn_mult", "0.7")));
         body.addView(menuBtn(" \u0421\u043F\u0430\u0432\u043D: \u043E\u0431\u044B\u0447\u043D\u043E (x1)", 0x22FFFFFF, TXT, v -> setConfig("spawn_mult", "1")));
         body.addView(menuBtn(" \u0421\u043F\u0430\u0432\u043D: \u0431\u044B\u0441\u0442\u0440\u0435\u0435 (x1.4)", 0x22FFFFFF, TXT, v -> setConfig("spawn_mult", "1.4")));
@@ -2769,6 +2757,25 @@ public class MainActivity extends Activity {
             if (ch instanceof LinearLayout) ch.setOnClickListener(v -> d.dismiss());
         }
         d.show();
+    }
+
+    void pushUpdateAll() {
+        new Thread(() -> {
+            try {
+                org.json.JSONArray rows = Net.query("SELECT version FROM versions ORDER BY created_at DESC LIMIT 1");
+                if (rows != null && rows.length() > 0) {
+                    final String ver = rows.getJSONObject(0).optString("version", "");
+                    if (!ver.isEmpty()) {
+                        Net.execute("UPDATE players SET target_version = ?", ver);
+                        runOnUiThread(() -> toast(" \u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 " + ver + " \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E \u0432\u0441\u0435\u043C!"));
+                        return;
+                    }
+                }
+                runOnUiThread(() -> toast(" \u0412\u0435\u0440\u0441\u0438\u0438 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u044B"));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast(" \u041E\u0448\u0438\u0431\u043A\u0430: " + e.getMessage()));
+            }
+        }).start();
     }
 
     void setConfig(final String key, final String val) {
@@ -3918,6 +3925,17 @@ public class MainActivity extends Activity {
         lp.leftMargin = dp(14);
         h.addView(t, lp);
         return h;
+    }
+
+    LinearLayout menuBtnSm(String text, int fill, int textColor, View.OnClickListener clk) {
+        LinearLayout w = menuBtn(text, fill, textColor, clk);
+        try {
+            TextView tv = (TextView) ((ViewGroup) w).getChildAt(0);
+            tv.setTextSize(12.5f);
+            tv.setPadding(dp(8), dp(8), dp(8), dp(8));
+            tv.setSingleLine(true);
+        } catch (Exception ignored) {}
+        return w;
     }
 
     LinearLayout menuBtn(String text, int fill, int textColor, View.OnClickListener clk) {

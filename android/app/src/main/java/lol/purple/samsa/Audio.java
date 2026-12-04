@@ -34,7 +34,7 @@ public class Audio {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
         pool = new SoundPool.Builder().setMaxStreams(8).setAudioAttributes(aa).build();
-        String[] names = {"shoot", "hit", "boom", "coin", "hurt", "levelup", "click", "death"};
+        String[] names = {"shoot", "shoot2", "shoot3", "shoot4", "hit", "boom", "coin", "hurt", "levelup", "click", "death"};
         for (String n : names) {
             try {
                 AssetFileDescriptor fd = ctx.getAssets().openFd("audio/" + n + ".wav");
@@ -45,12 +45,22 @@ public class Audio {
         if (sounds.containsKey("levelup")) sounds.put("level", sounds.get("levelup"));
     }
 
+    final java.util.Random sndRnd = new java.util.Random();
+
     public void play(String name) {
         if (!enabled) return;
-        Integer id = sounds.get(name);
+        String key = name;
+        float rate = 1f;
+        if (name.equals("shoot")) {
+            String[] variants = {"shoot", "shoot2", "shoot3", "shoot4"};
+            key = variants[sndRnd.nextInt(variants.length)];
+            rate = 0.86f + sndRnd.nextFloat() * 0.44f;
+        }
+        Integer id = sounds.get(key);
+        if (id == null) id = sounds.get(name);
         if (id != null && id != 0) {
             float v = 0.85f * sfxVol;
-            pool.play(id, v, v, 1, 0, 1f);
+            pool.play(id, v, v, 1, 0, rate);
         }
     }
 
