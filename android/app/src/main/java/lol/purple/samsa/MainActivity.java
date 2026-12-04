@@ -115,6 +115,10 @@ public class MainActivity extends Activity {
                                 long to = Long.parseLong(cc.optString("to_id", "0"));
                                 long from = Long.parseLong(cc.optString("from_id", "0"));
                                 long cid = Long.parseLong(cc.optString("id", "0"));
+                                if (prefs.channel().equals("stable") && state.equals("ringing") && to == Net.myId) {
+                                    CallManager.declineCall(cid);
+                                    continue;
+                                }
                                 if (state.equals("ringing") && to == Net.myId && from != Net.myId
                                         && !CallManager.active && !notifiedCalls.contains(cid)
                                         && (currentCallDlg == null || !currentCallDlg.isShowing())) {
@@ -157,6 +161,15 @@ public class MainActivity extends Activity {
             currentCallDlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             currentCallDlg.show();
             audio.play("level");
+        } catch (Exception ignored) {}
+    }
+
+    void applyOrientation() {
+        try {
+            boolean land = prefs.landscape() && prefs.channel().equals("pilot");
+            setRequestedOrientation(land
+                    ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         } catch (Exception ignored) {}
     }
 
@@ -317,6 +330,7 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) {}
         Notify.init(this);
+        applyOrientation();
         prefetchWhatsNew();
             getWindow().getDecorView().postDelayed(this::showWhatsNew, 1000);
         }
@@ -379,10 +393,10 @@ public class MainActivity extends Activity {
                 android.view.SurfaceHolder hh = gameView.getHolder();
                 if (menuMode && !menuBlurOn) {
                     menuBlurOn = true;
-                    hh.setFixedSize(750, 420);
+                    hh.setFixedSize(getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? 750 : 420, getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? 420 : 750);
                 } else if (!menuMode && menuBlurOn) {
                     menuBlurOn = false;
-                    hh.setFixedSize(Math.max(1280, gameView.getWidth()), Math.max(720, gameView.getHeight()));
+                    hh.setFixedSize(Math.max(getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? 1280 : 720, gameView.getWidth()), Math.max(getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ? 720 : 1280, gameView.getHeight()));
                 }
             } catch (Exception ignored) {}
         }
@@ -479,7 +493,7 @@ public class MainActivity extends Activity {
         logo.setOnClickListener(v -> onLogoTap(logo));
 
         c.addView(center("SAMSA SMASH", 26, TXT, true));
-        TextView sub = tx("Шедевр от GrapeScript", 14.5f, SUB, false);
+        TextView sub = tx("Powered by GrapeScript", 14.5f, SUB, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1320,6 +1334,43 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
 
+    void feedbackComposeDialog() {
+        LinearLayout body = dialogBody(" \u0424\u0438\u0434\u0431\u0435\u043A \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430\u043C",
+                "\u0411\u0430\u0433\u0438, \u0438\u0434\u0435\u0438, \u0434\u043E\u0440\u0430\u0431\u043E\u0442\u043A\u0438 \u2014 \u044F \u0432\u0438\u0436\u0443 \u0432\u0441\u0451");
+        final EditText in = new EditText(this);
+        in.setHint("\u043D\u0430\u043F\u0438\u0448\u0438 \u0447\u0442\u043E-\u043D\u0438\u0431\u0443\u0434\u044C\u2026");
+        in.setHintTextColor(0x55FFFFFF);
+        in.setTextColor(TXT);
+        in.setTextSize(13.5f);
+        in.setSingleLine(false);
+        in.setMaxLines(5);
+        in.setPadding(dp(14), dp(10), dp(14), dp(10));
+        in.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        body.addView(in, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView send = shopBtn(" \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C ", ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            final String txt = in.getText().toString().trim();
+            if (txt.isEmpty()) { toast("\u041D\u0430\u043F\u0438\u0448\u0438 \u0447\u0442\u043E-\u043D\u0438\u0431\u0443\u0434\u044C"); return; }
+            new Thread(() -> {
+                try {
+                    Net.sendFeedback(versionName(), txt);
+                    runOnUiThread(() -> toast("\u0421\u043F\u0430\u0441\u0438\u0431\u043E! \u0424\u0438\u0434\u0431\u0435\u043A \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D"));
+                } catch (Exception e) {
+                    runOnUiThread(() -> toast("\u041D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u043B\u043E\u0441\u044C \u2014 \u043D\u0435\u0442 \u0441\u0435\u0442\u0438"));
+                }
+            }).start();
+            in.setText("");
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(10);
+        body.addView(send, slp);
+        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        d.show();
+    }
+
     void buildSettings() {
         scrSettings.setBackground(orbsBg());
         LinearLayout head = header("\u2699 Настройки");
@@ -1450,7 +1501,18 @@ public class MainActivity extends Activity {
             audio.play("click");
             showWhatsNew();
         }));
-        c.addView(actionRow("\u2191 Проверить обновления", v -> checkUpdates(false)));
+        c.addView(actionRow(" \u0424\u0438\u0434\u0431\u0435\u043A \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430\u043C", v -> {
+            audio.play("click");
+            feedbackComposeDialog();
+        }));
+        if (prefs.channel().equals("pilot")) {
+            c.addView(actionRow((prefs.landscape() ? "\u2705 " : "\u26AA ") + "\u0410\u043B\u044C\u0431\u043E\u043C\u043D\u044B\u0439 \u0440\u0435\u0436\u0438\u043C (\u0431\u0435\u0442\u0430)", v -> {
+                audio.play("click");
+                prefs.setLandscape(!prefs.landscape());
+                recreate();
+            }));
+        }
+        c.addView(actionRow("\u2191 \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F", v -> checkUpdates(false)));
         c.addView(actionRow("\u267B Сбросить прогресс", v -> {
             prefs.reset();
             game.weapon = "fork";
@@ -1977,6 +2039,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hlp.leftMargin = dp(8);
         callRow.addView(hangB, hlp);
+        if (prefs.channel().equals("stable")) callRow.setVisibility(View.GONE);
         scrChat.addView(callRow);
         chatList = new LinearLayout(this);
         chatList.setOrientation(LinearLayout.VERTICAL);

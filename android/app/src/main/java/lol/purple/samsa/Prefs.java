@@ -99,6 +99,9 @@ public class Prefs {
         }
     }
 
+    public boolean landscape() { return sp.getBoolean("landscape", false); }
+    public void setLandscape(boolean v) { sp.edit().putBoolean("landscape", v).apply(); }
+
     public String channel() { return sp.getString("channel", "stable"); }
     public void setChannel(String v) { sp.edit().putString("channel", v).apply(); }
 
