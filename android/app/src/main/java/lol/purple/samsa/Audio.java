@@ -54,11 +54,42 @@ public class Audio {
         }
     }
 
+    // ---- потоковое радио: реальные треки из интернета, каждый запуск новый порядок ----
+    static final String[] RADIO = {
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Voltaic.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Inspired.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Electrodoodle.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Killers.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Babylon.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Decisions.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Volatile%20Reaction.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ossuary%206%20-%20Air.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Lento.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ready%20Aim%20Fire.mp3",
+    };
+    final java.util.ArrayList<Integer> radioOrder = new java.util.ArrayList<>();
+    int radioIdx = 0, radioFails = 0;
+    boolean streamMode = true, streamStarted = false;
+
     public void music(String name) {
+        if (name.isEmpty()) {
+            stopMusic();
+            return;
+        }
+        if (streamMode) {
+            if (!streamStarted) {
+                streamStarted = true;
+                for (int i = 0; i < RADIO.length; i++) radioOrder.add(i);
+                java.util.Collections.shuffle(radioOrder);
+            }
+            if (music == null) startStream();
+            return;
+        }
+        // локальный запасной трек, если интернет недоступен
         if (name.equals(musicName)) return;
         musicName = name;
         stopMusic();
-        if (!enabled || name.isEmpty()) return;
+        if (!enabled) return;
         try {
             music = new MediaPlayer();
             AssetFileDescriptor fd = ctx.getAssets().openFd("audio/music_" + name + ".wav");
@@ -69,6 +100,51 @@ public class Audio {
             music.start();
         } catch (Exception e) {
             music = null;
+        }
+    }
+
+    void startStream() {
+        if (!enabled || radioOrder.isEmpty()) return;
+        stopMusic();
+        int idx = radioOrder.get(radioIdx % radioOrder.size());
+        radioIdx++;
+        if (radioIdx % radioOrder.size() == 0) java.util.Collections.shuffle(radioOrder);
+        try {
+            final MediaPlayer mp = new MediaPlayer();
+            music = mp;
+            AudioAttributes aa = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
+            mp.setAudioAttributes(aa);
+            mp.setDataSource(RADIO[idx]);
+            mp.setVolume(0.3f * musVol, 0.3f * musVol);
+            mp.setOnPreparedListener(p -> {
+                radioFails = 0;
+                p.start();
+            });
+            mp.setOnCompletionListener(p -> startStream());
+            mp.setOnErrorListener((p, what, extra) -> {
+                radioFails++;
+                if (radioFails >= 3) {
+                    streamMode = false;
+                    musicName = "";
+                    music("menu");
+                } else {
+                    startStream();
+                }
+                return true;
+            });
+            mp.prepareAsync();
+        } catch (Exception e) {
+            radioFails++;
+            if (radioFails >= 3) {
+                streamMode = false;
+                musicName = "";
+                music("menu");
+            } else {
+                startStream();
+            }
         }
     }
 

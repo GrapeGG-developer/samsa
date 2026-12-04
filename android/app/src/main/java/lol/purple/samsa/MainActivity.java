@@ -113,6 +113,9 @@ public class MainActivity extends Activity {
             @Override public void onWave(final int wave) {
                 runOnUiThread(() -> showBanner(wave % 5 == 0 ? "\u26A0 \u0412\u043E\u043B\u043D\u0430 " + wave + " \u2014 \u0421\u0410\u041C\u0421\u0410-\u0411\u041E\u0421\u0421!" : "\u0412\u043E\u043B\u043D\u0430 " + wave + " \u00B7 \u0431\u043E\u043D\u0443\u0441 \u0437\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u043D\u0443\u044E"));
             }
+            @Override public void onWaveCleared(final int wave) {
+                runOnUiThread(() -> showBanner("\u2705 \u0412\u043E\u043B\u043D\u0430 " + wave + " \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430! \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u043F\u0440\u0438\u0431\u044B\u043B \u00B7 \u0431\u043E\u043D\u0443\u0441 \u043C\u043E\u043D\u0435\u0442"));
+            }
             @Override public void onHurt() {
                 runOnUiThread(() -> {
                     if (prefs.vibra()) {
@@ -131,7 +134,7 @@ public class MainActivity extends Activity {
 
         Net.init(this);
         new Thread(() -> {
-            try { Net.registerSync(this); } catch (Exception ignored) {}
+            try { Net.registerSync(this); Net.refreshFromServer(); } catch (Exception ignored) {}
         }).start();
         new Thread(() -> {
             while (true) {
@@ -467,22 +470,28 @@ public class MainActivity extends Activity {
     }
 
     void buildLevel() {
-        scrLevel.setBackground(orbsBg());
+        // прокачка вылезает ОСТРОВКОМ в центре — игра остаётся видна
+        scrLevel.setBackground(dimBg());
+        scrLevel.setGravity(Gravity.CENTER);
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        c.setPadding(dp(22), dp(56), dp(22), dp(30));
-        scrLevel.addView(c, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        c.addView(center("НОВЫЙ УРОВЕНЬ!", 27, GOLD, true));
-        TextView sub = tx("Выбери улучшение", 13.5f, SUB, false);
+        c.setPadding(dp(18), dp(16), dp(18), dp(16));
+        GradientDrawable isl = new GradientDrawable();
+        isl.setColors(new int[]{0xF2221733, 0xF2181028});
+        isl.setCornerRadius(dp(26));
+        isl.setStroke(dp(1), 0x55C86BFF);
+        c.setBackground(isl);
+        scrLevel.addView(c, new LinearLayout.LayoutParams(dp(330), ViewGroup.LayoutParams.WRAP_CONTENT));
+        c.addView(center("\u2B06 \u041D\u041E\u0412\u042B\u0419 \u0423\u0420\u041E\u0412\u0415\u041D\u042C!", 19, GOLD, true));
+        TextView sub = tx("\u0412\u044B\u0431\u0435\u0440\u0438 \u0443\u043B\u0443\u0447\u0448\u0435\u043D\u0438\u0435", 12.5f, SUB, false);
         sub.setGravity(Gravity.CENTER);
         c.addView(sub);
         levelCards = new LinearLayout(this);
         levelCards.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(22);
+        lp.topMargin = dp(12);
         c.addView(levelCards, lp);
     }
 
@@ -640,6 +649,72 @@ public class MainActivity extends Activity {
             p.setShader(rg);
             cv.drawCircle(48, 48, 32, p);
             p.setShader(null);
+        } else if (kind.equals("bolt")) {
+            p.setColor(0xFFF3C449);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(54, 14); d.lineTo(30, 52); d.lineTo(46, 52); d.lineTo(40, 82); d.lineTo(66, 42); d.lineTo(50, 42); d.close();
+            cv.drawPath(d, p);
+        } else if (kind.equals("boot")) {
+            p.setColor(0xFFB08D3F);
+            cv.drawRoundRect(30, 18, 52, 62, 8, 8, p);
+            cv.drawRoundRect(30, 54, 78, 80, 10, 10, p);
+            p.setColor(0xFF6E4B2F);
+            cv.drawRoundRect(30, 70, 78, 80, 8, 8, p);
+        } else if (kind.equals("fang")) {
+            p.setColor(0xFFE8E4F0);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(24, 22); d.lineTo(44, 74); d.lineTo(52, 30); d.close();
+            cv.drawPath(d, p);
+            android.graphics.Path d2 = new android.graphics.Path();
+            d2.moveTo(72, 22); d2.lineTo(52, 74); d2.lineTo(44, 30); d2.close();
+            cv.drawPath(d2, p);
+            p.setColor(0xFFE74C3C);
+            cv.drawCircle(48, 82, 6, p);
+        } else if (kind.equals("spiral")) {
+            p.setColor(0xFF4BC8FF);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(9);
+            cv.drawArc(new android.graphics.RectF(22, 18, 74, 78), 150, 240, false, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor(0xFF4BC8FF);
+            cv.drawRoundRect(18, 62, 34, 82, 5, 5, p);
+            cv.drawRoundRect(62, 62, 78, 82, 5, 5, p);
+        } else if (kind.equals("shield")) {
+            p.setColor(0xFF4BC8FF);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(48, 14); d.lineTo(78, 26); d.lineTo(74, 56); d.lineTo(48, 82); d.lineTo(22, 56); d.lineTo(18, 26); d.close();
+            cv.drawPath(d, p);
+            p.setColor(0xFF8FEAFF);
+            android.graphics.Path d2 = new android.graphics.Path();
+            d2.moveTo(48, 14); d2.lineTo(78, 26); d2.lineTo(74, 56); d2.lineTo(48, 82); d2.close();
+            cv.drawPath(d2, p);
+        } else if (kind.equals("ball")) {
+            p.setColor(0xFF3A2E52);
+            cv.drawCircle(48, 50, 26, p);
+            p.setColor(0xFF8E6FD8);
+            cv.drawCircle(42, 44, 10, p);
+            p.setColor(0xFFC86BFF);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(5);
+            cv.drawCircle(48, 50, 33, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+        } else if (kind.equals("book")) {
+            p.setColor(0xFFB44CFF);
+            cv.drawRoundRect(22, 20, 74, 78, 6, 6, p);
+            p.setColor(0xFF7A2BE0);
+            cv.drawRoundRect(22, 20, 34, 78, 6, 6, p);
+            p.setColor(0xFFF3C449);
+            cv.drawRoundRect(42, 34, 66, 40, 3, 3, p);
+            cv.drawRoundRect(42, 50, 60, 55, 3, 3, p);
+        } else if (kind.equals("phoenix")) {
+            p.setColor(0xFFFF6B7A);
+            cv.drawCircle(38, 40, 15, p);
+            cv.drawCircle(58, 40, 15, p);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(24, 47); d.lineTo(72, 47); d.lineTo(48, 74); d.close();
+            cv.drawPath(d, p);
+            p.setColor(0xFFF3C449);
+            cv.drawCircle(48, 24, 6, p);
         } else if (kind.startsWith("theme")) {
             int[] cols = {0xFFC86BFF, 0xFF3FA9FF, 0xFFF3C449, 0xFF2ECC71};
             if (kind.equals("theme-sunset")) cols = new int[]{0xFFFFB347, 0xFFFF5E62, 0xFFB84A39, 0xFF7A2E2E};
@@ -984,6 +1059,7 @@ public class MainActivity extends Activity {
                             toast("Ник Grape уже активирован");
                         } else {
                             Net.myNick = nk2;
+                            Net.persist();
                             audio.play("level");
                             if (res.equals("3")) {
                                 myRole = 2;
@@ -1612,22 +1688,54 @@ public class MainActivity extends Activity {
         levelCards.removeAllViews();
         for (final Integer id : offers) {
             LinearLayout card = card();
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.addView(tx(Game.upgName(id), 15, GOLD, true));
-            TextView d = tx(Game.upgDesc(id), 12.5f, SUB, false);
-            d.setPadding(0, dp(4), 0, 0);
-            card.addView(d);
-            card.setOnClickListener(v -> {
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(itemIcon(upgIcon(id)));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(36), dp(36));
+            ilp.rightMargin = dp(11);
+            card.addView(iv, ilp);
+            LinearLayout txt = new LinearLayout(this);
+            txt.setOrientation(LinearLayout.VERTICAL);
+            txt.addView(tx(Game.upgName(id), 13.5f, GOLD, true));
+            TextView d = tx(Game.upgDesc(id), 11f, SUB, false);
+            d.setPadding(0, dp(2), 0, 0);
+            txt.addView(d);
+            card.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            card.addView(shopBtn("\u0412\u044B\u0431\u0440\u0430\u0442\u044C", ACCENT, 0xFF1B1226, v -> {
                 audio.play("click");
                 game.applyUpgrade(id);
                 showOnly(scrHud);
-            });
+            }));
             levelCards.addView(card);
             card.setAlpha(0f);
-            card.setTranslationY(dp(26));
-            card.animate().alpha(1f).translationY(0f).setStartDelay((levelCards.getChildCount() - 1) * 90L).setDuration(300).start();
+            card.setTranslationY(dp(22));
+            card.animate().alpha(1f).translationY(0f).setStartDelay((levelCards.getChildCount() - 1) * 80L).setDuration(260).start();
         }
         showOnly(scrLevel);
+    }
+
+    String upgIcon(int id) {
+        switch (id) {
+            case 0: return "sword";
+            case 1: return "bolt";
+            case 2: return "heart";
+            case 3: return "potion";
+            case 4: return "boot";
+            case 5: return "star";
+            case 6: return "gem";
+            case 7: return "fang";
+            case 8: return "spiral";
+            case 9: return "bolt";
+            case 10: return "shield";
+            case 11: return "gem";
+            case 12: return "ball";
+            case 13: return "bolt";
+            case 14: return "coin";
+            case 15: return "book";
+            case 16: return "phoenix";
+            default: return "shield";
+        }
     }
 
     void showDeath() {
@@ -1656,7 +1764,9 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             if (scrHud.getVisibility() == View.VISIBLE) {
-                hudWave.setText("Волна " + game.wave);
+                hudWave.setText(game.waveActive
+                        ? "Волна " + game.wave + " \u00B7 \u0432рагов: " + Math.max(0, game.waveQuota - game.spawned + game.samsas.size())
+                        : "\u041F\u0435\u0440\u0435\u0440\u044B\u0432 \u00B7 " + Math.max(0, (int) Math.ceil(14 - game.waveT)) + " \u0441");
                 if (merchantBtn != null) {
                     boolean showM = game.merchant != null && game.running && !game.paused && !game.dead;
                     merchantBtn.setVisibility(showM ? View.VISIBLE : View.GONE);

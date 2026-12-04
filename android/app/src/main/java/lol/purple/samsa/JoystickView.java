@@ -129,12 +129,20 @@ public class JoystickView extends View {
         if (Math.abs(tInZ) < dz) tInZ = 0;
         if (Math.abs(tAimX) < dz) tAimX = 0;
         if (Math.abs(tAimZ) < dz) tAimZ = 0;
-        // сглаживание — без рывков
-        float k = 0.42f;
-        smInX += (clamp(tInX) - smInX) * k;
-        smInZ += (clamp(tInZ) - smInZ) * k;
-        smAimX += (clamp(tAimX) - smAimX) * k;
-        smAimZ += (clamp(tAimZ) - smAimZ) * k;
+        // сглаживание при касании; БЕЗ касания — полный сброс (анти-дрейф)
+        float k = 0.5f;
+        if (lAct) {
+            smInX += (clamp(tInX) - smInX) * k;
+            smInZ += (clamp(tInZ) - smInZ) * k;
+        } else {
+            smInX = 0; smInZ = 0;
+        }
+        if (rAct) {
+            smAimX += (clamp(tAimX) - smAimX) * k;
+            smAimZ += (clamp(tAimZ) - smAimZ) * k;
+        } else {
+            smAimX = 0; smAimZ = 0;
+        }
         game.inX = smInX;
         game.inZ = smInZ;
         game.aimX = smAimX;

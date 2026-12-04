@@ -198,8 +198,26 @@ public class Net {
     public static synchronized void saveProfile(String nick, int color) throws Exception {
         myNick = nick;
         myColor = color;
-        if (prefs != null) prefs.edit().putString("my_nick", nick).putInt("my_color", color).apply();
+        persist();
         execute("UPDATE players SET nickname = ?, avatar_color = ? WHERE id = ?", nick, color, myId);
+    }
+
+    /** Сохранить локально id/ник/цвет — чтобы аккаунт НЕ терялся. */
+    public static void persist() {
+        if (prefs != null) prefs.edit().putLong("my_id", myId).putString("my_nick", myNick).putInt("my_color", myColor).apply();
+    }
+
+    /** Подтянуть актуальный ник с сервера и закрепить локально. */
+    public static void refreshFromServer() {
+        try {
+            JSONArray rows = query("SELECT id, nickname, avatar_color FROM players WHERE id = ?", myId);
+            if (rows.length() > 0) {
+                JSONObject o = rows.getJSONObject(0);
+                myNick = o.optString("nickname", myNick);
+                try { myColor = Integer.parseInt(o.optString("avatar_color", "0")); } catch (Exception ignored) {}
+                persist();
+            }
+        } catch (Exception ignored) {}
     }
 
     // ---------- админ-панель / роли / рассылка ----------

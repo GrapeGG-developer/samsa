@@ -5,12 +5,13 @@ import java.util.List;
 import java.util.Random;
 
 public class Game {
-    public static final float ARENA_R = 16.5f;
+    public static final float ARENA_R = 21.5f;
 
     public interface Listener {
         void onLevelUp(List<Integer> offers);
         void onDeath();
         void onWave(int wave);
+        void onWaveCleared(int wave);
         void onHurt();
         void onSound(String name);
     }
@@ -36,6 +37,10 @@ public class Game {
     public float crit = 0.06f, critMul = 2.1f, lifesteal = 0, magnet = 2.6f;
     public float shockCdMax = 7f, shockCd = 0, shockR = 3.2f, shockDmg = 22;
     public float hpRegen = 0;
+    public float armor = 0, coinMul = 1, xpMul = 1;
+    public int revive = 0;
+    public boolean waveActive = true;
+    public int waveQuota = 7, spawned = 0;
 
     // прогресс боя
     public int level = 1, xp = 0, xpNeed = 14;
@@ -146,6 +151,12 @@ public class Game {
 
     public synchronized void start(int map) {
         mapId = map;
+        inX = inZ = aimX = aimZ = 0;
+        waveActive = true;
+        waveQuota = 7;
+        spawned = 0;
+        merchant = null;
+        armor = 0; coinMul = 1; xpMul = 1; revive = 0;
         samsas.clear();
         coins.clear();
         parts.clear();
@@ -267,26 +278,40 @@ public class Game {
 
         shockCd -= dt;
 
-        // волны
-        waveT += dt;
-        spawnT -= dt;
-        float interval = Math.max(0.22f, 1.32f - wave * 0.085f);
-        if (spawnT <= 0) {
-            spawnT = interval;
-            spawn();
-            if (wave >= 2 && rnd.nextFloat() < 0.55f) spawn();
-            if (wave >= 5) spawn();
-            if (wave >= 8) spawn();
-            if (wave >= 12) spawn();
-        }
-        if (waveT > 24) {
-            waveT = 0;
-            wave++;
-            runCoins += 12 + wave * 3;
-            setMap((wave - 1) % 3); // карта меняется с каждой волной
-            spawnMerchant();
-            if (listener != null) listener.onWave(wave);
-            if (wave % 5 == 0) spawnBoss();
+        // волны: убил всех врагов — волна пройдена; дальше перерыв с торговцем
+        if (waveActive) {
+            spawnT -= dt;
+            float interval = Math.max(0.35f, 1.55f - wave * 0.07f);
+            if (spawnT <= 0 && spawned < waveQuota) {
+                spawnT = interval;
+                int n = 1;
+                if (wave >= 3 && rnd.nextFloat() < 0.5f) n++;
+                if (wave >= 7) n++;
+                for (int k = 0; k < n && spawned < waveQuota; k++) {
+                    spawn();
+                    spawned++;
+                }
+            }
+            if (spawned >= waveQuota && samsas.isEmpty() && !dead) {
+                waveActive = false;
+                waveT = 0;
+                runCoins += 12 + wave * 3;
+                spawnMerchant();
+                if (listener != null) listener.onWaveCleared(wave);
+            }
+        } else {
+            waveT += dt;
+            if (waveT > 14) {
+                waveT = 0;
+                wave++;
+                setMap((wave - 1) % 3);
+                merchant = null;
+                waveQuota = (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
+                spawned = 0;
+                waveActive = true;
+                if (wave % 5 == 0) spawnBoss();
+                if (listener != null) listener.onWave(wave);
+            }
         }
 
         // самсы бегут к игроку
@@ -354,7 +379,7 @@ public class Game {
                     float ddx = px - sm.x, ddz = pz - sm.z;
                     float dd2 = (float) Math.sqrt(ddx * ddx + ddz * ddz);
                     if (dd2 < sm.rad + 1.5f) {
-                        float dmgIn = 7 + wave * 0.75f;
+                        float dmgIn = (7 + wave * 0.75f) * (1 - armor);
                         hp -= dmgIn;
                         shake = 0.55f;
                         burst((px + sm.x) / 2, 1.25f, (pz + sm.z) / 2, 7, 1f, 0.55f, 0.25f);
@@ -363,11 +388,19 @@ public class Game {
                             listener.onSound("hurt");
                         }
                         if (hp <= 0) {
-                            hp = 0;
-                            dead = true;
-                            running = false;
-                            if (listener != null) listener.onDeath();
-                            return;
+                            if (revive > 0) {
+                                revive--;
+                                hp = hpMax * 0.3f;
+                                shake = 1.1f;
+                                burst(px, 1.2f, pz, 26, 1f, 0.85f, 0.35f);
+                                if (listener != null) listener.onSound("level");
+                            } else {
+                                hp = 0;
+                                dead = true;
+                                running = false;
+                                if (listener != null) listener.onDeath();
+                                return;
+                            }
                         }
                     }
                 }
@@ -400,7 +433,7 @@ public class Game {
                     float ddx = pp.x - px, ddz = pp.z - pz;
                     if (ddx * ddx + ddz * ddz < 49f) { teamMul = 120; break; }
                 }
-                runCoins += cn.value * teamMul / 100;
+                runCoins += Math.round(cn.value * teamMul / 100f * coinMul);
                 if (listener != null) listener.onSound("coin");
             }
         }
@@ -586,7 +619,7 @@ public class Game {
     }
 
     void gainXp(int v) {
-        xp += v;
+        xp += Math.round(v * xpMul);
         if (xp >= xpNeed && !dead) {
             xp -= xpNeed;
             level++;
@@ -601,7 +634,7 @@ public class Game {
 
     public synchronized List<Integer> offers() {
         List<Integer> all = new ArrayList<>();
-        for (int i = 0; i <= 9; i++) all.add(i);
+        for (int i = 0; i <= 17; i++) all.add(i);
         List<Integer> out = new ArrayList<>();
         while (out.size() < 3 && !all.isEmpty()) {
             out.add(all.remove(rnd.nextInt(all.size())));
@@ -621,6 +654,14 @@ public class Game {
             case 7: return "Вампиризм";
             case 8: return "Магнит для монет";
             case 9: return "Ударная волна+";
+            case 10: return "Броня теста";
+            case 11: return "Смертельный крит";
+            case 12: return "Тяжёлые снаряды";
+            case 13: return "Быстрый шок";
+            case 14: return "Пиратский флаг";
+            case 15: return "Жажда знаний";
+            case 16: return "Второе дыхание";
+            case 17: return "Мастер выживания";
             default: return "Улучшение";
         }
     }
@@ -637,6 +678,14 @@ public class Game {
             case 7: return "Вампиризм +2.5%";
             case 8: return "Радиус магнита +1.5";
             case 9: return "Шок-волна: радиус +25%, урон +20%";
+            case 10: return "Входящий урон -8%";
+            case 11: return "Сила крита +0.45 и шанс +3%";
+            case 12: return "Урон +15% и сила крита +0.25";
+            case 13: return "Шок: откат -25%, радиус +10%";
+            case 14: return "Монеты +15%";
+            case 15: return "Опыт +20%";
+            case 16: return "Одно воскрешение за бой (+30% HP)";
+            case 17: return "Здоровье +12% и регенерация +0.3";
             default: return "";
         }
     }
@@ -653,6 +702,14 @@ public class Game {
             case 7: lifesteal += 0.025f; break;
             case 8: magnet += 1.5f; break;
             case 9: shockR *= 1.25f; shockDmg *= 1.2f; shockCdMax *= 0.85f; break;
+            case 10: armor = Math.min(0.45f, armor + 0.08f); break;
+            case 11: critMul += 0.45f; crit += 0.03f; break;
+            case 12: dmgMul *= 1.15f; critMul += 0.25f; break;
+            case 13: shockCdMax *= 0.75f; shockR *= 1.1f; break;
+            case 14: coinMul *= 1.15f; break;
+            case 15: xpMul *= 1.2f; break;
+            case 16: revive++; break;
+            case 17: hpMax *= 1.12f; hpRegen += 0.3f; break;
         }
         paused = false;
     }
