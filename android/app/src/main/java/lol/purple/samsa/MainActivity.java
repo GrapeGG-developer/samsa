@@ -318,6 +318,7 @@ public class MainActivity extends Activity {
         c.addView(menuBtn("\uD83D\uDED2  Магазин", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshShop();
+            refreshCoinsLabels();
             showOnly(scrShop);
         }));
         c.addView(menuBtn("\uD83D\uDC65  Игроки", 0x22FFFFFF, TXT, v -> {
@@ -379,7 +380,7 @@ public class MainActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout wavePill = new LinearLayout(this);
-        wavePill.setBackground(pill(0x33FFFFFF, dp(999)));
+        wavePill.setBackground(pill(0xB320162F, dp(999)));
         wavePill.setPadding(dp(14), dp(7), dp(14), dp(7));
         hudWave = tx("Волна 1", 14.5f, GOLD, true);
         wavePill.addView(hudWave);
@@ -392,7 +393,7 @@ public class MainActivity extends Activity {
         top.addView(mpChip, mcp);
         top.addView(new LinearLayout(this), new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout coinPill = new LinearLayout(this);
-        coinPill.setBackground(pill(0x2EFFD25E, dp(999)));
+        coinPill.setBackground(pill(0xB34A3410, dp(999)));
         coinPill.setPadding(dp(14), dp(7), dp(14), dp(7));
         hudCoins = tx("\u2666 0", 14.5f, GOLD, true);
         coinPill.addView(hudCoins);
@@ -411,11 +412,11 @@ public class MainActivity extends Activity {
         LinearLayout hpCard = new LinearLayout(this);
         hpCard.setOrientation(LinearLayout.HORIZONTAL);
         hpCard.setGravity(Gravity.CENTER_VERTICAL);
-        hpCard.setBackground(pill(0x2BFFFFFF, dp(20)));
+        hpCard.setBackground(pill(0xC2221733, dp(20)));
         hpCard.setPadding(dp(12), dp(8), dp(12), dp(8));
         hpCard.addView(tx("\u2764", 13, 0xFFFF6B7A, true));
         FrameLayout hpBar = new FrameLayout(this);
-        hpBar.setBackground(pill(0x40FFFFFF, dp(999)));
+        hpBar.setBackground(pill(0x8C2A1D3F, dp(999)));
         hpFill = new View(this);
         android.graphics.drawable.GradientDrawable hpGrad = new android.graphics.drawable.GradientDrawable();
         hpGrad.setColors(new int[]{0xFFFF8A93, 0xFFFF4D5E});
@@ -437,7 +438,7 @@ public class MainActivity extends Activity {
         hudXp = tx("Ур. 1", 11.5f, ACCENT, true);
         xpRow.addView(hudXp);
         FrameLayout xpBar = new FrameLayout(this);
-        xpBar.setBackground(pill(0x33FFFFFF, dp(999)));
+        xpBar.setBackground(pill(0x8C241A36, dp(999)));
         xpFill = new View(this);
         android.graphics.drawable.GradientDrawable xpGrad = new android.graphics.drawable.GradientDrawable();
         xpGrad.setColors(new int[]{0xFFB44CFF, 0xFF7A2BE0});
@@ -456,7 +457,7 @@ public class MainActivity extends Activity {
         LinearLayout wpPill = new LinearLayout(this);
         wpPill.setOrientation(LinearLayout.HORIZONTAL);
         wpPill.setGravity(Gravity.CENTER_VERTICAL);
-        wpPill.setBackground(pill(0x22FFFFFF, dp(999)));
+        wpPill.setBackground(pill(0xB320162F, dp(999)));
         wpPill.setPadding(dp(13), dp(6), dp(13), dp(6));
         hudWeapon = tx("Вилка · Классика", 11.5f, SUB, true);
         wpPill.addView(hudWeapon);
@@ -518,10 +519,24 @@ public class MainActivity extends Activity {
         LinearLayout shopTop = new LinearLayout(this);
         shopTop.setOrientation(LinearLayout.HORIZONTAL);
         shopTop.setGravity(Gravity.CENTER_VERTICAL);
-        shopTop.setPadding(dp(24), 0, dp(24), dp(6));
-        shopCoins = tx("С-коины: " + prefs.coins(), 13.5f, GOLD, true);
-        shopTop.addView(shopCoins);
-        scrShop.addView(shopTop);
+        shopTop.setPadding(dp(20), dp(12), dp(20), dp(12));
+        GradientDrawable balBg = new GradientDrawable();
+        balBg.setColors(new int[]{0xC2241A38, 0xB32A1D44});
+        balBg.setCornerRadius(dp(18));
+        balBg.setStroke(dp(1), 0x55C86BFF);
+        shopTop.setBackground(balBg);
+        LinearLayout.LayoutParams balLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        balLp.leftMargin = dp(18);
+        balLp.rightMargin = dp(18);
+        balLp.bottomMargin = dp(10);
+        TextView balIcon = tx("\u25C6", 18f, GOLD, true);
+        shopTop.addView(balIcon);
+        shopCoins = tx("  Баланс: " + prefs.coins() + " С-коинов", 15.5f, GOLD, true);
+        shopTop.addView(shopCoins, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView balTag = tx("\u2726 магазин", 11f, 0xFFB9A8D9, true);
+        shopTop.addView(balTag);
+        scrShop.addView(shopTop, balLp);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         shopList = new LinearLayout(this);
@@ -1287,7 +1302,6 @@ public class MainActivity extends Activity {
         public void run() {
             if (scrHud.getVisibility() == View.VISIBLE) {
                 hudWave.setText("Волна " + game.wave);
-                hudCoins.setText("\uD83E\uDD5F " + game.runCoins);
                 hudXp.setText("Ур. " + game.level);
                 hudLevel.setText((int) game.xp + "/" + (int) game.xpNeed);
                 String cs2 = "\u2666 " + game.runCoins;
@@ -1988,8 +2002,25 @@ public class MainActivity extends Activity {
     }
 
     void refreshCoinsLabels() {
-        if (menuCoins != null) menuCoins.setText("С-коины: " + prefs.coins());
-        if (shopCoins != null) shopCoins.setText("С-коины: " + prefs.coins());
+        int c = prefs.coins();
+        if (menuCoins != null) {
+            String s = "\u25C6  С-коины: " + c;
+            if (!s.equals(menuCoins.getText().toString())) {
+                menuCoins.setText(s);
+                menuCoins.setScaleX(1.16f);
+                menuCoins.setScaleY(1.16f);
+                menuCoins.animate().scaleX(1f).scaleY(1f).setDuration(170).start();
+            }
+        }
+        if (shopCoins != null) {
+            String s = "\u25C6  Баланс: " + c + " С-коинов";
+            if (!s.equals(shopCoins.getText().toString())) {
+                shopCoins.setText(s);
+                shopCoins.setScaleX(1.12f);
+                shopCoins.setScaleY(1.12f);
+                shopCoins.animate().scaleX(1f).scaleY(1f).setDuration(170).start();
+            }
+        }
     }
 
     void handleRollout(String tv) {
@@ -2008,6 +2039,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.1.0.0", "Персонаж — настоящая 3D-модель волшебника: колпак, плащ, пояс, цельная и не рассыпается"},
+            {"1.1.0.0", "Самса переработана: плотный румяный пирожок с загнутыми уголками, без лишних частей"},
+            {"1.1.0.0", "Баланс С-коинов больше не дёргается и показан крупной плашкой в магазине"},
+            {"1.1.0.0", "Новый живой glass-интерфейс: тёмные стеклянные панели, анимации фона и кнопок"},
             {"1.0.3.0", "Персонаж — волшебник: синий колпак, светящиеся глаза, плащ и пояс с пряжкой"},
             {"1.0.3.0", "Самса как настоящая: румяная, приплюснутая, с загнутыми уголками теста"},
             {"1.0.2.0", "Новая самса: настоящая треугольная, с ручками и ножками"},
@@ -2074,6 +2109,10 @@ public class MainActivity extends Activity {
                         if (updatePill != null) {
                             updatePill.setText("⬆ Доступно обновление " + fVer + "!");
                             updatePill.setVisibility(View.VISIBLE);
+                            updatePill.setAlpha(0.8f);
+                            updatePill.animate().alpha(1f).setDuration(750)
+                                    .setRepeatCount(android.animation.ValueAnimator.INFINITE)
+                                    .setRepeatMode(android.animation.ValueAnimator.REVERSE).start();
                         }
                         if (!silent) showUpdateDialog(fVer, fNotes, fUrl);
                     });
@@ -2100,6 +2139,10 @@ public class MainActivity extends Activity {
                             if (updatePill != null) {
                                 updatePill.setText("⬆ Доступно обновление " + fVer + "!");
                                 updatePill.setVisibility(View.VISIBLE);
+                            updatePill.setAlpha(0.8f);
+                            updatePill.animate().alpha(1f).setDuration(750)
+                                    .setRepeatCount(android.animation.ValueAnimator.INFINITE)
+                                    .setRepeatMode(android.animation.ValueAnimator.REVERSE).start();
                             }
                             if (!silent) showUpdateDialog(fVer, "Улучшения и исправления", fUrl);
                         });
@@ -2530,7 +2573,11 @@ public class MainActivity extends Activity {
     LinearLayout menuBtn(String text, int fill, int textColor, View.OnClickListener clk) {
         TextView b = tx(text, 16, textColor, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(solid(fill, dp(19)));
+        GradientDrawable mg = new GradientDrawable();
+        mg.setColors(new int[]{0xC2251B3D, 0xD91A1130});
+        mg.setCornerRadius(dp(19));
+        mg.setStroke(dp(1), (fill & 0x00FFFFFF) | 0x33000000);
+        b.setBackground(mg);
         b.setPadding(dp(22), dp(15), dp(22), dp(15));
         b.setOnClickListener(clk);
         pressFx(b);
@@ -2551,9 +2598,9 @@ public class MainActivity extends Activity {
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setPadding(dp(15), dp(14), dp(15), dp(14));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColors(new int[]{0x22FFFFFF, 0x12FFFFFF});
+        bg.setColors(new int[]{0xC2201634, 0xD9180F28});
         bg.setCornerRadius(dp(20));
-        bg.setStroke(dp(1), 0x2EFFFFFF);
+        bg.setStroke(dp(1), 0x33FFFFFF);
         l.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2567,9 +2614,9 @@ public class MainActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(24), dp(22), dp(24), dp(12));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF211830);
+        bg.setColor(0xFF150D22);
         bg.setCornerRadius(dp(24));
-        bg.setStroke(dp(1), 0x33FFFFFF);
+        bg.setStroke(dp(1), 0x2EC86BFF);
         body.setBackground(bg);
         View strip = new View(this);
         GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
@@ -2631,9 +2678,9 @@ public class MainActivity extends Activity {
         s.setLetterSpacing(0.12f);
         s.setPadding(dp(12), dp(6), dp(12), dp(6));
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x1EFFFFFF);
+        g.setColor(0x5914101E);
         g.setCornerRadius(dp(12));
-        g.setStroke(dp(1), 0x33C86BFF);
+        g.setStroke(dp(1), 0x44C86BFF);
         s.setBackground(g);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2649,6 +2696,7 @@ public class MainActivity extends Activity {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{c1, c2});
         g.setCornerRadius(dp(19));
         b.setBackground(g);
+        liveGradient(g, c1, c2);
         b.setPadding(dp(22), dp(15), dp(22), dp(15));
         b.setOnClickListener(clk);
         pressFx(b);
@@ -2699,11 +2747,48 @@ public class MainActivity extends Activity {
         return d;
     }
 
+    static final java.util.ArrayList<GradientDrawable> liveBgs = new java.util.ArrayList<>();
+    static android.animation.ValueAnimator liveAnim;
+
     GradientDrawable orbsBg() {
-        GradientDrawable d = new GradientDrawable();
-        d.setColors(new int[]{BG1, BG2, BG1});
+        final GradientDrawable d = new GradientDrawable();
+        d.setColors(new int[]{0xFF120C1E, 0xFF1C1230, 0xFF120C1E});
         d.setOrientation(GradientDrawable.Orientation.TL_BR);
+        synchronized (liveBgs) { liveBgs.add(d); }
+        if (liveAnim == null) {
+            liveAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            liveAnim.setDuration(11000);
+            liveAnim.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            liveAnim.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            final android.animation.ArgbEvaluator ev = new android.animation.ArgbEvaluator();
+            liveAnim.addUpdateListener(a -> {
+                float t2 = (float) a.getAnimatedValue();
+                int[] a1 = {0xFF120C1E, 0xFF1C1230, 0xFF120C1E};
+                int[] a2 = {0xFF180F2B, 0xFF261948, 0xFF180F2B};
+                int[] mix = new int[3];
+                for (int k = 0; k < 3; k++) mix[k] = (Integer) ev.evaluate(t2, a1[k], a2[k]);
+                synchronized (liveBgs) {
+                    for (GradientDrawable g : liveBgs) g.setColors(mix);
+                }
+            });
+            liveAnim.start();
+        }
         return d;
+    }
+
+    void liveGradient(final GradientDrawable g, final int c1, final int c2) {
+        android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        an.setDuration(2600);
+        an.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        an.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        final android.animation.ArgbEvaluator ev = new android.animation.ArgbEvaluator();
+        an.addUpdateListener(a -> {
+            float t2 = ((float) a.getAnimatedValue()) * 0.32f;
+            int l1 = (Integer) ev.evaluate(t2, c1, 0xFFFFFFFF);
+            int l2 = (Integer) ev.evaluate(t2, c2, 0xFFFFFFFF);
+            g.setColors(new int[]{l1, l2});
+        });
+        an.start();
     }
 
     GradientDrawable dimBg() {
