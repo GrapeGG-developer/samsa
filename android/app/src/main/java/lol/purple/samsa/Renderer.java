@@ -334,13 +334,13 @@ public class Renderer implements GLSurfaceView.Renderer {
         float bounce = Math.abs(hopSin) * 0.34f;
         float squash = hopSin * 0.08f;
         float flash = Math.max(0, s.flash);
-        float r = 1.36f + flash * 0.42f;
-        float g = 1.14f - flash * 0.3f;
-        float b = 0.76f - flash * 0.12f;
-        if (s.type == 1) { r = 1.12f; g = 0.52f; b = 0.4f; }
-        if (s.type == 2) { r = 1.05f; g = 0.82f; b = 0.4f; }
-        if (s.type == 3) { r = 1.2f; g = 1.05f; b = 0.55f; }
-        if (s.type == 4) { r = 1.05f; g = 0.42f; b = 0.62f; }
+        float r = 1f + flash * 0.45f;
+        float g = 1f - flash * 0.32f;
+        float b = 1f - flash * 0.12f;
+        if (s.type == 1) { r = 0.92f + flash * 0.45f; g = 0.62f - flash * 0.2f; b = 0.52f; }
+        if (s.type == 2) { r = 1.08f; g = 0.97f; b = 0.62f; }
+        if (s.type == 3) { r = 1.1f; g = 1.05f; b = 0.85f; }
+        if (s.type == 4) { r = 1f; g = 0.62f; b = 0.78f; }
 
         float lunge = Math.max(0, s.atkAnim) * 0.42f;
         float wind = Math.max(0, s.atkT) * 1.3f;
@@ -348,49 +348,18 @@ public class Renderer implements GLSurfaceView.Renderer {
         float bx = s.x + ldx, bz = s.z + ldz;
         float[] m = trs(bx, bounce + wind * 0.2f, bz, s.rot, s.rad);
         scale(m, 1 + squash + wind * 0.1f - lunge * 0.16f, 0.92f - squash + wind * 0.2f - lunge * 0.1f, 1 + squash + lunge * 0.3f);
-        drawMeshTex(vaoSamsa, samsaN, vp, m, r, g, b, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
-
-        // СМЕШНОЕ лицо: большие глаза, косые зрачки, блики, брови, рот, щёчки
-        float camA = (float) Math.atan2(ex - bx, ez - bz);
-        float ux = (float) Math.sin(camA), uz = (float) Math.cos(camA);
-        float sx = -uz, sz = ux;
-        float eyeY = bounce + s.rad * 1.02f;
-        for (int side = -1; side <= 1; side += 2) {
-            float eX = bx + ux * s.rad * 0.52f + sx * side * s.rad * 0.33f;
-            float eZ = bz + uz * s.rad * 0.52f + sz * side * s.rad * 0.33f;
-            // белок
-            drawMesh(vaoSphere, sphereN, vp, trs(eX, eyeY, eZ, 0, s.rad * 0.24f), 0.99f, 0.98f, 0.96f, 0.15f, 0, 0, ex, ey, ez);
-            // зрачок — комично косой внутрь
-            float pX = eX + ux * s.rad * 0.17f - sx * side * s.rad * 0.055f;
-            float pZ = eZ + uz * s.rad * 0.17f - sz * side * s.rad * 0.055f;
-            drawMesh(vaoSphere, sphereN, vp, trs(pX, eyeY + s.rad * 0.05f, pZ, 0, s.rad * 0.11f), 0.05f, 0.04f, 0.07f, 0, 0, 0, ex, ey, ez);
-            // блик
-            drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.05f + ux * s.rad * 0.04f, eyeY + s.rad * 0.13f, pZ + sz * side * s.rad * 0.05f + uz * s.rad * 0.04f, 0, s.rad * 0.038f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
-            // бровь
-            float[] brow = compose(eX + sx * side * s.rad * 0.03f, eyeY + s.rad * 0.34f, eZ + uz * s.rad * 0.14f, 0, camA + side * 0.5f, s.rad * 0.32f, s.rad * 0.06f, s.rad * 0.09f);
-            drawMesh(vaoCube, cubeN, vp, brow, 0.3f, 0.17f, 0.08f, 0, 0, 0, ex, ey, ez);
-            // щёчка
-            drawMesh(vaoSphere, sphereN, vp, trs(bx + ux * s.rad * 0.56f + sx * side * s.rad * 0.58f, eyeY - s.rad * 0.2f, bz + uz * s.rad * 0.56f + sz * side * s.rad * 0.58f, 0, s.rad * 0.115f), 1f, 0.5f, 0.45f, 0.3f, 0, 0, ex, ey, ez);
-        }
-        // рот — открытый «О»
-        drawMesh(vaoSphere, sphereN, vp, trs(bx + ux * s.rad * 0.66f, eyeY - s.rad * 0.3f, bz + uz * s.rad * 0.66f, 0, s.rad * 0.135f), 0.32f, 0.08f, 0.1f, 0, 0, 0, ex, ey, ez);
-
-        // загнутые уголки теста — плотно к телу, цельный пирожок
-        for (int k = 0; k < 3; k++) {
-            double ca = s.rot + k * 2.0944;
-            drawMesh(vaoSphere, sphereN, vp, trs(bx + (float) Math.sin(ca) * s.rad * 0.58f, bounce + s.rad * 0.1f, bz + (float) Math.cos(ca) * s.rad * 0.58f, 0, s.rad * 0.32f), 1.2f, 0.9f, 0.5f, 0.12f, 0, 0, ex, ey, ez);
-        }
-
-        // кунжут на макушке — детализация
-        for (int k = 0; k < 3; k++) {
-            double sa = s.rot + k * 2.1;
-            drawMesh(vaoSphere, sphereN, vp, trs(bx + (float) Math.sin(sa) * s.rad * 0.42f, bounce + s.rad * 1.02f, bz + (float) Math.cos(sa) * s.rad * 0.42f, 0, s.rad * 0.075f), 1f, 0.97f, 0.83f, 0.55f, 0, 0, ex, ey, ez);
+        if (samsaParts == null) samsaParts = loadSam("samsa");
+        if (samsaParts != null) {
+            // настоящая самса: цельный румяный пирожок с кунжутом
+            drawParts(samsaParts, vp, m, r, g, b, s.type == 3 ? 0.3f : 0.05f, ex, ey, ez);
+        } else {
+            drawMeshTex(vaoSamsa, samsaN, vp, m, r * 1.36f, g * 1.14f, b * 0.76f, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
         }
 
         // полоса жизни при стрельбе
         if (s.hp < s.hpMax && s.hp > 0) {
             float frac = Math.max(0.02f, s.hp / s.hpMax);
-            float topY = bounce + s.rad * 2.15f;
+            float topY = bounce + s.rad * 1.3f;
             float[] bg = trs(bx, topY, bz, 0, 1);
             scale(bg, 1.45f, 0.05f, 0.2f);
             drawMesh(vaoCube, cubeN, vp, bg, 0.1f, 0.07f, 0.12f, 0.2f, 0, 0, ex, ey, ez);
@@ -409,6 +378,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     }
 
     SamPart[] mageParts;
+    SamPart[] samsaParts;
 
     SamPart[] loadSam(String name) {
         try {
