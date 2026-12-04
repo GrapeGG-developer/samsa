@@ -147,6 +147,12 @@ public class MainActivity extends Activity {
             }
         }).start();
         gameView = new GameView(this, game);
+        demoGame = new Game();
+        demoGame.demo = true;
+        demoGame.weapon = "fork";
+        demoGame.wskin = "classic";
+        demoGame.start(0);
+        gameView.renderer.game = demoGame;
         lol.purple.samsa.Renderer.assets = getAssets();
         FrameLayout root = new FrameLayout(this);
         root.addView(gameView, new FrameLayout.LayoutParams(
@@ -217,6 +223,24 @@ public class MainActivity extends Activity {
     }
 
     void showOnly(LinearLayout target) {
+        try {
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null && getCurrentFocus() != null) imm.hideSoftInputFromWindow(getCurrentFocus().getWindowToken(), 0);
+        } catch (Exception ignored) {}
+        if (gameView != null && gameView.renderer != null) {
+            boolean menuMode = (target == scrMenu || target == scrMap);
+            gameView.renderer.game = menuMode ? demoGame : game;
+            try {
+                android.view.SurfaceHolder hh = gameView.getHolder();
+                if (menuMode && !menuBlurOn) {
+                    menuBlurOn = true;
+                    hh.setFixedSize(420, 750);
+                } else if (!menuMode && menuBlurOn) {
+                    menuBlurOn = false;
+                    hh.setFixedSize(Math.max(720, gameView.getWidth()), Math.max(1280, gameView.getHeight()));
+                }
+            } catch (Exception ignored) {}
+        }
         LinearLayout[] all = {scrMenu, scrMap, scrHud, scrLevel, scrDeath, scrShop, scrFriends, scrSettings, scrProfile, scrChat, scrAdmin, scrBlock, scrPause};
         for (LinearLayout s : all) s.setVisibility(s == target ? View.VISIBLE : View.GONE);
         if (target != scrHud) game.firing = false;
@@ -228,14 +252,17 @@ public class MainActivity extends Activity {
     }
 
     void buildMenu() {
+        android.graphics.drawable.GradientDrawable scrim = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xA6140C24, 0xC8140C24});
         android.graphics.Bitmap mbb = texBmp("ui_bg");
         if (mbb != null) {
             TexBg tbg = new TexBg(mbb, 0, 0, 0, 0, 0);
-            tbg.setAlpha(225);
+            tbg.setAlpha(64);
             scrMenu.setBackground(new android.graphics.drawable.LayerDrawable(
-                    new android.graphics.drawable.Drawable[]{orbsBg(), tbg}));
+                    new android.graphics.drawable.Drawable[]{scrim, tbg}));
         } else {
-            scrMenu.setBackground(orbsBg());
+            scrMenu.setBackground(scrim);
         }
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -530,6 +557,8 @@ public class MainActivity extends Activity {
     TextView merchantBtn;
     AlertDialog merchDialog;
     boolean merchNear = false;
+    Game demoGame;
+    boolean menuBlurOn = false;
     boolean restoredOnce = false;
     int logoTaps = 0, verTaps = 0, balTaps = 0;
 
@@ -2305,9 +2334,97 @@ public class MainActivity extends Activity {
 
     // ---------- админ-панель ----------
 
+    void renameDialog(final long pid, final String oldNick) {
+        final EditText input = new EditText(this);
+        input.setText(oldNick);
+        input.setHint("\u041D\u043E\u0432\u044B\u0439 \u043D\u0438\u043A");
+        LinearLayout wrap = dialogBody("\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430", "\u0422\u0435\u043A\u0443\u0449\u0438\u0439: " + oldNick);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ilp.topMargin = dp(10);
+        wrap.addView(input, ilp);
+        final AlertDialog[] dd = new AlertDialog[1];
+        wrap.addView(menuBtn("\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C", GOLD, 0xFF1B1226, v -> {
+            audio.play("click");
+            String nn = input.getText().toString().trim();
+            if (nn.isEmpty()) { toast("\u041D\u0438\u043A \u043F\u0443\u0441\u0442\u043E\u0439"); return; }
+            final String esc = nn.replace("'", "''");
+            new Thread(() -> {
+                try { Net.execute("UPDATE players SET nickname = '" + esc + "' WHERE id = ?", pid); } catch (Exception ignored) {}
+            }).start();
+            toast("\u041D\u0438\u043A \u0438\u0437\u043C\u0435\u043D\u0451\u043D: " + nn);
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        wrap.addView(menuBtn("\u041E\u0442\u043C\u0435\u043D\u0430", 0x22FFFFFF, SUB, v -> {
+            audio.play("click");
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        dd[0] = new AlertDialog.Builder(this).setView(wrap).create();
+        dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dd[0].show();
+    }
+
+    void broadcastDialog() {
+        final EditText input = new EditText(this);
+        input.setHint("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C...");
+        LinearLayout wrap = dialogBody("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C", "\u041F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0443 \u0432\u0441\u0435\u0445 \u0438\u0433\u0440\u043E\u043A\u043E\u0432");
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ilp.topMargin = dp(10);
+        wrap.addView(input, ilp);
+        final AlertDialog[] dd = new AlertDialog[1];
+        wrap.addView(menuBtn("\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C", GOLD, 0xFF1B1226, v -> {
+            audio.play("click");
+            String msg = input.getText().toString().trim();
+            if (msg.isEmpty()) { toast("\u041F\u0443\u0441\u0442\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435"); return; }
+            final String esc = msg.replace("'", "''");
+            new Thread(() -> {
+                try {
+                    Net.execute("INSERT INTO messages (from_id, to_id, text, ts) VALUES (0, 0, '" + esc + "', " + System.currentTimeMillis() + ")");
+                } catch (Exception ignored) {}
+            }).start();
+            toast("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E \u0432\u0441\u0435\u043C!");
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        wrap.addView(menuBtn("\u041E\u0442\u043C\u0435\u043D\u0430", 0x22FFFFFF, SUB, v -> {
+            audio.play("click");
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        dd[0] = new AlertDialog.Builder(this).setView(wrap).create();
+        dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dd[0].show();
+    }
+
     void buildAdmin() {
         scrAdmin.setBackground(orbsBg());
         scrAdmin.addView(header("Админ-панель"));
+        LinearLayout glob = card();
+        glob.setOrientation(LinearLayout.VERTICAL);
+        glob.addView(tx("\u0413\u041B\u041E\u0411\u0410\u041B\u042C\u041D\u042B\u0415 \u0414\u0415\u0419\u0421\u0422\u0412\u0418\u042F", 12, ACCENT, true));
+        glob.addView(menuBtn("\uD83D\uDCE2 \u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C \u0438\u0433\u0440\u043E\u043A\u0430\u043C", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            broadcastDialog();
+        }));
+        glob.addView(menuBtn("\uD83D\uDD04 \u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u0435\u0441\u0441\u0438\u0438", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            new Thread(() -> {
+                try { Net.execute("UPDATE players SET in_game = 0"); } catch (Exception ignored) {}
+            }).start();
+            toast("\u0412\u0441\u0435 \u0441\u0435\u0441\u0441\u0438\u0438 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u044B");
+        }));
+        glob.addView(menuBtn("\uD83E\uDDF9 \u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0444\u0435\u0439\u043A\u043E\u0432\u044B\u0445 \u0438\u0433\u0440\u043E\u043A\u043E\u0432", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            new Thread(() -> {
+                try {
+                    Net.execute("DELETE FROM players WHERE nickname IN ('\u0421\u0430\u043C\u0441\u0430','\u0441\u0430\u043C\u0441\u0430','\u0422\u0435\u0441\u0442','\u0442\u0435\u0441\u0442','Test','test','Samsa','samsa')");
+                } catch (Exception ignored) {}
+            }).start();
+            toast("\u0424\u0435\u0439\u043A\u043E\u0432\u044B\u0435 \u0438\u0433\u0440\u043E\u043A\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u044B");
+        }));
+        LinearLayout.LayoutParams glp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        glp2.leftMargin = dp(18); glp2.rightMargin = dp(18); glp2.topMargin = dp(8);
+        scrAdmin.addView(glob, glp2);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         adminList = new LinearLayout(this);
@@ -2411,6 +2528,38 @@ public class MainActivity extends Activity {
             body.addView(menuBtn("\uD83D\uDCB0 Установить баланс", 0x22FFFFFF, TXT, v -> {
                 audio.play("click");
                 setBalanceDialog(pid, nick);
+            }));
+            body.addView(menuBtn("\u270F \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u043D\u0438\u043A", 0x22FFFFFF, TXT, v -> {
+                audio.play("click");
+                renameDialog(pid, nick);
+            }));
+            body.addView(menuBtn("\uD83D\uDCB0 \u0412\u044B\u0434\u0430\u0442\u044C 1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432", 0x22FFFFFF, TXT, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try { Net.execute("UPDATE players SET coins = CAST(coins AS INTEGER) + 1000 WHERE id = ?", pid); } catch (Exception ignored) {}
+                }).start();
+                toast(nick + ": +1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
+            }));
+            body.addView(menuBtn("\uD83D\uDCCA \u041E\u0431\u043D\u0443\u043B\u0438\u0442\u044C \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0443", 0x22FFFFFF, TXT, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try { Net.execute("UPDATE players SET kills = 0, waves = 0 WHERE id = ?", pid); } catch (Exception ignored) {}
+                }).start();
+                toast(nick + ": \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043E\u0431\u043D\u0443\u043B\u0435\u043D\u0430");
+            }));
+            body.addView(menuBtn("\uD83D\uDD0C \u041A\u0438\u043A\u043D\u0443\u0442\u044C \u0438\u0437 \u0441\u0435\u0441\u0441\u0438\u0438", 0x22FFFFFF, TXT, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try { Net.execute("UPDATE players SET in_game = 0, session = '' WHERE id = ?", pid); } catch (Exception ignored) {}
+                }).start();
+                toast(nick + ": \u043A\u0438\u043A\u043D\u0443\u0442 \u0438\u0437 \u0441\u0435\u0441\u0441\u0438\u0438");
+            }));
+            body.addView(menuBtn("\uD83D\uDDD1 \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0438\u0433\u0440\u043E\u043A\u0430", 0x33FF6B7A, 0xFFFF6B7A, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try { Net.execute("DELETE FROM players WHERE id = ?", pid); } catch (Exception ignored) {}
+                }).start();
+                toast(nick + ": \u0443\u0434\u0430\u043B\u0451\u043D");
             }));
             body.addView(menuBtn("\u267B Обнулить весь прогресс", 0x22FFFFFF, TXT, v -> {
                 audio.play("click");
@@ -2749,7 +2898,7 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> {
                         updUrl = fUrl; updVer = fVer; updNotes = fNotes;
                         if (updatePill != null) {
-                            updatePill.setText("⬆ Доступно обновление " + fVer + "!");
+                            updatePill.setText("\uD83C\uDF89 \u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 " + fVer + " \u0443\u0436\u0435 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E! \u00B7 \u043D\u0430\u0436\u043C\u0438");
                             updatePill.setVisibility(View.VISIBLE);
                             updatePill.setAlpha(0.8f);
                             android.animation.ObjectAnimator pa = android.animation.ObjectAnimator.ofFloat(updatePill, "alpha", 0.8f, 1f);
@@ -2871,60 +3020,62 @@ public class MainActivity extends Activity {
     }
 
     void showUpdateDialog(String ver, String notes, String url) {
-        LinearLayout body = dialogBody("Обновление до " + ver, "");
-        LinearLayout badgeRow = new LinearLayout(this);
-        badgeRow.setOrientation(LinearLayout.HORIZONTAL);
-        badgeRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView gh = makeBadge("GitHub");
-        setBadge(gh, netOk);
-        badgeRow.addView(gh);
-        TextView conn = makeBadge("Сеть");
-        setBadge(conn, netOk);
-        LinearLayout.LayoutParams cpl = new LinearLayout.LayoutParams(
+        LinearLayout body = dialogBody("\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435!", "\u0422\u0432\u043E\u044F \u0432\u0435\u0440\u0441\u0438\u044F: " + versionName() + "  ·  \u043D\u043E\u0432\u0430\u044F: " + ver);
+        LinearLayout vrow = new LinearLayout(this);
+        vrow.setOrientation(LinearLayout.HORIZONTAL);
+        vrow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView oldv = tx("   " + versionName() + "   ", 12.5f, SUB, true);
+        oldv.setBackground(solidTex(0x2AFFFFFF, dp(999)));
+        vrow.addView(oldv);
+        vrow.addView(tx("   \u2192   ", 17f, GOLD, true));
+        TextView newv = tx("   " + ver + "   ", 13.5f, 0xFF1B1226, true);
+        newv.setBackground(solidTex(GOLD, dp(999)));
+        vrow.addView(newv);
+        LinearLayout.LayoutParams vrlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cpl.leftMargin = dp(8);
-        badgeRow.addView(conn, cpl);
-        LinearLayout.LayoutParams brlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        brlp.topMargin = dp(10);
-        body.addView(badgeRow, 1, brlp);
+        vrlp.topMargin = dp(12);
+        body.addView(vrow, vrlp);
         String nw = whatIsNew(versionName(), ver);
         if (!nw.isEmpty()) {
-            TextView nwh = tx("ЧТО НОВОГО", 12, ACCENT, true);
+            TextView nwh = tx("\u0427\u0422\u041E \u041D\u041E\u0412\u041E\u0413\u041E", 12, ACCENT, true);
             LinearLayout.LayoutParams nlpl = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            nlpl.topMargin = dp(14);
+            nlpl.topMargin = dp(16);
             body.addView(nwh, nlpl);
             TextView list = tx(nw, 13, TXT, false);
-            list.setLineSpacing(dp(4), 1f);
+            list.setLineSpacing(dp(5), 1f);
             LinearLayout.LayoutParams lpl = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lpl.topMargin = dp(6);
             body.addView(list, lpl);
         }
-        if (notes != null && !notes.isEmpty() && !notes.startsWith("Улучшения")) {
+        if (notes != null && !notes.isEmpty() && !notes.startsWith("\u0423\u043B\u0443\u0447\u0448\u0435\u043D\u0438\u044F")) {
             TextView nt = tx("\u00AB" + notes + "\u00BB", 11.5f, SUB, false);
             LinearLayout.LayoutParams ntlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             ntlp.topMargin = dp(10);
             body.addView(nt, ntlp);
         }
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.END);
-        row.setPadding(0, dp(16), 0, 0);
-        TextView later = tx("Позже", 13, SUB, true);
-        later.setPadding(dp(14), dp(10), dp(14), dp(10));
-        row.addView(later);
-        TextView go = tx("Обновиться", 13, 0xFF1B1226, true);
-        go.setBackground(solidTex(ACCENT, dp(15)));
-        go.setPadding(dp(18), dp(10), dp(18), dp(10));
-        row.addView(go);
-        body.addView(row);
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        TextView go = tx("  \u2B07 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435  ", 14, 0xFF1B1226, true);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(solidTex(GOLD, dp(16)));
+        go.setPadding(dp(18), dp(12), dp(18), dp(12));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        glp.topMargin = dp(18);
+        body.addView(go, glp);
+        TextView later = tx("\u041F\u043E\u0437\u0436\u0435", 12.5f, SUB, true);
+        later.setGravity(Gravity.CENTER);
+        later.setPadding(dp(14), dp(9), dp(14), dp(9));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.topMargin = dp(6);
+        body.addView(later, llp);
+        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        later.setOnClickListener(v -> d.dismiss());
+        later.setOnClickListener(v -> { audio.play("click"); d.dismiss(); });
         go.setOnClickListener(v -> {
+            audio.play("click");
             d.dismiss();
             downloadAndInstall(url, ver);
         });

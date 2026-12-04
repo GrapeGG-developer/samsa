@@ -47,6 +47,8 @@ public class Game {
     public int wave = 1, kills = 0, runCoins = 0;
     public float waveT = 0, spawnT = 0, time = 0, fireT = 0;
     public boolean running = false, paused = false, dead = false;
+    public boolean demo = false;
+    float demoT = 0;
     public float shake = 0;
 
     public final List<Samsa> samsas = new ArrayList<>();
@@ -200,6 +202,25 @@ public class Game {
     }
 
     public synchronized void update(float dt) {
+        if (demo && running && !paused && !dead) {
+            demoT += dt;
+            float wa = demoT * 0.32f;
+            float gx = (float) Math.cos(wa) * 6.5f, gz = (float) Math.sin(wa * 0.77f) * 6.5f;
+            float dx = gx - px, dz = gz - pz;
+            float dl = (float) Math.sqrt(dx * dx + dz * dz);
+            if (dl > 0.6f) { inX = dx / dl; inZ = dz / dl; } else { inX = 0; inZ = 0; }
+            float bd = 1e9f, bx2 = 0, bz2 = 0;
+            for (Samsa s : samsas) {
+                float d2 = (s.x - px) * (s.x - px) + (s.z - pz) * (s.z - pz);
+                if (d2 < bd) { bd = d2; bx2 = s.x; bz2 = s.z; }
+            }
+            if (bd < 400f) {
+                float ax = bx2 - px, az = bz2 - pz;
+                float al = (float) Math.sqrt(ax * ax + az * az);
+                if (al > 0.01f) { aimX = ax / al; aimZ = az / al; aimAngle = (float) Math.atan2(ax, az); }
+                firing = bd < 260f;
+            } else firing = false;
+        }
         if (!running || paused || dead) return;
         if (dt > 0.05f) dt = 0.05f;
         time += dt;
@@ -395,11 +416,15 @@ public class Game {
                                 burst(px, 1.2f, pz, 26, 1f, 0.85f, 0.35f);
                                 if (listener != null) listener.onSound("level");
                             } else {
-                                hp = 0;
-                                dead = true;
-                                running = false;
-                                if (listener != null) listener.onDeath();
-                                return;
+                                if (demo) {
+                                    hp = hpMax;
+                                } else {
+                                    hp = 0;
+                                    dead = true;
+                                    running = false;
+                                    if (listener != null) listener.onDeath();
+                                    return;
+                                }
                             }
                         }
                     }
@@ -674,10 +699,13 @@ public class Game {
             xp -= xpNeed;
             level++;
             xpNeed = 12 + level * 6;
-            paused = true;
             if (listener != null) {
+                paused = true;
                 listener.onSound("level");
                 listener.onLevelUp(offers());
+            } else {
+                List<Integer> off = offers();
+                if (!off.isEmpty()) applyUpgrade(off.get(rnd.nextInt(off.size())));
             }
         }
     }

@@ -10,8 +10,8 @@ android {
         applicationId "lol.purple.samsa"
         minSdk 24
         targetSdk 34
-        versionCode 27
-        versionName "1.2.4.1"
+        versionCode 28
+        versionName "1.2.5.0"
     }
 
     signingConfigs {
