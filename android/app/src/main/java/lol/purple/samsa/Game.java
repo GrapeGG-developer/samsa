@@ -26,7 +26,7 @@ public class Game {
     // игрок
     public float px = 0, pz = 0;
     public float hp = 100, hpMax = 100;
-    public float speed = 5.2f;
+    public float speed = 6.1f;
 
     // оружие
     public String weapon = "fork";
@@ -170,7 +170,7 @@ public class Game {
         pitch = 0;
         hp = 100;
         hpMax = 100;
-        speed = 5.2f;
+        speed = 6.1f;
         dmgMul = 1;
         rateMul = 1;
         crit = 0.06f;
@@ -281,7 +281,7 @@ public class Game {
         // волны: убил всех врагов — волна пройдена; дальше перерыв с торговцем
         if (waveActive) {
             spawnT -= dt;
-            float interval = Math.max(0.35f, 1.55f - wave * 0.07f);
+            float interval = Math.max(0.26f, 1.2f - wave * 0.06f);
             if (spawnT <= 0 && spawned < waveQuota) {
                 spawnT = interval;
                 int n = 1;
@@ -301,7 +301,7 @@ public class Game {
             }
         } else {
             waveT += dt;
-            if (waveT > 14) {
+            if (waveT > 7) {
                 waveT = 0;
                 wave++;
                 setMap((wave - 1) % 3);
@@ -510,12 +510,12 @@ public class Game {
         // пули летят туда, куда смотрит оружие
         float ang = aimAngle;
 
-        float speed = 22f, size = 0.16f;
+        float speed = 27f, size = 0.16f;
         float br = 1f, bg = 0.92f, bb = 0.55f;
-        if (weapon.equals("spoon")) { speed = 16f; size = 0.26f; br = 0.45f; bg = 0.85f; bb = 1f; }
-        else if (weapon.equals("samsagun")) { speed = 13f; size = 0.32f; br = 1f; bg = 0.72f; bb = 0.3f; }
-        else if (weapon.equals("dough")) { speed = 11f; size = 0.4f; br = 0.97f; bg = 0.88f; bb = 0.62f; }
-        else if (weapon.equals("minigun")) { speed = 27f; size = 0.12f; br = 1f; bg = 0.95f; bb = 0.72f; }
+        if (weapon.equals("spoon")) { speed = 20f; size = 0.26f; br = 0.45f; bg = 0.85f; bb = 1f; }
+        else if (weapon.equals("samsagun")) { speed = 17f; size = 0.32f; br = 1f; bg = 0.72f; bb = 0.3f; }
+        else if (weapon.equals("dough")) { speed = 15f; size = 0.4f; br = 0.97f; bg = 0.88f; bb = 0.62f; }
+        else if (weapon.equals("minigun")) { speed = 33f; size = 0.12f; br = 1f; bg = 0.95f; bb = 0.72f; }
 
         int pellets = 1; // всегда одна пуля
         for (int pI = 0; pI < pellets; pI++) {
@@ -782,10 +782,10 @@ public class Game {
         if (wave >= 5 && roll > 0.87f) sm.type = 2;
         if (wave >= 2 && roll > 0.955f && roll <= 0.985f) sm.type = 3;
         switch (sm.type) {
-            case 1: sm.hp = 24 * diff; sm.speed = 3.75f; sm.rad = 0.68f; break;
-            case 2: sm.hp = 82 * diff; sm.speed = 1.78f; sm.rad = 1.24f; break;
-            case 3: sm.hp = 38 * diff; sm.speed = 2.62f; sm.rad = 0.9f; break;
-            default: sm.hp = 36 * diff; sm.speed = 2.28f; sm.rad = 0.93f;
+            case 1: sm.hp = 24 * diff; sm.speed = 4.88f; sm.rad = 0.68f; break;
+            case 2: sm.hp = 82 * diff; sm.speed = 2.31f; sm.rad = 1.24f; break;
+            case 3: sm.hp = 38 * diff; sm.speed = 3.41f; sm.rad = 0.9f; break;
+            default: sm.hp = 36 * diff; sm.speed = 2.96f; sm.rad = 0.93f;
         }
         sm.hpMax = sm.hp;
         sm.rot = rnd.nextFloat() * 6.28f;
@@ -811,7 +811,7 @@ public class Game {
         sm.boss = true;
         sm.hp = 420 * (1 + wave * 0.25f);
         sm.hpMax = sm.hp;
-        sm.speed = 1.45f;
+        sm.speed = 1.89f;
         sm.rad = 1.9f;
         sm.rot = 0;
         samsas.add(sm);

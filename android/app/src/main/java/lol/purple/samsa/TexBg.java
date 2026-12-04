@@ -21,6 +21,9 @@ public class TexBg extends Drawable {
 
     public TexBg(Bitmap bmp, float radiusPx, int fillColor, int fillAlpha, int strokeColor, float strokePx) {
         BitmapShader sh = new BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+        android.graphics.Matrix mtx = new android.graphics.Matrix();
+        mtx.setScale(1.5f, 1.5f);
+        sh.setLocalMatrix(mtx);
         p.setShader(sh);
         rad = radiusPx;
         overlay.setColor(fillColor);

@@ -381,7 +381,7 @@ public class MainActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout wavePill = new LinearLayout(this);
-        wavePill.setBackground(pillTex(0xB320162F, dp(999)));
+        wavePill.setBackground(pillTex2("ui_chip_wave", 0xB320162F, dp(999)));
         wavePill.setPadding(dp(14), dp(7), dp(14), dp(7));
         hudWave = tx("Волна 1", 14.5f, GOLD, true);
         wavePill.addView(hudWave);
@@ -394,7 +394,7 @@ public class MainActivity extends Activity {
         top.addView(mpChip, mcp);
         top.addView(new LinearLayout(this), new LinearLayout.LayoutParams(0, 1, 1f));
         LinearLayout coinPill = new LinearLayout(this);
-        coinPill.setBackground(pillTex(0xB34A3410, dp(999)));
+        coinPill.setBackground(pillTex2("ui_chip_dots", 0xB34A3410, dp(999)));
         coinPill.setPadding(dp(14), dp(7), dp(14), dp(7));
         hudCoins = tx("\u2666 0", 17f, GOLD, true);
         coinPill.addView(hudCoins);
@@ -409,22 +409,13 @@ public class MainActivity extends Activity {
         scrHud.addView(top, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
 
-        merchantBtn = tx("\uD83D\uDED2  \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u0440\u044F\u0434\u043E\u043C! \u2014 \u043D\u0430\u0436\u043C\u0438  ", 13f, 0xFF1B1226, true);
-        merchantBtn.setBackground(pillTex(GOLD, dp(999)));
-        merchantBtn.setGravity(Gravity.CENTER);
-        merchantBtn.setPadding(dp(16), dp(7), dp(16), dp(7));
-        merchantBtn.setVisibility(View.GONE);
-        merchantBtn.setOnClickListener(v -> onMerchantTap());
-        LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mbLp.topMargin = dp(6);
-        scrHud.addView(merchantBtn, mbLp);
+        // кнопка не нужна — торговец открывается сам при подходе
 
         // здоровье в стеклянной карточке
         LinearLayout hpCard = new LinearLayout(this);
         hpCard.setOrientation(LinearLayout.HORIZONTAL);
         hpCard.setGravity(Gravity.CENTER_VERTICAL);
-        hpCard.setBackground(pillTex(0xC2221733, dp(20)));
+        hpCard.setBackground(pillTex2("ui_chip_glass", 0xC2221733, dp(20)));
         hpCard.setPadding(dp(12), dp(8), dp(12), dp(8));
         hpCard.addView(tx("\u2764", 13, 0xFFFF6B7A, true));
         FrameLayout hpBar = new FrameLayout(this);
@@ -443,14 +434,17 @@ public class MainActivity extends Activity {
         scrHud.addView(hpCard, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)));
 
-        // опыт
+        // опыт — крупный и без наложений
         LinearLayout xpRow = new LinearLayout(this);
         xpRow.setOrientation(LinearLayout.HORIZONTAL);
         xpRow.setGravity(Gravity.CENTER_VERTICAL);
-        hudXp = tx("Ур. 1", 11.5f, ACCENT, true);
+        hudXp = tx("\u0423\u0440. 1", 13f, ACCENT, true);
         xpRow.addView(hudXp);
         FrameLayout xpBar = new FrameLayout(this);
-        xpBar.setBackground(pillTex(0x8C241A36, dp(999)));
+        GradientDrawable xpBg2 = new GradientDrawable();
+        xpBg2.setColor(0xB3241A36);
+        xpBg2.setCornerRadius(dp(999));
+        xpBar.setBackground(xpBg2);
         xpFill = new View(this);
         android.graphics.drawable.GradientDrawable xpGrad = new android.graphics.drawable.GradientDrawable();
         xpGrad.setColors(new int[]{0xFFB44CFF, 0xFF7A2BE0});
@@ -458,19 +452,21 @@ public class MainActivity extends Activity {
         xpFill.setBackground(xpGrad);
         xpFill.setPivotX(0);
         xpFill.setScaleX(0.02f);
-        xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(110), dp(8)));
-        xpRow.addView(xpBar, new LinearLayout.LayoutParams(dp(118), dp(8)));
-        hudLevel = tx(" ", 13, SUB, true);
-        hudLevel.setPadding(dp(7), 0, 0, 0);
+        xpBar.addView(xpFill, new FrameLayout.LayoutParams(dp(130), dp(11)));
+        LinearLayout.LayoutParams xbLp = new LinearLayout.LayoutParams(dp(138), dp(11));
+        xbLp.leftMargin = dp(8);
+        xbLp.rightMargin = dp(8);
+        xpRow.addView(xpBar, xbLp);
+        hudLevel = tx("0/14", 12.5f, SUB, true);
         xpRow.addView(hudLevel);
         scrHud.addView(xpRow, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(28)));
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
 
         // оружие
         LinearLayout wpPill = new LinearLayout(this);
         wpPill.setOrientation(LinearLayout.HORIZONTAL);
         wpPill.setGravity(Gravity.CENTER_VERTICAL);
-        wpPill.setBackground(pillTex(0xB320162F, dp(999)));
+        wpPill.setBackground(pillTex2("ui_chip_wave", 0xB320162F, dp(999)));
         wpPill.setPadding(dp(13), dp(6), dp(13), dp(6));
         hudWeapon = tx("Вилка · Классика", 11.5f, SUB, true);
         wpPill.addView(hudWeapon);
@@ -829,6 +825,8 @@ public class MainActivity extends Activity {
             LinearLayout lay = new LinearLayout(this);
             lay.setOrientation(LinearLayout.VERTICAL);
             lay.setPadding(dp(22), dp(18), dp(22), dp(18));
+            android.graphics.Bitmap wdb = texBmp("ui_panel_wood");
+            if (wdb != null) lay.setBackground(new TexBg(wdb, dp(22), 0x332A1608, 55, 0x33FFD9A0, dp(1)));
             lay.addView(tx("\uD83D\uDED2 \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u0432\u043E\u043B\u043D\u044B " + game.wave, 19f, GOLD, true));
             TextView sub = tx("\u0410\u0441\u0441\u043E\u0440\u0442\u0438\u043C\u0435\u043D\u0442 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0439 \u0438 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F \u043A\u0430\u0436\u0434\u0443\u044E \u0432\u043E\u043B\u043D\u0443", 11.5f, SUB, false);
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -1343,7 +1341,7 @@ public class MainActivity extends Activity {
                 Net.execute("UPDATE players SET last_seen = ? WHERE id = ?",
                         System.currentTimeMillis(), Net.myId);
                 final org.json.JSONArray rows = Net.query(
-                        "SELECT id, nickname, avatar_color, kills, waves, last_seen FROM players WHERE id != ? ORDER BY last_seen DESC LIMIT 60",
+                        "SELECT id, nickname, avatar_color, kills, waves, last_seen FROM players WHERE id != ? AND nickname NOT IN ('\u0421\u0430\u043C\u0441\u0430','\u0441\u0430\u043C\u0441\u0430','\u0422\u0435\u0441\u0442','\u0442\u0435\u0441\u0442','Test','test','Samsa','samsa') ORDER BY last_seen DESC LIMIT 60",
                         Net.myId);
                 Net.execute("UPDATE gifts SET claimed = 1 WHERE to_id = ? AND claimed = 0", Net.myId);
                 runOnUiThread(() -> refreshFriendsUi(rows));
@@ -1373,6 +1371,7 @@ public class MainActivity extends Activity {
                 org.json.JSONObject o = rows.getJSONObject(i);
                 final long pid = Long.parseLong(o.getString("id"));
                 final String nick = o.optString("nickname", "Игрок");
+                if (fakeNick(nick)) continue;
                 final int color = Integer.parseInt(o.optString("avatar_color", "0"));
                 long seen = Long.parseLong(o.optString("last_seen", "0"));
                 boolean online = now - seen < 90000;
@@ -1651,7 +1650,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 final org.json.JSONArray rows = Net.query(
-                        "SELECT id, nickname, avatar_color, waves, kills FROM players ORDER BY CAST(waves AS INTEGER) DESC, CAST(kills AS INTEGER) DESC LIMIT 20");
+                        "SELECT id, nickname, avatar_color, waves, kills FROM players WHERE nickname NOT IN ('\u0421\u0430\u043C\u0441\u0430','\u0441\u0430\u043C\u0441\u0430','\u0422\u0435\u0441\u0442','\u0442\u0435\u0441\u0442','Test','test','Samsa','samsa') ORDER BY CAST(waves AS INTEGER) DESC, CAST(kills AS INTEGER) DESC LIMIT 20");
                 runOnUiThread(() -> {
                     friendsList.removeAllViews();
                     friendsList.addView(shopBtn("\u2190 \u041D\u0430\u0437\u0430\u0434", 0x22FFFFFF, TXT, v -> refreshFriends()));
@@ -1661,6 +1660,7 @@ public class MainActivity extends Activity {
                         try {
                             org.json.JSONObject o = rows.getJSONObject(i);
                             String nick = o.optString("nickname", "\u0418\u0433\u0440\u043E\u043A");
+                            if (fakeNick(nick)) continue;
                             int color = Integer.parseInt(o.optString("avatar_color", "0"));
                             LinearLayout card = card();
                             card.setGravity(Gravity.CENTER_VERTICAL);
@@ -1709,13 +1709,14 @@ public class MainActivity extends Activity {
                         game.mpSession == null ? "" : game.mpSession, Net.myId);
                 if (game.mpSession != null && !game.mpSession.isEmpty()) {
                     final org.json.JSONArray rows = Net.query(
-                            "SELECT id, nickname, avatar_color, x, z, wave FROM players WHERE session = ? AND id != ? AND last_seen > ?",
+                            "SELECT id, nickname, avatar_color, x, z, wave FROM players WHERE session = ? AND id != ? AND last_seen > ? AND nickname NOT IN ('\u0421\u0430\u043C\u0441\u0430','\u0441\u0430\u043C\u0441\u0430','\u0422\u0435\u0441\u0442','\u0442\u0435\u0441\u0442','Test','test','Samsa','samsa')",
                             game.mpSession, Net.myId, System.currentTimeMillis() - 30000);
                     java.util.List<Game.Ally> list = new java.util.ArrayList<>();
                     for (int i = 0; i < rows.length(); i++) {
                         org.json.JSONObject o = rows.getJSONObject(i);
                         Game.Ally al = new Game.Ally();
                         al.name = o.optString("nickname", "");
+                        if (fakeNick(al.name)) continue;
                         try {
                             al.x = Float.parseFloat(o.optString("x", "0"));
                             al.z = Float.parseFloat(o.optString("z", "0"));
@@ -1885,7 +1886,7 @@ public class MainActivity extends Activity {
             if (scrHud.getVisibility() == View.VISIBLE) {
                 hudWave.setText(game.waveActive
                         ? "Волна " + game.wave + " \u00B7 \u0432рагов: " + Math.max(0, game.waveQuota - game.spawned + game.samsas.size())
-                        : "\u041F\u0435\u0440\u0435\u0440\u044B\u0432 \u00B7 " + Math.max(0, (int) Math.ceil(14 - game.waveT)) + " \u0441");
+                        : "\u041F\u0435\u0440\u0435\u0440\u044B\u0432 \u00B7 " + Math.max(0, (int) Math.ceil(7 - game.waveT)) + " \u0441");
                 if (merchantBtn != null) {
                     boolean showM = game.merchant != null && game.running && !game.paused && !game.dead;
                     merchantBtn.setVisibility(showM ? View.VISIBLE : View.GONE);
@@ -3237,6 +3238,13 @@ public class MainActivity extends Activity {
         return wrap;
     }
 
+    static boolean fakeNick(String n) {
+        if (n == null) return true;
+        String s = n.trim().toLowerCase();
+        return s.equals("\u0441\u0430\u043C\u0441\u0430") || s.equals("\u0442\u0435\u0441\u0442")
+                || s.equals("test") || s.equals("samsa");
+    }
+
     final java.util.Map<String, android.graphics.Bitmap> texCache = new java.util.HashMap<>();
 
     android.graphics.Bitmap texBmp(String name) {
@@ -3253,10 +3261,14 @@ public class MainActivity extends Activity {
     }
 
     android.graphics.drawable.Drawable pillTex(int fill, int stroke) {
-        android.graphics.Bitmap b = texBmp("ui_chip");
+        return pillTex2("ui_chip_glass", fill, stroke);
+    }
+
+    android.graphics.drawable.Drawable pillTex2(String tex, int fill, int stroke) {
+        android.graphics.Bitmap b = texBmp(tex);
         if (b == null) return pill(fill, stroke);
         int a = fill >>> 24;
-        return new TexBg(b, dp(999), fill, a == 0 ? 255 : a, stroke, stroke != 0 ? dp(1) : 0);
+        return new TexBg(b, dp(999), fill, (int) ((a == 0 ? 235 : a) * 0.55f), stroke, stroke != 0 ? dp(1) : 0);
     }
 
     android.graphics.drawable.Drawable solidTex(int fill, float rad) {
@@ -3264,7 +3276,7 @@ public class MainActivity extends Activity {
         android.graphics.Bitmap b = texBmp(warm ? "ui_btn_gold" : "ui_btn");
         if (b == null) return solid(fill, rad);
         int a = fill >>> 24;
-        return new TexBg(b, rad, fill, Math.min(165, a == 0 ? 255 : a), 0x26FFFFFF, dp(1));
+        return new TexBg(b, rad, fill, Math.min(115, a == 0 ? 255 : a), 0x22FFFFFF, dp(1));
     }
 
     LinearLayout card() {
@@ -3273,7 +3285,7 @@ public class MainActivity extends Activity {
         l.setPadding(dp(15), dp(14), dp(15), dp(14));
         android.graphics.Bitmap cb = texBmp("ui_card");
         if (cb != null) {
-            l.setBackground(new TexBg(cb, dp(20), 0xC8201634, 150, 0x33FFFFFF, dp(1)));
+            l.setBackground(new TexBg(cb, dp(20), 0xC8201634, 95, 0x2EFFFFFF, dp(1)));
         } else {
             GradientDrawable bg = new GradientDrawable();
             bg.setColors(new int[]{0xC2201634, 0xD9180F28});
@@ -3294,7 +3306,7 @@ public class MainActivity extends Activity {
         body.setPadding(dp(24), dp(22), dp(24), dp(12));
         android.graphics.Bitmap db = texBmp("ui_panel");
         if (db != null) {
-            body.setBackground(new TexBg(db, dp(24), 0xFF150D22, 130, 0x2EC86BFF, dp(1)));
+            body.setBackground(new TexBg(db, dp(24), 0xFF150D22, 88, 0x2EC86BFF, dp(1)));
         } else {
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(0xFF150D22);
