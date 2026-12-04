@@ -2110,9 +2110,11 @@ public class MainActivity extends Activity {
                             updatePill.setText("⬆ Доступно обновление " + fVer + "!");
                             updatePill.setVisibility(View.VISIBLE);
                             updatePill.setAlpha(0.8f);
-                            updatePill.animate().alpha(1f).setDuration(750)
-                                    .setRepeatCount(android.animation.ValueAnimator.INFINITE)
-                                    .setRepeatMode(android.animation.ValueAnimator.REVERSE).start();
+                            android.animation.ObjectAnimator pa = android.animation.ObjectAnimator.ofFloat(updatePill, "alpha", 0.8f, 1f);
+                            pa.setDuration(750);
+                            pa.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                            pa.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                            pa.start();
                         }
                         if (!silent) showUpdateDialog(fVer, fNotes, fUrl);
                     });
@@ -2140,9 +2142,11 @@ public class MainActivity extends Activity {
                                 updatePill.setText("⬆ Доступно обновление " + fVer + "!");
                                 updatePill.setVisibility(View.VISIBLE);
                             updatePill.setAlpha(0.8f);
-                            updatePill.animate().alpha(1f).setDuration(750)
-                                    .setRepeatCount(android.animation.ValueAnimator.INFINITE)
-                                    .setRepeatMode(android.animation.ValueAnimator.REVERSE).start();
+                            android.animation.ObjectAnimator pa = android.animation.ObjectAnimator.ofFloat(updatePill, "alpha", 0.8f, 1f);
+                            pa.setDuration(750);
+                            pa.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                            pa.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                            pa.start();
                             }
                             if (!silent) showUpdateDialog(fVer, "Улучшения и исправления", fUrl);
                         });
