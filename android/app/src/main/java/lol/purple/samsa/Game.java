@@ -51,6 +51,7 @@ public class Game {
     float demoT = 0;
     public int pierce = 0;
     public float homing = 0, shotSpd = 1f, bulletSize = 1f;
+    public float spawnMult = 1f; // множитель спавна (админ-конфиг)
     public float shake = 0;
 
     public final List<Samsa> samsas = new ArrayList<>();
@@ -307,7 +308,7 @@ public class Game {
         // волны: убил всех врагов — волна пройдена; дальше перерыв с торговцем
         if (waveActive) {
             spawnT -= dt;
-            float interval = Math.max(0.22f, 1.0f - wave * 0.055f);
+            float interval = Math.max(0.18f, (1.0f - wave * 0.055f) * spawnMult);
             if (spawnT <= 0 && spawned < waveQuota) {
                 spawnT = interval;
                 int n = 1;
@@ -864,12 +865,16 @@ public class Game {
         float roll = rnd.nextFloat();
         sm.type = 0;
         if (wave >= 3 && roll < 0.2f) sm.type = 1;
-        if (wave >= 5 && roll > 0.87f) sm.type = 2;
-        if (wave >= 2 && roll > 0.955f && roll <= 0.985f) sm.type = 3;
+        if (wave >= 5 && roll > 0.82f) sm.type = 2;
+        if (wave >= 2 && roll > 0.945f && roll <= 0.978f) sm.type = 3;
+        if (wave >= 4 && roll > 0.978f && roll <= 0.991f) sm.type = 4;
+        if (wave >= 6 && roll > 0.991f) sm.type = 5;
         switch (sm.type) {
             case 1: sm.hp = 24 * diff; sm.speed = 4.88f; sm.rad = 0.68f; break;
             case 2: sm.hp = 82 * diff; sm.speed = 2.31f; sm.rad = 1.24f; break;
             case 3: sm.hp = 38 * diff; sm.speed = 3.41f; sm.rad = 0.9f; break;
+            case 4: sm.hp = 58 * diff; sm.speed = 3.85f; sm.rad = 0.85f; break;
+            case 5: sm.hp = 125 * diff; sm.speed = 2.05f; sm.rad = 1.42f; break;
             default: sm.hp = 36 * diff; sm.speed = 2.96f; sm.rad = 0.93f;
         }
         sm.hpMax = sm.hp;

@@ -24,7 +24,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     static final int MAX_PARTS = 900;
 
     static android.content.res.AssetManager assets;
-    int texWhite, texFloor, texWall, texSky, texSamsa;
+    int texWhite, texFloor, texWall, texSky, texSamsa, texCosmos, texSand;
     int texTiles, texStone, texStoneWall;
     int texMetal, texGold, texNeon, texIce, texFire;
     int texDigits;
@@ -98,6 +98,8 @@ public class Renderer implements GLSurfaceView.Renderer {
         texLabel = loadTex("ui/label_merchant.png", false);
         texTiles = loadTex("tiles.png", true);
         texStone = loadTex("stone_floor.png", true);
+        texCosmos = loadTex("floor_cosmos.png", true);
+        texSand = loadTex("floor_sand.png", true);
         texStoneWall = loadTex("stone_wall.png", true);
         texMetal = loadTex("metal.png", true);
         texGold = loadTex("gold.png", true);
@@ -224,12 +226,37 @@ public class Renderer implements GLSurfaceView.Renderer {
         } else if (game != null && game.mapId == 2) {
             floorTex = texFloor;
             wallTex = texWall;
+        } else if (game != null && game.mapId == 3) {
+            floorTex = texCosmos;
+            wallTex = texWall;
+            fr = 0.8f; fg = 0.85f; fb = 1.3f;
+        } else if (game != null && game.mapId == 4) {
+            floorTex = texSand;
+            wallTex = texWall;
+            fr = 1.3f; fg = 1.12f; fb = 0.8f;
         } else {
             floorTex = texTiles;
             wallTex = texWall;
             fr = 1.05f; fb = 0.95f;
         }
         fr *= mapTintR; fg *= mapTintG; fb *= mapTintB;
+        // земля под ареной + горы + облака = нормальный 3D-фон
+        float[] deepG = trs(0, -0.62f, 0, 0, 1);
+        scale(deepG, 62f, 1f, 62f);
+        drawMesh(vaoDisc, discN, vp, deepG, 0.12f, 0.1f, 0.2f, 0, 0, 0, ex, ey, ez);
+        for (int mi = 0; mi < 14; mi++) {
+            double a2 = mi * Math.PI / 7 + 0.22;
+            float mx = (float) Math.cos(a2) * 33f, mz = (float) Math.sin(a2) * 33f;
+            float mh = 5.2f + (mi % 3) * 2.8f;
+            drawMesh(vaoSphere, sphereN, vp, compose(mx, mh * 0.3f - 1.35f, mz, 0, 0, 7.8f, mh, 7.8f),
+                    0.17f + 0.12f * fr, 0.14f + 0.1f * fg, 0.3f + 0.16f * fb, 0f, 0, 0, ex, ey, ez);
+        }
+        for (int ci = 0; ci < 7; ci++) {
+            double a3 = ci * Math.PI / 3.5 + 0.55;
+            float cx2 = (float) Math.cos(a3) * 26f, cz2 = (float) Math.sin(a3) * 26f;
+            drawMesh(vaoSphere, sphereN, vp, compose(cx2, 8.6f + (ci % 3) * 1.5f, cz2, 0, 0, 5.4f, 1.4f, 3.6f),
+                    0.66f + 0.1f * fr, 0.62f + 0.1f * fg, 0.88f + 0.1f * fb, 0.2f, 0, 0, ex, ey, ez);
+        }
         float[] floor = identity();
         scale(floor, 26f, 1, 26f);
         drawMeshTex(vaoDisc, discN, vp, floor, fr, fg, fb, 0, 0, 0.15f, floorTex, ex, ey, ez);
@@ -393,6 +420,7 @@ public class Renderer implements GLSurfaceView.Renderer {
         if (s.type == 2) { r = 1.08f; g = 0.97f; b = 0.62f; }
         if (s.type == 3) { r = 1.1f; g = 1.05f; b = 0.85f; }
         if (s.type == 4) { r = 1f; g = 0.62f; b = 0.78f; }
+        if (s.type == 5) { r = 0.8f; g = 0.62f; b = 1.15f; }
 
         float lunge = Math.max(0, s.atkAnim) * 0.42f;
         float wind = Math.max(0, s.atkT) * 1.3f;
@@ -438,15 +466,16 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
         }
 
-        // полоса жизни — плоская и стабильная, не «плывёт» и не косит
-        if ((s.hp < s.hpMax && s.hp > 0) || s.boss) {
+        // полоса жизни — ровная, всегда лицом к камере
+        if (((s.hp < s.hpMax && s.hp > 0) || s.boss) && !cleanHud3D) {
             float frac = Math.max(0.02f, s.hp / s.hpMax);
             float topY = s.rad * 2.1f + 0.3f;
             float barW = s.boss ? 2.4f : 1.35f;
-            float[] bg = trs(bx, topY, bz, 0, 1);
+            float barAng = (float) Math.atan2(ex - bx, ez - bz);
+            float[] bg = trs(bx, topY, bz, barAng, 1);
             scale(bg, barW, 0.02f, 0.22f);
             drawMesh(vaoCube, cubeN, vp, bg, 0.08f, 0.06f, 0.1f, 0.35f, 0, 0, ex, ey, ez);
-            float[] fl = trs(bx - barW * (1 - frac) / 2, topY + 0.02f, bz, 0, 1);
+            float[] fl = trs(bx - barW * (1 - frac) / 2, topY + 0.02f, bz, barAng, 1);
             scale(fl, barW * frac, 0.02f, 0.18f);
             float hr = 0.95f - frac * 0.65f, hg = 0.3f + frac * 0.6f;
             drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.25f, 0.55f, 0, 0, ex, ey, ez);
@@ -463,6 +492,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     SamPart[] mageParts;
     SamPart[] samsaParts;
     public static int glowType = 0;
+    public volatile boolean cleanHud3D = false; // скрыть 3D-UI для демо/видео
     int texLabel = 0;
     public volatile int frameCount = 0;
     long lastFrameNs = 0;
@@ -536,7 +566,7 @@ public class Renderer implements GLSurfaceView.Renderer {
         if (mageParts == null) mageParts = loadSam("mage");
         if (mageParts != null) {
             // готовая 3D-модель волшебника (KayKit Mage, CC0), цельная, не рассыпается
-            float[] m = compose(game.px, bob, game.pz, walk * 0.12f + sway, ang, 2.55f, 2.55f, 2.55f);
+            float[] m = compose(game.px, 0.14f + bob, game.pz, walk * 0.12f + sway, ang, 2.55f, 2.55f, 2.55f);
             drawParts(mageParts, vp, m, 1f, 1f, 1f, 0.05f, ex, ey, ez);
         } else {
             // запасной вид, если модель не загрузилась

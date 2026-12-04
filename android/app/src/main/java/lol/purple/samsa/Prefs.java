@@ -13,6 +13,34 @@ public class Prefs {
         sp = c.getSharedPreferences("samsa", Context.MODE_PRIVATE);
     }
 
+    public int avatar() { return sp.getInt("avatar", -1); }
+
+    public void setAvatar(int v) { sp.edit().putInt("avatar", v).apply(); }
+
+    public long lastDailyDay() { return sp.getLong("last_daily_day", 0); }
+
+    public void setLastDailyDay(long v) { sp.edit().putLong("last_daily_day", v).apply(); }
+
+    public int dailyStreak() { return sp.getInt("daily_streak", 0); }
+
+    public void setDailyStreak(int v) { sp.edit().putInt("daily_streak", v).apply(); }
+
+    public int wavesToday() { return sp.getInt("waves_today", 0); }
+
+    public void setWavesToday(int v) { sp.edit().putInt("waves_today", v).apply(); }
+
+    public long lastQuestDay() { return sp.getLong("last_quest_day", 0); }
+
+    public void setLastQuestDay(long v) { sp.edit().putLong("last_quest_day", v).apply(); }
+
+    public String cfgBanner() { return sp.getString("cfg_banner", ""); }
+
+    public void setCfgBanner(String v) { sp.edit().putString("cfg_banner", v).apply(); }
+
+    public float cfgSpawnMult() { return sp.getFloat("cfg_spawn_mult", 1f); }
+
+    public void setCfgSpawnMult(float v) { sp.edit().putFloat("cfg_spawn_mult", v).apply(); }
+
     public int lastBroadcast() { return sp.getInt("last_broadcast", 0); }
 
     public void setLastBroadcast(int v) { sp.edit().putInt("last_broadcast", v).apply(); }

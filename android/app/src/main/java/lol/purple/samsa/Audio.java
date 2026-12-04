@@ -66,6 +66,11 @@ public class Audio {
             "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ossuary%206%20-%20Air.mp3",
             "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Lento.mp3",
             "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ready%20Aim%20Fire.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cut%20and%20Run.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Exhilarate.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Disco%20con%20Tutti.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hitman.mp3",
+            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Take%20a%20Chance.mp3",
     };
     final java.util.ArrayList<Integer> radioOrder = new java.util.ArrayList<>();
     int radioIdx = 0, radioFails = 0;

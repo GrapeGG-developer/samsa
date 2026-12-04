@@ -114,6 +114,15 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showBanner(wave % 5 == 0 ? "\u26A0 \u0412\u043E\u043B\u043D\u0430 " + wave + " \u2014 \u0421\u0410\u041C\u0421\u0410-\u0411\u041E\u0421\u0421!" : "\u0412\u043E\u043B\u043D\u0430 " + wave + " \u00B7 \u0431\u043E\u043D\u0443\u0441 \u0437\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u043D\u0443\u044E"));
             }
             @Override public void onWaveCleared(final int wave) {
+                try {
+                    long todayQ = System.currentTimeMillis() / 86400000L;
+                    if (prefs.lastQuestDay() != todayQ) { prefs.setWavesToday(0); prefs.setLastQuestDay(todayQ); }
+                    prefs.setWavesToday(prefs.wavesToday() + 1);
+                    if (prefs.wavesToday() == 3) {
+                        prefs.setCoins(prefs.coins() + 250);
+                        runOnUiThread(() -> toast(" \u0415\u0436\u0435\u0434\u043D\u0435\u0432\u043A\u0430: 3 \u0432\u043E\u043B\u043D\u044B \u0437\u0430 \u0434\u0435\u043D\u044C \u2014 +250 \u043C\u043E\u043D\u0435\u0442!"));
+                    }
+                } catch (Exception ignored) {}
                 runOnUiThread(() -> showBanner("\u2705 \u0412\u043E\u043B\u043D\u0430 " + wave + " \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430! \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u043F\u0440\u0438\u0431\u044B\u043B \u00B7 \u0431\u043E\u043D\u0443\u0441 \u043C\u043E\u043D\u0435\u0442"));
             }
             @Override public void onHurt() {
@@ -154,6 +163,8 @@ public class MainActivity extends Activity {
                 Net.execute("CREATE TABLE IF NOT EXISTS crashes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, version TEXT, device TEXT, error TEXT, stack TEXT)");
                 Net.execute("CREATE TABLE IF NOT EXISTS telemetry (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, version TEXT, device TEXT, fps REAL, mem_mb INTEGER, quality INTEGER)");
                 Net.execute("CREATE TABLE IF NOT EXISTS broadcasts (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, type TEXT, content TEXT, url TEXT)");
+                Net.execute("CREATE TABLE IF NOT EXISTS config (keyy TEXT PRIMARY KEY, value TEXT)");
+                try { Net.execute("ALTER TABLE players ADD COLUMN avatar TEXT"); } catch (Exception ignored) {}
             } catch (Exception ignored) {}
         }).start();
         Thread.setDefaultUncaughtExceptionHandler((thr, ex) -> {
@@ -176,6 +187,8 @@ public class MainActivity extends Activity {
             try { android.os.Process.killProcess(android.os.Process.myPid()); } catch (Exception ignored) {}
             System.exit(1);
         });
+        game.spawnMult = prefs.cfgSpawnMult();
+        demoGame.spawnMult = prefs.cfgSpawnMult();
         demoGame = new Game();
         demoGame.demo = true;
         demoGame.weapon = "fork";
@@ -187,7 +200,8 @@ public class MainActivity extends Activity {
         root.addView(gameView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlay = new FrameLayout(this);
-        root.addView(new JoystickView(this, game), new FrameLayout.LayoutParams(
+        joyView = new JoystickView(this, game);
+        root.addView(joyView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -278,6 +292,55 @@ public class MainActivity extends Activity {
         target.setTranslationY(dp(18));
         if (target == scrLevel) target.setRotationX(12f);
         target.animate().alpha(1f).translationY(0f).rotationX(0f).setDuration(260).start();
+        // стаггер-анимация элементов меню и паузы
+        try {
+            if ((target == scrMenu || target == scrPause) && target.getChildCount() > 0) {
+                ViewGroup col = (ViewGroup) (target.getChildAt(0) instanceof ViewGroup ? target.getChildAt(0) : target);
+                for (int ci2 = 0; ci2 < col.getChildCount(); ci2++) {
+                    View ch = col.getChildAt(ci2);
+                    ch.setAlpha(0f);
+                    ch.setTranslationY(dp(22));
+                    ch.animate().alpha(1f).translationY(0f).setStartDelay(40 + ci2 * 55L).setDuration(280).start();
+                }
+            }
+        } catch (Exception ignored) {}
+        // демо за меню / кино-режим: скрываем весь игровой UI
+        if (gameView != null && gameView.renderer != null) {
+            boolean menuMode2 = (target == scrMenu || target == scrMap);
+            gameView.renderer.cleanHud3D = menuMode2 || cinemaMode;
+        }
+        if (joyView != null) {
+            joyView.setVisibility((target == scrHud && !cinemaMode) ? View.VISIBLE : View.GONE);
+        }
+        if (cinemaMode && target == scrHud) scrHud.setVisibility(View.GONE);
+        ensureCinemaRestore();
+        if (cinemaRestore != null) cinemaRestore.setVisibility(cinemaMode ? View.VISIBLE : View.GONE);
+    }
+
+    void ensureCinemaRestore() {
+        if (cinemaRestore != null) return;
+        try {
+            cinemaRestore = new View(this);
+            cinemaRestore.setOnClickListener(v2 -> {
+                cinemaMode = false;
+                cinemaRestore.setVisibility(View.GONE);
+                if (joyView != null && game != null && game.running) joyView.setVisibility(View.VISIBLE);
+                if (scrHud != null && game != null && game.running) scrHud.setVisibility(View.VISIBLE);
+                if (gameView != null && gameView.renderer != null) gameView.renderer.cleanHud3D = false;
+                toast("\u0418\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D");
+            });
+            FrameLayout.LayoutParams flp2 = new FrameLayout.LayoutParams(dp(110), dp(110));
+            ((ViewGroup) getWindow().getDecorView()).addView(cinemaRestore, flp2);
+        } catch (Exception ignored) {}
+    }
+
+    void openDonate() {
+        try {
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://pay.cloudtips.ru/p/c9e9cb6d")));
+        } catch (Exception e) {
+            toast("pay.cloudtips.ru/p/c9e9cb6d");
+        }
     }
 
     void buildMenu() {
@@ -364,29 +427,69 @@ public class MainActivity extends Activity {
         });
 
 
-        c.addView(gradBtn("\u25B6  ИГРАТЬ", 0xFFC86BFF, 0xFF8E4BFF, 0xFFFFFFFF, v -> {
+        // === игровой расклад как в Archero: В БОЙ по центру снизу ===
+        View menuSpacer = new View(this);
+        c.addView(menuSpacer, new LinearLayout.LayoutParams(1, 0, 1f));
+
+        LinearLayout rowTop = new LinearLayout(this);
+        rowTop.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = dp(8);
+        rowTop.addView(menuBtn(" \u041F\u0440\u043E\u0444\u0438\u043B\u044C", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
-            startGame();
-        }));
-        c.addView(menuBtn("\uD83D\uDCC2  Загрузить игру", 0x22FFFFFF, TXT, v -> {
-            audio.play("click");
-            loadSlotDialog();
-        }));
-        c.addView(menuBtn("\uD83D\uDED2  Магазин", 0x22FFFFFF, TXT, v -> {
+            showOnly(scrProfile);
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        rowTop.addView(menuBtn(" \u041C\u0430\u0433\u0430\u0437\u0438\u043D", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshShop();
             refreshCoinsLabels();
             showOnly(scrShop);
-        }));
-        c.addView(menuBtn("\uD83D\uDC65  Игроки", 0x22FFFFFF, TXT, v -> {
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        rowTop.addView(menuBtn(" \u0418\u0433\u0440\u043E\u043A\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshFriends();
             showOnly(scrFriends);
-        }));
-        c.addView(menuBtn("\u2699  Настройки", 0x22FFFFFF, TXT, v -> {
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        c.addView(rowTop, rlp);
+
+        View playBtn = gradBtn(" \u0412   \u0411   \u041E   \u0419", 0xFFC86BFF, 0xFF8E4BFF, 0xFFFFFFFF, v -> {
+            audio.play("click");
+            startGame();
+        });
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = dp(4);
+        plp.bottomMargin = dp(10);
+        c.addView(playBtn, plp);
+        try {
+            android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofFloat(1f, 1.045f);
+            pulse.setDuration(900);
+            pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            pulse.addUpdateListener(a2 -> {
+                float v2 = (float) a2.getAnimatedValue();
+                playBtn.setScaleX(v2);
+                playBtn.setScaleY(v2);
+            });
+            pulse.start();
+        } catch (Exception ignored) {}
+
+        LinearLayout rowBottom = new LinearLayout(this);
+        rowBottom.setOrientation(LinearLayout.HORIZONTAL);
+        rowBottom.addView(menuBtn(" \u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            loadSlotDialog();
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        rowBottom.addView(menuBtn(" \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             showOnly(scrSettings);
-        }));
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        rowBottom.addView(menuBtn(" \u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0430\u0442\u044C", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            openDonate();
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        c.addView(rowBottom);
     }
 
     void buildMapSelect() {
@@ -406,6 +509,8 @@ public class MainActivity extends Activity {
                 {"\u25CF  Кухня", "Тёплый кафель, столы-препятствия"},
                 {"\u25CF  Подвал", "Мрачный камень, ящики"},
                 {"\u25CF  Зал", "Паркет и колонны"},
+                {"\u25CF  Космос", "Звёздный пол, тёмная бездна"},
+                {"\u25CF  Пустыня", "Тёплый песок, горы вокруг"},
         };
         for (int i = 0; i < MAPS.length; i++) {
             final int mapId = i;
@@ -586,6 +691,9 @@ public class MainActivity extends Activity {
     TextView merchantBtn;
     AlertDialog merchDialog;
     boolean merchNear = false;
+    JoystickView joyView;
+    boolean cinemaMode = false;
+    View cinemaRestore;
     int lastFrames = 0;
     long lastFpsTs = 0;
     float fpsAvg = 60f;
@@ -1507,6 +1615,40 @@ public class MainActivity extends Activity {
         profileNick = nick;
         profileColor = color;
         scrProfile.removeAllViews();
+        // === ВЫБОР АВАТАРКИ ===
+        try {
+            LinearLayout avRow = card();
+            avRow.setOrientation(LinearLayout.VERTICAL);
+            avRow.addView(tx(" \u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430", 13f, ACCENT, true));
+            final LinearLayout avGrid = new LinearLayout(this);
+            avGrid.setOrientation(LinearLayout.HORIZONTAL);
+            for (int ai = 0; ai < 8; ai++) {
+                final int avId = ai;
+                ImageView av = new ImageView(this);
+                android.graphics.Bitmap abm = texBmp("av" + ai);
+                if (abm != null) av.setImageBitmap(abm);
+                av.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(54), dp(54));
+                alp.setMargins(dp(3), dp(5), dp(3), dp(5));
+                av.setLayoutParams(alp);
+                av.setAlpha(prefs.avatar() == ai ? 1f : 0.5f);
+                av.setOnClickListener(v -> {
+                    audio.play("click");
+                    prefs.setAvatar(avId);
+                    for (int k2 = 0; k2 < avGrid.getChildCount(); k2++) {
+                        avGrid.getChildAt(k2).setAlpha(k2 == avId ? 1f : 0.5f);
+                    }
+                    toast("\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430 \u0432\u044B\u0431\u0440\u0430\u043D\u0430!");
+                    final String avs = "av" + avId;
+                    new Thread(() -> {
+                        try { Net.execute("UPDATE players SET avatar = ? WHERE id = ?", avs, Net.myId); } catch (Exception ignored) {}
+                    }).start();
+                });
+                avGrid.addView(av);
+            }
+            avRow.addView(avGrid);
+            scrProfile.addView(avRow);
+        } catch (Exception ignored) {}
         scrProfile.setBackground(orbsBg());
         scrProfile.addView(header(nick));
         LinearLayout c = new LinearLayout(this);
@@ -1881,6 +2023,7 @@ public class MainActivity extends Activity {
     }
 
     void showMenu() {
+        maybeDailyReward();
         game.paused = true;
         game.running = false;
         game.firing = false;
@@ -2040,6 +2183,37 @@ public class MainActivity extends Activity {
                     new Thread(() -> {
                         try {
                             Net.execute("INSERT INTO telemetry (ts, version, device, fps, mem_mb, quality) VALUES (" + System.currentTimeMillis() + ", '" + versionName() + "', '" + android.os.Build.MODEL.replace("'", "") + "', " + String.format(java.util.Locale.US, "%.1f", fpsU) + ", " + memU + ", " + qU + ")");
+                        } catch (Exception ignored) {}
+                    }).start();
+                }
+                // === админ-конфиг (баннер/спавн) ===
+                if ((mpTick % 500) == 221) {
+                    new Thread(() -> {
+                        try {
+                            org.json.JSONArray rows2 = Net.query("SELECT keyy, value FROM config");
+                            if (rows2 != null) {
+                                for (int i2 = 0; i2 < rows2.length(); i2++) {
+                                    org.json.JSONObject o2 = rows2.getJSONObject(i2);
+                                    String k2 = o2.optString("keyy", "");
+                                    String v2 = o2.optString("value", "");
+                                    if (k2.equals("spawn_mult")) {
+                                        final float m2 = Float.parseFloat(v2);
+                                        prefs.setCfgSpawnMult(m2);
+                                        runOnUiThread(() -> {
+                                            if (game != null) game.spawnMult = m2;
+                                            if (demoGame != null) demoGame.spawnMult = m2;
+                                        });
+                                    } else if (k2.equals("banner")) {
+                                        final String b3 = v2;
+                                        if (!b3.equals(prefs.cfgBanner())) {
+                                            prefs.setCfgBanner(b3);
+                                            runOnUiThread(() -> {
+                                                if (!b3.isEmpty() && !b3.equals("-")) showBanner(b3);
+                                            });
+                                        }
+                                    }
+                                }
+                            }
                         } catch (Exception ignored) {}
                     }).start();
                 }
@@ -2299,6 +2473,12 @@ public class MainActivity extends Activity {
             game.paused = false;
             showOnly(scrHud);
         }));
+        c.addView(menuBtn(" \u041A\u0438\u043D\u043E-\u0440\u0435\u0436\u0438\u043C: \u0441\u043A\u0440\u044B\u0442\u044C UI", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            cinemaMode = true;
+            showOnly(scrHud);
+            toast("UI \u0441\u043A\u0440\u044B\u0442 \u2014 \u0432\u0435\u0440\u043D\u0443\u0442\u044C: \u0442\u0430\u043F \u0432 \u043B\u0435\u0432\u044B\u0439 \u0432\u0435\u0440\u0445\u043D\u0438\u0439 \u0443\u0433\u043E\u043B");
+        }));
         c.addView(menuBtn("\uD83D\uDCBE  Сохранить игру", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             saveSlotDialog();
@@ -2469,6 +2649,137 @@ public class MainActivity extends Activity {
         dd[0].show();
     }
 
+    void maybeDailyReward() {
+        try {
+            long today = System.currentTimeMillis() / 86400000L;
+            if (prefs.lastDailyDay() >= today) return;
+            boolean cont = prefs.lastDailyDay() == today - 1;
+            final int streak = cont ? Math.min(7, prefs.dailyStreak() + 1) : 1;
+            prefs.setLastDailyDay(today);
+            prefs.setDailyStreak(streak);
+            final int reward = new int[]{100, 150, 200, 300, 450, 650, 1000}[streak - 1];
+            final int gems = streak >= 7 ? 5 : 0;
+            LinearLayout body = dialogBody(" \u0415\u0436\u0435\u0434\u043D\u0435\u0432\u043D\u0430\u044F \u043D\u0430\u0433\u0440\u0430\u0434\u0430", "\u0414\u0435\u043D\u044C " + streak + " \u0438\u0437 7 \u2014 \u0441\u0435\u0440\u0438\u044F \u043D\u0435 \u043F\u0440\u0435\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F!");
+            TextView big = tx("+" + reward + " \u043C\u043E\u043D\u0435\u0442" + (gems > 0 ? "  + " + gems + " \u25C6" : ""), 21f, GOLD, true);
+            big.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = dp(12);
+            blp.bottomMargin = dp(12);
+            body.addView(big, blp);
+            final AlertDialog[] dd = new AlertDialog[1];
+            body.addView(menuBtn(" \u0417\u0430\u0431\u0440\u0430\u0442\u044C!", GOLD, 0xFF1B1226, v -> {
+                audio.play("coin");
+                prefs.setCoins(prefs.coins() + reward);
+                if (gems > 0) prefs.setGems(prefs.gems() + gems);
+                refreshCoinsLabels();
+                if (dd[0] != null) dd[0].dismiss();
+            }));
+            AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+            d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dd[0] = d;
+            d.show();
+        } catch (Exception ignored) {}
+    }
+
+    void adminReportsDialog() {
+        LinearLayout body = dialogBody(" \u041E\u0442\u0447\u0451\u0442\u044B", "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u0430...");
+        final TextView info = tx("...", 12.5f, TXT, false);
+        body.addView(info);
+        new Thread(() -> {
+            try {
+                StringBuilder sb = new StringBuilder();
+                org.json.JSONArray c1 = Net.query("SELECT COUNT(*) AS c FROM crashes");
+                org.json.JSONArray c2 = Net.query("SELECT COUNT(*) AS c, AVG(fps) AS f FROM telemetry");
+                org.json.JSONArray c3 = Net.query("SELECT version, error FROM crashes ORDER BY id DESC LIMIT 6");
+                org.json.JSONArray c4 = Net.query("SELECT device, AVG(fps) AS f, MAX(ts) AS t FROM telemetry GROUP BY device ORDER BY t DESC LIMIT 6");
+                if (c1 != null && c1.length() > 0) sb.append("\u0412\u044B\u043B\u0435\u0442\u043E\u0432 \u0432\u0441\u0435\u0433\u043E: ").append(c1.getJSONObject(0).optString("c", "?")).append("\n");
+                if (c2 != null && c2.length() > 0) sb.append("\u0422\u0435\u043B\u0435\u043C\u0435\u0442\u0440\u0438\u044F: ").append(c2.getJSONObject(0).optString("c", "?")).append(" \u0437\u0430\u043C\u0435\u0440\u043E\u0432, \u0441\u0440\u0435\u0434\u043D\u0438\u0439 FPS ").append(String.format(java.util.Locale.US, "%.0f", c2.getJSONObject(0).optDouble("f", 0))).append("\n\n");
+                sb.append("\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 \u0432\u044B\u043B\u0435\u0442\u044B:\n");
+                for (int i = 0; i < (c3 == null ? 0 : c3.length()); i++) {
+                    org.json.JSONObject o = c3.getJSONObject(i);
+                    sb.append("\u2022 ").append(o.optString("version", "")).append(" \u2014 ").append(o.optString("error", "")).append("\n");
+                }
+                sb.append("\n\u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 (FPS):\n");
+                for (int i = 0; i < (c4 == null ? 0 : c4.length()); i++) {
+                    org.json.JSONObject o = c4.getJSONObject(i);
+                    sb.append("\u2022 ").append(o.optString("device", "")).append(" \u2014 ").append(String.format(java.util.Locale.US, "%.0f fps", o.optDouble("f", 0))).append("\n");
+                }
+                final String res = sb.toString();
+                runOnUiThread(() -> {
+                    body.removeView(info);
+                    body.addView(tx(res, 12f, TXT, false));
+                });
+            } catch (Exception e) {
+                final String err = String.valueOf(e.getMessage());
+                runOnUiThread(() -> {
+                    body.removeView(info);
+                    body.addView(tx("Ошибка: " + err, 12f, 0xFFFF6B7A, false));
+                });
+            }
+        }).start();
+        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        for (int i = 0; i < body.getChildCount(); i++) {
+            View ch = body.getChildAt(i);
+            if (ch instanceof LinearLayout) ch.setOnClickListener(v -> d.dismiss());
+        }
+        d.show();
+    }
+
+    void adminControlDialog() {
+        LinearLayout body = dialogBody(" \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435", "\u041F\u0440\u0438\u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F \u043A\u043E \u0432\u0441\u0435\u043C \u0438\u0433\u0440\u043E\u043A\u0430\u043C");
+        body.addView(menuBtn(" \u0411\u0430\u043D\u043D\u0435\u0440 \u0432 \u043C\u0435\u043D\u044E", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            final EditText inp = new EditText(this);
+            inp.setTextColor(TXT);
+            inp.setHintTextColor(SUB);
+            inp.setHint("Текст (или - чтобы убрать)");
+            LinearLayout b2 = dialogBody(" \u0411\u0430\u043D\u043D\u0435\u0440", "\u041F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0432 \u043C\u0435\u043D\u044E \u0443 \u0432\u0441\u0435\u0445");
+            b2.addView(inp);
+            final AlertDialog[] hd = new AlertDialog[1];
+            b2.addView(menuBtn(" \u041F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C", GOLD, 0xFF1B1226, v2 -> {
+                final String txt = inp.getText().toString().trim().replace("'", "");
+                new Thread(() -> {
+                    try {
+                        Net.execute("INSERT OR REPLACE INTO config (keyy, value) VALUES ('banner', '" + txt + "')");
+                        runOnUiThread(() -> toast(" \u0411\u0430\u043D\u043D\u0435\u0440 \u043E\u0431\u043D\u043E\u0432\u043B\u0451\u043D"));
+                    } catch (Exception e) {
+                        runOnUiThread(() -> toast("Ошибка: " + e.getMessage()));
+                    }
+                }).start();
+                if (hd[0] != null) hd[0].dismiss();
+            }));
+            AlertDialog d2 = new AlertDialog.Builder(this).setView(b2).create();
+            d2.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            hd[0] = d2;
+            d2.show();
+        }));
+        body.addView(menuBtn(" \u0421\u043F\u0430\u0432\u043D: \u043C\u0435\u0434\u043B\u0435\u043D\u043D\u0435\u0435 (x0.7)", 0x22FFFFFF, TXT, v -> setConfig("spawn_mult", "0.7")));
+        body.addView(menuBtn(" \u0421\u043F\u0430\u0432\u043D: \u043E\u0431\u044B\u0447\u043D\u043E (x1)", 0x22FFFFFF, TXT, v -> setConfig("spawn_mult", "1")));
+        body.addView(menuBtn(" \u0421\u043F\u0430\u0432\u043D: \u0431\u044B\u0441\u0442\u0440\u0435\u0435 (x1.4)", 0x22FFFFFF, TXT, v -> setConfig("spawn_mult", "1.4")));
+        body.addView(menuBtn(" \u0422\u0435\u0445\u0440\u0430\u0431\u043E\u0442\u044B: \u0432\u043A\u043B", 0x22FFFFFF, TXT, v -> setConfig("maintenance", "1")));
+        body.addView(menuBtn(" \u0422\u0435\u0445\u0440\u0430\u0431\u043E\u0442\u044B: \u0432\u044B\u043A\u043B", 0x22FFFFFF, TXT, v -> setConfig("maintenance", "0")));
+        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        for (int i = 0; i < body.getChildCount(); i++) {
+            View ch = body.getChildAt(i);
+            if (ch instanceof LinearLayout) ch.setOnClickListener(v -> d.dismiss());
+        }
+        d.show();
+    }
+
+    void setConfig(final String key, final String val) {
+        new Thread(() -> {
+            try {
+                Net.execute("INSERT OR REPLACE INTO config (keyy, value) VALUES ('" + key + "', '" + val + "')");
+                runOnUiThread(() -> toast(" \u041F\u0440\u0438\u043C\u0435\u043D\u0435\u043D\u043E: " + key));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Ошибка: " + e.getMessage()));
+            }
+        }).start();
+    }
+
     void showBroadcast(String type, String content, String url) {
         try {
             if ("alert".equals(type)) {
@@ -2636,6 +2947,14 @@ public class MainActivity extends Activity {
         glob.addView(menuBtn(" \u041E\u043F\u043E\u0432\u0435\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             broadcastSendDialog("alert");
+        }));
+        glob.addView(menuBtn(" \u041E\u0442\u0447\u0451\u0442\u044B \u0438 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminReportsDialog();
+        }));
+        glob.addView(menuBtn(" \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0438\u0433\u0440\u043E\u0439", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminControlDialog();
         }));
         glob.addView(menuBtn("\uD83D\uDD04 \u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u0435\u0441\u0441\u0438\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
@@ -3585,7 +3904,7 @@ public class MainActivity extends Activity {
         h.setOrientation(LinearLayout.HORIZONTAL);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(dp(18), dp(16), dp(18), dp(8));
-        TextView back = tx("\u2190", 22, TXT, true);
+        TextView back = tx("\u2190", 31f, TXT, true);
         back.setOnClickListener(v -> {
             audio.play("click");
             showMenu();
