@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(MainActivity.this::showDeath);
             }
             @Override public void onWave(final int wave) {
-                runOnUiThread(() -> showBanner("Волна " + wave));
+                runOnUiThread(() -> showBanner(wave % 5 == 0 ? "\u26A0 \u0412\u043E\u043B\u043D\u0430 " + wave + " \u2014 \u0421\u0410\u041C\u0421\u0410-\u0411\u041E\u0421\u0421!" : "\u0412\u043E\u043B\u043D\u0430 " + wave + " \u00B7 \u0431\u043E\u043D\u0443\u0441 \u0437\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u043D\u0443\u044E"));
             }
             @Override public void onHurt() {
                 runOnUiThread(() -> {
@@ -226,14 +226,11 @@ public class MainActivity extends Activity {
 
     void buildMenu() {
         scrMenu.setBackground(orbsBg());
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        c.setPadding(dp(24), dp(56), dp(24), dp(40));
-        sv.addView(c);
-        scrMenu.addView(sv, new LinearLayout.LayoutParams(
+        c.setPadding(dp(20), dp(18), dp(20), dp(12));
+        scrMenu.addView(c, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         ImageView logo = new ImageView(this);
@@ -244,11 +241,12 @@ public class MainActivity extends Activity {
             }
         });
         logo.setClipToOutline(true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(112), dp(112));
-        lp.bottomMargin = dp(16);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(76), dp(76));
+        lp.bottomMargin = dp(6);
         c.addView(logo, lp);
+        logo.setOnClickListener(v -> onLogoTap(logo));
 
-        c.addView(center("САМСА", 38, TXT, true));
+        c.addView(center("\u0421\u0410\u041C\u0421\u0410", 28, TXT, true));
         TextView sub = tx("Треугольное нашествие от первого лица", 14.5f, SUB, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -260,10 +258,11 @@ public class MainActivity extends Activity {
         LinearLayout verRow = new LinearLayout(this);
         verRow.setOrientation(LinearLayout.HORIZONTAL);
         verRow.setGravity(Gravity.CENTER);
-        TextView vBig = tx(versionName(), 26, ACCENT, true);
+        TextView vBig = tx(versionName(), 20, ACCENT, true);
         vBig.setLetterSpacing(0.09f);
         vBig.setShadowLayer(18, 0, 0, 0x55C86BFF);
         verRow.addView(vBig);
+        vBig.setOnClickListener(v -> onVersionTap());
         verRow.addView(tx("  (Build " + buildNumber() + ")", 13, SUB, false));
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -277,11 +276,11 @@ public class MainActivity extends Activity {
         mlp.bottomMargin = dp(8);
         c.addView(meta, mlp);
 
-        menuCoins = tx("С-коины: " + prefs.coins(), 14.5f, GOLD, true);
+        menuCoins = tx("С-коины: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems(), 13.5f, GOLD, true);
         menuCoins.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp2.bottomMargin = dp(14);
+        clp2.bottomMargin = dp(8);
         c.addView(menuCoins, clp2);
         updatePill = tx("⬆ Доступно обновление!", 12.5f, 0xFF1B1226, true);
         updatePill.setGravity(Gravity.CENTER);
@@ -290,30 +289,13 @@ public class MainActivity extends Activity {
         updatePill.setVisibility(View.GONE);
         LinearLayout.LayoutParams uplp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        uplp.bottomMargin = dp(12);
+        uplp.bottomMargin = dp(6);
         c.addView(updatePill, uplp);
         updatePill.setOnClickListener(v -> {
             audio.play("click");
             if (!updVer.isEmpty()) showUpdateDialog(updVer, updNotes, updUrl);
         });
 
-        ImageView art = new ImageView(this);
-        try {
-            android.graphics.Bitmap abmp = android.graphics.BitmapFactory.decodeStream(getAssets().open("textures/menu_art.png"));
-            art.setImageBitmap(abmp);
-        } catch (Exception ignored) {
-        }
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(24));
-            }
-        });
-        art.setClipToOutline(true);
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(168));
-        alp.bottomMargin = dp(18);
-        c.addView(art, alp);
 
         c.addView(gradBtn("\u25B6  ИГРАТЬ", 0xFFC86BFF, 0xFF8E4BFF, 0xFFFFFFFF, v -> {
             audio.play("click");
@@ -415,6 +397,17 @@ public class MainActivity extends Activity {
         top.addView(menu);
         scrHud.addView(top, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+
+        merchantBtn = tx("\uD83D\uDED2  \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u0440\u044F\u0434\u043E\u043C! \u2014 \u043D\u0430\u0436\u043C\u0438  ", 13f, 0xFF1B1226, true);
+        merchantBtn.setBackground(pill(GOLD, dp(999)));
+        merchantBtn.setGravity(Gravity.CENTER);
+        merchantBtn.setPadding(dp(16), dp(7), dp(16), dp(7));
+        merchantBtn.setVisibility(View.GONE);
+        merchantBtn.setOnClickListener(v -> onMerchantTap());
+        LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mbLp.topMargin = dp(6);
+        scrHud.addView(merchantBtn, mbLp);
 
         // здоровье в стеклянной карточке
         LinearLayout hpCard = new LinearLayout(this);
@@ -520,6 +513,326 @@ public class MainActivity extends Activity {
         }));
     }
 
+    TextView merchantBtn;
+    AlertDialog merchDialog;
+    int logoTaps = 0, verTaps = 0, balTaps = 0;
+
+    void onLogoTap(ImageView logo) {
+        audio.play("click");
+        logoTaps++;
+        if (logoTaps >= 7) {
+            logoTaps = 0;
+            audio.play("win");
+            logo.animate().rotationBy(720f).scaleX(1.4f).scaleY(1.4f).setDuration(750)
+                    .withEndAction(() -> logo.animate().rotation(0f).scaleX(1f).scaleY(1f).setDuration(300).start()).start();
+            if (!prefs.egg("logo")) {
+                prefs.setEgg("logo");
+                prefs.setCoins(prefs.coins() + 100);
+                refreshCoinsLabels();
+                showBanner("\uD83C\uDF89 \u041F\u0410\u0421\u0425\u0410\u041B\u041A\u0410! \u0420\u0430\u0434\u0443\u0436\u043D\u0430\u044F \u0441\u0430\u043C\u0441\u0430 \u043F\u0440\u0438\u043D\u0435\u0441\u043B\u0430 +100 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432!");
+            } else {
+                showBanner("\uD83C\uDF89 \u0420\u0430\u0434\u0443\u0436\u043D\u0430\u044F \u0441\u0430\u043C\u0441\u0430 \u0441\u043D\u043E\u0432\u0430 \u0442\u0430\u043D\u0446\u0443\u0435\u0442!");
+            }
+        } else if (logoTaps >= 4) {
+            toast("\u0425\u043C... \u0438\u043A\u043E\u043D\u043A\u0430 \u0447\u0442\u043E-\u0442\u043E \u0437\u0430\u043C\u044B\u0441\u043B\u0438\u043B\u0430...");
+        }
+    }
+
+    void onVersionTap() {
+        audio.play("click");
+        verTaps++;
+        if (verTaps >= 5) {
+            verTaps = 0;
+            showBanner("\uD83D\uDD0E \u0421\u0435\u043A\u0440\u0435\u0442: \u0442\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u043B\u044E\u0431\u0438\u0442 \u043A\u0443\u043D\u0436\u0443\u0442!");
+        }
+    }
+
+    void onBalanceTap() {
+        audio.play("click");
+        balTaps++;
+        if (balTaps >= 10) {
+            balTaps = 0;
+            if (!prefs.egg("bal")) {
+                prefs.setEgg("bal");
+                prefs.setCoins(prefs.coins() + 50);
+                refreshShop();
+                refreshCoinsLabels();
+                audio.play("coin");
+                showBanner("\uD83C\uDF89 \u041F\u0430\u0441\u0445\u0430\u043B\u043A\u0430: +50 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432!");
+            } else {
+                toast("\u0411\u0430\u043D\u043A \u043A\u0443\u043D\u0436\u0443\u0442\u0430 \u043F\u043E\u043C\u043D\u0438\u0442 \u0442\u0435\u0431\u044F!");
+            }
+        }
+    }
+
+    android.graphics.Bitmap itemIcon(String kind) {
+        int S = 96;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(S, S, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFF241A38);
+        cv.drawRoundRect(0, 0, S, S, 22, 22, p);
+        if (kind.equals("coin")) {
+            p.setColor(0xFFB08D3F);
+            cv.drawCircle(48, 50, 27, p);
+            p.setColor(0xFFF3C449);
+            cv.drawCircle(48, 47, 27, p);
+            p.setColor(0xFFB08D3F);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(48, 32); d.lineTo(60, 47); d.lineTo(48, 62); d.lineTo(36, 47); d.close();
+            cv.drawPath(d, p);
+        } else if (kind.equals("gem")) {
+            p.setColor(0xFF3FD9FF);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(30, 40); d.lineTo(48, 22); d.lineTo(66, 40); d.lineTo(48, 78); d.close();
+            cv.drawPath(d, p);
+            p.setColor(0xFF8FEAFF);
+            android.graphics.Path d2 = new android.graphics.Path();
+            d2.moveTo(30, 40); d2.lineTo(48, 22); d2.lineTo(48, 78); d2.close();
+            cv.drawPath(d2, p);
+        } else if (kind.equals("sword")) {
+            p.setColor(0xFFC9D4E6);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(68, 14); d.lineTo(80, 26); d.lineTo(42, 64); d.lineTo(36, 58); d.close();
+            cv.drawPath(d, p);
+            p.setColor(0xFFB08D3F);
+            cv.drawRoundRect(24, 52, 46, 62, 6, 6, p);
+            p.setColor(0xFF6E4B2F);
+            cv.drawRoundRect(16, 62, 32, 82, 6, 6, p);
+        } else if (kind.equals("heart")) {
+            p.setColor(0xFFFF5A6E);
+            cv.drawCircle(36, 38, 16, p);
+            cv.drawCircle(60, 38, 16, p);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(21, 46); d.lineTo(75, 46); d.lineTo(48, 78); d.close();
+            cv.drawPath(d, p);
+        } else if (kind.equals("star")) {
+            p.setColor(0xFFF3C449);
+            android.graphics.Path d = new android.graphics.Path();
+            for (int i = 0; i < 10; i++) {
+                double a = -Math.PI / 2 + i * Math.PI / 5;
+                float rr = (i % 2 == 0) ? 30 : 13;
+                float x = 48 + (float) Math.cos(a) * rr, y = 50 + (float) Math.sin(a) * rr;
+                if (i == 0) d.moveTo(x, y); else d.lineTo(x, y);
+            }
+            d.close();
+            cv.drawPath(d, p);
+        } else if (kind.equals("potion")) {
+            p.setColor(0xFFB9A8D9);
+            cv.drawRoundRect(40, 18, 56, 30, 5, 5, p);
+            p.setColor(0xFFFF5AC8);
+            cv.drawCircle(48, 56, 24, p);
+            p.setColor(0xFFB06CFF);
+            cv.drawCircle(40, 48, 8, p);
+        } else if (kind.equals("crown")) {
+            p.setColor(0xFFF3C449);
+            android.graphics.Path d = new android.graphics.Path();
+            d.moveTo(18, 68); d.lineTo(24, 30); d.lineTo(42, 50); d.lineTo(48, 24); d.lineTo(54, 50); d.lineTo(72, 30); d.lineTo(78, 68); d.close();
+            cv.drawPath(d, p);
+        } else if (kind.startsWith("glow")) {
+            int col = 0xFF3FA9FF;
+            if (kind.equals("glow-gold")) col = 0xFFF3C449;
+            else if (kind.equals("glow-ice")) col = 0xFF8FD9FF;
+            else if (kind.equals("glow-rainbow")) col = 0xFFB06CFF;
+            else if (kind.equals("glow-neon")) col = 0xFF26E6FF;
+            android.graphics.RadialGradient rg = new android.graphics.RadialGradient(48, 48, 30,
+                    new int[]{col, (col & 0x00FFFFFF)}, null, android.graphics.Shader.TileMode.CLAMP);
+            p.setShader(rg);
+            cv.drawCircle(48, 48, 32, p);
+            p.setShader(null);
+        } else if (kind.startsWith("theme")) {
+            int[] cols = {0xFFC86BFF, 0xFF3FA9FF, 0xFFF3C449, 0xFF2ECC71};
+            if (kind.equals("theme-sunset")) cols = new int[]{0xFFFFB347, 0xFFFF5E62, 0xFFB84A39, 0xFF7A2E2E};
+            else if (kind.equals("theme-neon")) cols = new int[]{0xFF00E5FF, 0xFF4DD8FF, 0xFFB24DFF, 0xFF00FFC8};
+            else if (kind.equals("theme-mint")) cols = new int[]{0xFF2ECC71, 0xFF7DFFB2, 0xFF16A085, 0xFFB2FFE2};
+            else if (kind.equals("theme-dark")) cols = new int[]{0xFFE74C3C, 0xFF8E44AD, 0xFF34495E, 0xFF2C3E50};
+            android.graphics.RectF rf = new android.graphics.RectF(18, 18, 78, 78);
+            for (int i = 0; i < 4; i++) {
+                p.setColor(cols[i]);
+                cv.drawArc(rf, i * 90 + 3, 84, true, p);
+            }
+        }
+        return b;
+    }
+
+    LinearLayout shopCardI(String icon, String title, String desc, String price) {
+        LinearLayout card = shopCard(title, desc, price);
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(itemIcon(icon));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        lp.rightMargin = dp(10);
+        card.addView(iv, 0, lp);
+        return card;
+    }
+
+    static final String[][] GLOWS = {
+            {"none", "\u0411\u0435\u0437 \u0441\u0432\u0435\u0447\u0435\u043D\u0438\u044F", "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u044B\u0439 \u0432\u0438\u0434", "0"},
+            {"neon", "\u041D\u0435\u043E\u043D", "\u0413\u043E\u043B\u0443\u0431\u043E\u0439 \u043E\u0440\u0435\u043E\u043B \u0432\u043E\u043A\u0440\u0443\u0433 \u0433\u0435\u0440\u043E\u044F", "500"},
+            {"gold", "\u0417\u043E\u043B\u043E\u0442\u043E", "\u0426\u0430\u0440\u0441\u043A\u0438\u0439 \u0431\u043B\u0435\u0441\u043A", "800"},
+            {"ice", "\u041B\u0451\u0434", "\u041C\u043E\u0440\u043E\u0437\u043D\u0430\u044F \u0434\u044B\u043C\u043A\u0430", "800"},
+            {"rainbow", "\u0420\u0430\u0434\u0443\u0433\u0430", "\u041F\u0435\u0440\u0435\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0432\u0441\u0435\u043C\u0438 \u0446\u0432\u0435\u0442\u0430\u043C\u0438", "1400"},
+    };
+
+    static final String[][] THEMES = {
+            {"classic", "\u041A\u043B\u0430\u0441\u0441\u0438\u043A\u0430", "\u0424\u0438\u043E\u043B\u0435\u0442\u043E\u0432\u044B\u0439 \u0432\u0435\u0447\u0435\u0440", "0", "#3FA9FF", "#FF7043", "1.0,1.0,1.0"},
+            {"sunset", "\u0417\u0430\u043A\u0430\u0442", "\u0422\u0451\u043F\u043B\u044B\u0435 \u043E\u0433\u043D\u0438", "700", "#FFB347", "#FF5E62", "1.12,0.92,0.82"},
+            {"neon", "\u041D\u0435\u043E\u043D-\u0433\u043E\u0440\u043E\u0434", "\u0413\u043E\u043B\u0443\u0431\u043E\u0439 \u0440\u0430\u0437\u0440\u044F\u0434", "700", "#00E5FF", "#FF4DD8", "0.85,1.0,1.18"},
+            {"mint", "\u041C\u044F\u0442\u0430", "\u0421\u0432\u0435\u0436\u0430\u044F \u0437\u0435\u043B\u0435\u043D\u044C", "700", "#2ECC71", "#16A085", "0.88,1.12,0.95"},
+            {"dark", "\u0422\u044C\u043C\u0430", "\u041A\u0440\u0430\u0441\u043D\u044B\u0435 \u0442\u0435\u043D\u0438", "1000", "#E74C3C", "#8E44AD", "0.82,0.76,0.88"},
+    };
+
+    void applyThemeAndGlow() {
+        int gi = 0;
+        String g = prefs.glow();
+        if (g.equals("neon")) gi = 1;
+        else if (g.equals("gold")) gi = 2;
+        else if (g.equals("ice")) gi = 3;
+        else if (g.equals("rainbow")) gi = 4;
+        Renderer.glowType = gi;
+        String th = prefs.theme();
+        String[] cfg = null;
+        for (String[] s : THEMES) if (s[0].equals(th)) cfg = s;
+        if (cfg != null) {
+            JoystickView.leftColor = android.graphics.Color.parseColor(cfg[4]);
+            JoystickView.rightColor = android.graphics.Color.parseColor(cfg[5]);
+            String[] m = cfg[6].split(",");
+            Renderer.mapTintR = Float.parseFloat(m[0]);
+            Renderer.mapTintG = Float.parseFloat(m[1]);
+            Renderer.mapTintB = Float.parseFloat(m[2]);
+        }
+    }
+
+    void onMerchantTap() {
+        if (game == null || game.merchant == null) return;
+        float dx = game.px - game.merchant.x, dz = game.pz - game.merchant.z;
+        if (Math.sqrt(dx * dx + dz * dz) < 6.5f) {
+            showMerchant();
+        } else {
+            audio.play("click");
+            toast("\u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u0436\u0434\u0451\u0442 \u0443 \u043F\u0440\u0438\u043B\u0430\u0432\u043A\u0430 \u2014 \u043F\u043E\u0434\u043E\u0439\u0434\u0438 \u0431\u043B\u0438\u0436\u0435!");
+        }
+    }
+
+    void showMerchant() {
+        audio.play("click");
+        game.paused = true;
+        final java.util.Random r = new java.util.Random(game.merchant.seed);
+        final List<String[]> off = new java.util.ArrayList<>();
+        final List<String> bought = new java.util.ArrayList<>();
+        final String[] w = Game.WEAPONS[1 + r.nextInt(Game.WEAPONS.length - 1)];
+        int wp = Math.max(60, Integer.parseInt(w[3]) * (70 + r.nextInt(41)) / 100);
+        off.add(new String[]{"weapon", w[0], "\u2694 " + w[1], w[2], String.valueOf(wp)});
+        String[][] stPool = {
+                {"hp", "\u2764 \u041A\u0440\u0435\u043F\u043A\u0438\u0439 \u043F\u0438\u0440\u043E\u0436\u043E\u043A", "+20 \u043A \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u044E", String.valueOf(200 + r.nextInt(160))},
+                {"dmg", "\u2694 \u041E\u0441\u0442\u0440\u0430\u044F \u0432\u0438\u043B\u043A\u0430", "+12% \u043A \u0443\u0440\u043E\u043D\u0443", String.valueOf(280 + r.nextInt(180))},
+                {"rate", "\u26A1 \u041B\u043E\u0432\u043A\u0438\u0435 \u043F\u0430\u043B\u044C\u0446\u044B", "+10% \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0440\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u0438", String.valueOf(280 + r.nextInt(180))},
+                {"speed", "\uD83D\uDC5F \u0428\u0443\u0441\u0442\u0440\u044B\u0435 \u043D\u043E\u0433\u0438", "+8% \u043A \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438", String.valueOf(220 + r.nextInt(150))},
+        };
+        int i1 = r.nextInt(4), i2 = (i1 + 1 + r.nextInt(3)) % 4;
+        off.add(stPool[i1]);
+        off.add(stPool[i2]);
+        off.add(new String[]{"heal", "\u2757 \u041B\u0435\u0447\u0435\u0431\u043D\u044B\u0439 \u043F\u0438\u0440\u043E\u0433", "\u041F\u043E\u043B\u043D\u043E\u0435 \u043B\u0435\u0447\u0435\u043D\u0438\u0435", String.valueOf(110 + r.nextInt(90))});
+        off.add(new String[]{"gems", "\u25C6 \u041E\u0431\u043C\u0435\u043D \u0432\u0430\u043B\u044E\u0442\u044B", "250 \u043C\u043E\u043D\u0435\u0442 \u2192 1 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B", "250"});
+        off.add(new String[]{"xp", "\uD83C\uDFCB \u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430", "+5% \u043A \u0443\u0440\u043E\u043D\u0443 \u0437\u0430 3 \u043E\u043F\u044B\u0442\u0430", "3"});
+
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(dp(22), dp(18), dp(22), dp(18));
+        lay.addView(tx("\uD83D\uDED2 \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u0432\u043E\u043B\u043D\u044B " + game.wave, 19f, GOLD, true));
+        TextView sub = tx("\u0410\u0441\u0441\u043E\u0440\u0442\u0438\u043C\u0435\u043D\u0442 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0439 \u0438 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F \u043A\u0430\u0436\u0434\u0443\u044E \u0432\u043E\u043B\u043D\u0443", 11.5f, SUB, false);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = dp(10);
+        lay.addView(sub, slp);
+        lay.addView(tx("\u0421-\u043A\u043E\u0438\u043D\u044B: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems() + "   ·   \u2605 \u043E\u043F\u044B\u0442: " + game.xp, 12.5f, ACCENT, true));
+
+        for (final String[] o : off) {
+            LinearLayout card = shopCard(o[2], o[3], o[0].equals("xp") ? o[4] + " \u043E\u043F\u044B\u0442\u0430" : o[4] + " \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
+            String ik = "star";
+            if (o[0].equals("weapon")) ik = "sword";
+            else if (o[0].equals("hp")) ik = "heart";
+            else if (o[0].equals("heal")) ik = "potion";
+            else if (o[0].equals("gems")) ik = "gem";
+            else if (o[0].equals("dmg")) ik = "sword";
+            else if (o[0].equals("rate")) ik = "crown";
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(itemIcon(ik));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(38), dp(38));
+            ilp.rightMargin = dp(9);
+            card.addView(iv, 0, ilp);
+            card.addView(shopBtn("\u041A\u0443\u043F\u0438\u0442\u044C", GOLD, 0xFF1B1226, v -> {
+                if (bought.contains(o[1] + o[2])) { toast("\u0423\u0436\u0435 \u043A\u0443\u043F\u043B\u0435\u043D\u043E"); return; }
+                if (o[0].equals("xp")) {
+                    if (game.xp >= 3) {
+                        game.xp -= 3;
+                        game.dmgMul *= 1.05f;
+                        bought.add(o[1] + o[2]);
+                        audio.play("coin");
+                        toast("\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430: +5% \u0443\u0440\u043E\u043D\u0430");
+                        closeMerchant();
+                    } else {
+                        audio.play("hurt");
+                        toast("\u041D\u0443\u0436\u043D\u043E 3 \u043E\u043F\u044B\u0442\u0430 (\u0441\u0435\u0439\u0447\u0430\u0441 " + game.xp + ")");
+                    }
+                    return;
+                }
+                int price = Integer.parseInt(o[4]);
+                if (prefs.coins() < price) {
+                    audio.play("hurt");
+                    toast("\u041D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u043C\u043E\u043D\u0435\u0442");
+                    return;
+                }
+                prefs.setCoins(prefs.coins() - price);
+                refreshCoinsLabels();
+                if (o[0].equals("weapon")) {
+                    prefs.ownWeapon(o[1]);
+                    prefs.setWeapon(o[1]);
+                    game.weapon = o[1];
+                    game.wskin = prefs.wskin();
+                    toast("\u041A\u0443\u043F\u043B\u0435\u043D\u043E: " + o[2]);
+                } else if (o[0].equals("hp")) {
+                    game.hpMax += 20;
+                    game.hp += 20;
+                    toast("\u0417\u0434\u043E\u0440\u043E\u0432\u044C\u0435 +20");
+                } else if (o[0].equals("dmg")) {
+                    game.dmgMul *= 1.12f;
+                    toast("\u0423\u0440\u043E\u043D +12%");
+                } else if (o[0].equals("rate")) {
+                    game.rateMul *= 1.12f;
+                    toast("\u0421\u043A\u043E\u0440\u043E\u0441\u0442\u0440\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C +10%");
+                } else if (o[0].equals("speed")) {
+                    game.speed *= 1.08f;
+                    toast("\u0421\u043A\u043E\u0440\u043E\u0441\u0442\u044C +8%");
+                } else if (o[0].equals("heal")) {
+                    game.hp = game.hpMax;
+                    toast("\u0417\u0434\u043E\u0440\u043E\u0432\u044C\u0435 \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E!");
+                } else if (o[0].equals("gems")) {
+                    prefs.setGems(prefs.gems() + 1);
+                    toast("\u041E\u0431\u043C\u0435\u043D: +1 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B");
+                }
+                bought.add(o[1] + o[2]);
+                audio.play("coin");
+                closeMerchant();
+            }));
+            lay.addView(card);
+        }
+
+        lay.addView(shopBtn("\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u043B\u0430\u0432\u043A\u0443", 0x22FFFFFF, TXT, v -> closeMerchant()));
+        merchDialog = new AlertDialog.Builder(this).setView(lay).create();
+        merchDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        merchDialog.setOnDismissListener(dialog -> closeMerchant());
+        merchDialog.show();
+    }
+
+    void closeMerchant() {
+        if (game != null) game.paused = false;
+        if (merchDialog != null) {
+            AlertDialog d2 = merchDialog;
+            merchDialog = null;
+            d2.dismiss();
+        }
+    }
+
     void buildShop() {
         scrShop.setBackground(orbsBg());
         LinearLayout head = header("\uD83D\uDED2 Магазин");
@@ -544,6 +857,7 @@ public class MainActivity extends Activity {
         shopTop.addView(shopCoins, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView balTag = tx("\u2726 магазин", 11f, 0xFFB9A8D9, true);
         shopTop.addView(balTag);
+        shopTop.setOnClickListener(v -> onBalanceTap());
         scrShop.addView(shopTop, balLp);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -759,36 +1073,63 @@ public class MainActivity extends Activity {
         List<String> ownW = prefs.ownedWeapons();
         List<String> ownS = prefs.ownedWSkins();
 
-        shopList.addView(sectionLabel("ОРУЖИЕ  ·  нажми \u00BBi\u00AB для описания"));
-        for (final String[] w : Game.WEAPONS) {
-            LinearLayout card = shopCard(w[1], w[2], dev || ownW.contains(w[0]) ? (myRole >= 1 ? "Бесплатно" : "Открыто") : (w[3].equals("0") ? "Бесплатно" : w[3] + " С-коинов"));
-            card.addView(shopBtn("  \u00BBi\u00AB  ", 0x22FFFFFF, ACCENT, v -> {
-                audio.play("click");
-                weaponInfoDialog(w);
-            }));
-            boolean isOwned = dev || ownW.contains(w[0]) || w[3].equals("0");
-            if (prefs.weapon().equals(w[0])) {
+        shopList.addView(sectionLabel("СВЕЧЕНИЯ ПРОФИЛЯ  ·  ореол вокруг героя"));
+        for (final String[] s : GLOWS) {
+            LinearLayout card = shopCardI("glow-" + s[0], s[1], s[2], dev || prefs.ownedGlows().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " С-коинов"));
+            boolean isOwned = dev || prefs.ownedGlows().contains(s[0]) || s[3].equals("0");
+            if (prefs.glow().equals(s[0])) {
                 card.addView(shopBtn("Выбран", 0x33FFFFFF, SUB, null));
             } else if (isOwned) {
                 card.addView(shopBtn("Выбрать", ACCENT, 0xFF1B1226, v -> {
-                    prefs.setWeapon(w[0]);
-                    game.weapon = w[0];
+                    prefs.setGlow(s[0]);
+                    applyThemeAndGlow();
                     audio.play("click");
                     refreshShop();
                 }));
             } else {
                 card.addView(shopBtn("Купить", GREEN, 0xFF1B1226, v -> {
-                    if (prefs.coins() >= Integer.parseInt(w[3])) {
-                        prefs.setCoins(prefs.coins() - Integer.parseInt(w[3]));
-                        prefs.ownWeapon(w[0]);
-                        prefs.setWeapon(w[0]);
-                        game.weapon = w[0];
+                    if (prefs.coins() >= Integer.parseInt(s[3])) {
+                        prefs.setCoins(prefs.coins() - Integer.parseInt(s[3]));
+                        prefs.ownGlow(s[0]);
+                        prefs.setGlow(s[0]);
+                        applyThemeAndGlow();
                         audio.play("coin");
-                        toast("Куплено: " + w[1]);
+                        toast("Куплено: " + s[1]);
                         refreshShop();
                     } else {
                         audio.play("hurt");
-                        toast("Не хватает монет (нужно " + w[3] + ", есть " + prefs.coins() + ")");
+                        toast("Не хватает монет (нужно " + s[3] + ", есть " + prefs.coins() + ")");
+                    }
+                }));
+            }
+        }
+
+        shopList.addView(sectionLabel("ЦВЕТА ИГРЫ  ·  джойстики и оттенок карты"));
+        for (final String[] s : THEMES) {
+            LinearLayout card = shopCardI("theme-" + s[0], s[1], s[2], dev || prefs.ownedThemes().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " С-коинов"));
+            boolean isOwned = dev || prefs.ownedThemes().contains(s[0]) || s[3].equals("0");
+            if (prefs.theme().equals(s[0])) {
+                card.addView(shopBtn("Выбран", 0x33FFFFFF, SUB, null));
+            } else if (isOwned) {
+                card.addView(shopBtn("Выбрать", ACCENT, 0xFF1B1226, v -> {
+                    prefs.setTheme(s[0]);
+                    applyThemeAndGlow();
+                    audio.play("click");
+                    refreshShop();
+                }));
+            } else {
+                card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> {
+                    if (prefs.coins() >= Integer.parseInt(s[3])) {
+                        prefs.setCoins(prefs.coins() - Integer.parseInt(s[3]));
+                        prefs.ownTheme(s[0]);
+                        prefs.setTheme(s[0]);
+                        applyThemeAndGlow();
+                        audio.play("coin");
+                        toast("Куплено: " + s[1]);
+                        refreshShop();
+                    } else {
+                        audio.play("hurt");
+                        toast("Не хватает монет (нужно " + s[3] + ", есть " + prefs.coins() + ")");
                     }
                 }));
             }
@@ -797,6 +1138,11 @@ public class MainActivity extends Activity {
         shopList.addView(sectionLabel("СКИНЫ ОРУЖИЯ"));
         for (final String[] s : Game.WSKINS) {
             LinearLayout card = shopCard(s[1], "Внешний вид оружия", dev || ownS.contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " монет"));
+            ImageView sic = new ImageView(this);
+            sic.setImageBitmap(itemIcon("sword"));
+            LinearLayout.LayoutParams silp = new LinearLayout.LayoutParams(dp(36), dp(36));
+            silp.rightMargin = dp(10);
+            card.addView(sic, 0, silp);
             View dot = new View(this);
             GradientDrawable dd = new GradientDrawable();
             dd.setShape(GradientDrawable.OVAL);
@@ -835,12 +1181,12 @@ public class MainActivity extends Activity {
 
         shopList.addView(sectionLabel("ДОНАТ"));
         String[][] DONATE = {
-                {"Пакет 1000 монет", "Быстрый старт", "99\u20BD"},
-                {"Пакет 5000 монет", "Золотой запас", "299\u20BD"},
-                {"Все скины разом", "Полная коллекция", "499\u20BD"},
+                {"Пакет 1000 С-коинов", "Быстрый старт", "99\u20BD"},
+                {"Пакет 5000 С-коинов", "Золотой запас", "299\u20BD"},
+                {"Пакет 15000 С-коинов", "Гора кунжута", "599\u20BD"},
         };
         for (final String[] d : DONATE) {
-            LinearLayout card = shopCard(d[0], d[1], d[2]);
+            LinearLayout card = shopCardI("coin", d[0], d[1], d[2]);
             card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> showBuyError()));
         }
 
@@ -1236,6 +1582,7 @@ public class MainActivity extends Activity {
         game.weapon = prefs.weapon();
         game.wskin = prefs.wskin();
         game.start(mapId);
+        applyThemeAndGlow();
         hudWeapon.setText(weaponTitle() + " · " + skinTitle());
         showOnly(scrHud);
         audio.music("battle");
@@ -1310,6 +1657,10 @@ public class MainActivity extends Activity {
         public void run() {
             if (scrHud.getVisibility() == View.VISIBLE) {
                 hudWave.setText("Волна " + game.wave);
+                if (merchantBtn != null) {
+                    boolean showM = game.merchant != null && game.running && !game.paused && !game.dead;
+                    merchantBtn.setVisibility(showM ? View.VISIBLE : View.GONE);
+                }
                 hudXp.setText("Ур. " + game.level);
                 hudLevel.setText((int) game.xp + "/" + (int) game.xpNeed);
                 String cs2 = "\u2666 " + game.runCoins;
@@ -2604,17 +2955,17 @@ public class MainActivity extends Activity {
         mg.setCornerRadius(dp(19));
         mg.setStroke(dp(1), (fill & 0x00FFFFFF) | 0x33000000);
         b.setBackground(mg);
-        b.setPadding(dp(22), dp(15), dp(22), dp(15));
+        b.setPadding(dp(22), dp(10), dp(22), dp(10));
         b.setOnClickListener(clk);
         pressFx(b);
         LinearLayout wrap = new LinearLayout(this);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         b.setLayoutParams(blp);
         wrap.addView(b);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wlp.topMargin = dp(11);
+        wlp.topMargin = dp(6);
         wrap.setLayoutParams(wlp);
         return wrap;
     }
@@ -2723,17 +3074,17 @@ public class MainActivity extends Activity {
         g.setCornerRadius(dp(19));
         b.setBackground(g);
         liveGradient(g, c1, c2);
-        b.setPadding(dp(22), dp(15), dp(22), dp(15));
+        b.setPadding(dp(22), dp(10), dp(22), dp(10));
         b.setOnClickListener(clk);
         pressFx(b);
         LinearLayout wrap = new LinearLayout(this);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
         b.setLayoutParams(blp);
         wrap.addView(b);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wlp.topMargin = dp(11);
+        wlp.topMargin = dp(6);
         wrap.setLayoutParams(wlp);
         return wrap;
     }

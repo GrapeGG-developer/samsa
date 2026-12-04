@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Random;
 
 public class Game {
-    public static final float ARENA_R = 13f;
+    public static final float ARENA_R = 16.5f;
 
     public interface Listener {
         void onLevelUp(List<Integer> offers);
@@ -70,6 +70,7 @@ public class Game {
         float atkT = 0, atkAnim = 0;
         public float x, z, hp, hpMax, speed, hop, rot, rad, atkCd, flash;
         public int type;
+        public boolean boss;
     }
 
     public static class Coin {
@@ -281,7 +282,9 @@ public class Game {
         if (waveT > 24) {
             waveT = 0;
             wave++;
+            runCoins += 12 + wave * 3;
             setMap((wave - 1) % 3); // карта меняется с каждой волной
+            spawnMerchant();
             if (listener != null) listener.onWave(wave);
             if (wave % 5 == 0) spawnBoss();
         }
@@ -392,7 +395,12 @@ public class Game {
             }
             if (dist < 0.85f) {
                 coins.remove(i);
-                runCoins += cn.value;
+                int teamMul = 100;
+                for (Ally pp : allies) {
+                    float ddx = pp.x - px, ddz = pp.z - pz;
+                    if (ddx * ddx + ddz * ddz < 49f) { teamMul = 120; break; }
+                }
+                runCoins += cn.value * teamMul / 100;
                 if (listener != null) listener.onSound("coin");
             }
         }
@@ -693,12 +701,35 @@ public class Game {
         sm.x = 0;
         sm.z = -(ARENA_R - 2.5f);
         sm.type = 4;
-        sm.hp = 340 * (1 + wave * 0.22f);
+        sm.boss = true;
+        sm.hp = 420 * (1 + wave * 0.25f);
         sm.hpMax = sm.hp;
-        sm.speed = 1.25f;
-        sm.rad = 1.7f;
+        sm.speed = 1.45f;
+        sm.rad = 1.9f;
         sm.rot = 0;
         samsas.add(sm);
+    }
+
+    public static class Merchant {
+        public float x, z, hop;
+        public int seed;
+    }
+
+    public Merchant merchant;
+
+    void spawnMerchant() {
+        Merchant m = new Merchant();
+        m.seed = rnd.nextInt(999999);
+        float a = rnd.nextFloat() * 6.28f;
+        m.x = px + (float) Math.cos(a) * 5.2f;
+        m.z = pz + (float) Math.sin(a) * 5.2f;
+        float rr = (float) Math.sqrt(m.x * m.x + m.z * m.z);
+        if (rr > ARENA_R - 2.4f) {
+            m.x *= (ARENA_R - 2.4f) / rr;
+            m.z *= (ARENA_R - 2.4f) / rr;
+        }
+        m.hop = 0;
+        merchant = m;
     }
 
     void burst(float x, float y, float z, int n, float r, float g, float b) {

@@ -140,6 +140,68 @@ public class Prefs {
         sp.edit().putString("friends", join(l)).apply();
     }
 
+    public int gems() { return sp.getInt("gems", 0); }
+
+    public void setGems(int v) { sp.edit().putInt("gems", v).apply(); }
+
+    public String glow() { return sp.getString("glow", "none"); }
+
+    public void setGlow(String s) { sp.edit().putString("glow", s).apply(); }
+
+    public List<String> ownedGlows() {
+        List<String> out = new ArrayList<>();
+        for (String s : sp.getString("ownedGlows", "none").split(",")) {
+            if (!s.isEmpty()) out.add(s);
+        }
+        return out;
+    }
+
+    public void ownGlow(String s) {
+        List<String> l = ownedGlows();
+        if (!l.contains(s)) {
+            l.add(s);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < l.size(); i++) {
+                if (i > 0) sb.append(",");
+                sb.append(l.get(i));
+            }
+            sp.edit().putString("ownedGlows", sb.toString()).apply();
+        }
+    }
+
+    public String theme() { return sp.getString("theme", "classic"); }
+
+    public void setTheme(String s) { sp.edit().putString("theme", s).apply(); }
+
+    public List<String> ownedThemes() {
+        List<String> out = new ArrayList<>();
+        for (String s : sp.getString("ownedThemes", "classic").split(",")) {
+            if (!s.isEmpty()) out.add(s);
+        }
+        return out;
+    }
+
+    public void ownTheme(String s) {
+        List<String> l = ownedThemes();
+        if (!l.contains(s)) {
+            l.add(s);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < l.size(); i++) {
+                if (i > 0) sb.append(",");
+                sb.append(l.get(i));
+            }
+            sp.edit().putString("ownedThemes", sb.toString()).apply();
+        }
+    }
+
+    public boolean egg(String id) { return sp.getBoolean("egg_" + id, false); }
+
+    public void setEgg(String id) { sp.edit().putBoolean("egg_" + id, true).apply(); }
+
+    public boolean merchantBought() { return sp.getBoolean("mbought", false); }
+
+    public void setMerchantBought() { sp.edit().putBoolean("mbought", true).apply(); }
+
     public void reset() { sp.edit().clear().apply(); }
 
     static String join(List<String> l) {

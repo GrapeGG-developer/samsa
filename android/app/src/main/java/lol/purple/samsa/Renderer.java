@@ -222,13 +222,14 @@ public class Renderer implements GLSurfaceView.Renderer {
             wallTex = texWall;
             fr = 1.05f; fb = 0.95f;
         }
+        fr *= mapTintR; fg *= mapTintG; fb *= mapTintB;
         float[] floor = identity();
-        scale(floor, 15.4f, 1, 15.4f);
+        scale(floor, 19.5f, 1, 19.5f);
         drawMeshTex(vaoDisc, discN, vp, floor, fr, fg, fb, 0, 0, 0.15f, floorTex, ex, ey, ez);
 
         float[] wall = trs(0, 1.7f, 0, 0, 1);
-        scale(wall, 27.6f, 3.4f, 27.6f);
-        drawMeshTex(vaoTube, tubeN, vp, wall, 0.92f, 0.9f, 1f, 0.18f, 1, 0.22f, wallTex, ex, ey, ez);
+        scale(wall, 34.5f, 3.4f, 34.5f);
+        drawMeshTex(vaoTube, tubeN, vp, wall, 0.92f * mapTintR, 0.9f * mapTintG, 1f * mapTintB, 0.18f, 1, 0.22f, wallTex, ex, ey, ez);
 
         if (game != null) {
             for (Game.Obst o : game.obsts) drawObstacle(vp, o, ex, ey, ez);
@@ -288,6 +289,9 @@ public class Renderer implements GLSurfaceView.Renderer {
         // самсы
         for (Game.Samsa s : game.samsas) drawSamsa(vp, s, ex, ey, ez);
 
+        // торговец между волнами
+        if (game.merchant != null) drawMerchant(vp, game.merchant, ex, ey, ez);
+
         // союзники по мультиплееру — полупрозрачные
         if (game.allies != null && !game.allies.isEmpty()) {
             GLES30.glEnable(GLES30.GL_BLEND);
@@ -326,6 +330,41 @@ public class Renderer implements GLSurfaceView.Renderer {
         GLES30.glDisable(GLES30.GL_BLEND);
     }
 
+    void drawMerchant(float[] vp, Game.Merchant m, float ex, float ey, float ez) {
+        long t = System.currentTimeMillis();
+        m.hop += 0.03f;
+        float bob = (float) Math.abs(Math.sin(m.hop)) * 0.07f;
+        float ang = (float) Math.atan2(ex - m.x, ez - m.z);
+        // тёплый ореол на земле
+        float[] ring = trs(m.x, 0.04f, m.z, 0, 2.1f);
+        GLES30.glEnable(GLES30.GL_BLEND);
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
+        drawMesh(vaoDisc, discN, vp, ring, 1f, 0.75f, 0.3f, 0.35f, 0, 0, ex, ey, ez);
+        GLES30.glDisable(GLES30.GL_BLEND);
+        // тело-роба
+        drawMesh(vaoCyl, cylN, vp, compose(m.x, 0.62f + bob, m.z, 0, ang, 0.56f, 1.18f, 0.56f), 0.5f, 0.32f, 0.2f, 0.1f, 0, 0, ex, ey, ez);
+        // фартук
+        drawMesh(vaoCube, cubeN, vp, compose(m.x, 0.66f + bob, m.z, 0, ang, 0.62f, 0.8f, 0.12f), 0.92f, 0.76f, 0.42f, 0.1f, 0, 0, ex, ey, ez);
+        // голова
+        drawMesh(vaoSphere, sphereN, vp, trs(m.x, 1.52f + bob, m.z, 0, 0.36f), 0.93f, 0.72f, 0.55f, 0.1f, 0, 0, ex, ey, ez);
+        // усы
+        drawMesh(vaoCube, cubeN, vp, compose(m.x + (float) Math.sin(ang) * 0.3f, 1.42f + bob, m.z + (float) Math.cos(ang) * 0.3f, 0, ang, 0.34f, 0.07f, 0.1f), 0.28f, 0.18f, 0.1f, 0, 0, 0, ex, ey, ez);
+        // широкополая шляпа
+        drawMesh(vaoCyl, cylN, vp, compose(m.x, 1.82f + bob, m.z, 0, ang, 0.68f, 0.08f, 0.68f), 0.55f, 0.2f, 0.16f, 0.12f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCyl, cylN, vp, compose(m.x, 2.02f + bob, m.z, 0, ang, 0.38f, 0.34f, 0.38f), 0.62f, 0.26f, 0.2f, 0.12f, 0, 0, ex, ey, ez);
+        // прилавок с товаром
+        float fx = m.x + (float) Math.sin(ang) * 1.15f, fz = m.z + (float) Math.cos(ang) * 1.15f;
+        drawMesh(vaoCube, cubeN, vp, compose(fx, 0.72f, fz, 0, ang, 1.5f, 0.1f, 0.7f), 0.62f, 0.42f, 0.22f, 0.08f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCube, cubeN, vp, compose(fx, 0.36f, fz, 0, ang, 1.3f, 0.72f, 0.5f), 0.48f, 0.31f, 0.17f, 0.06f, 0, 0, ex, ey, ez);
+        // товары: золото, кристалл, зелье
+        drawMesh(vaoSphere, sphereN, vp, trs(fx - 0.42f, 0.86f + bob * 0.3f, fz, 0, 0.16f), 1f, 0.82f, 0.28f, 0.5f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCube, cubeN, vp, compose(fx, 0.9f + bob * 0.3f, fz, 0.6f, (float) (t * 0.001), 0.17f, 0.17f, 0.17f), 0.35f, 0.85f, 1f, 1.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(fx + 0.42f, 0.88f + bob * 0.3f, fz, 0, 0.15f), 1f, 0.35f, 0.6f, 0.85f, 0, 0, ex, ey, ez);
+        // фонарь
+        drawMesh(vaoCyl, cylN, vp, compose(m.x - (float) Math.sin(ang) * 1.0f, 1.1f, m.z - (float) Math.cos(ang) * 1.0f, 0, 0, 0.05f, 1.6f, 0.05f), 0.35f, 0.28f, 0.2f, 0.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(m.x - (float) Math.sin(ang) * 1.0f, 2.02f, m.z - (float) Math.cos(ang) * 1.0f, 0, 0.16f), 1f, 0.85f, 0.45f, 1.4f, 0, 0, ex, ey, ez);
+    }
+
     float[] shadowMat(float x, float z, float rad) {
         return trs(x, 0.02f, z, 0, rad);
     }
@@ -358,6 +397,21 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMeshTex(vaoSamsa, samsaN, vp, m, r * 1.36f, g * 1.14f, b * 0.76f, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
         }
 
+        // босс: корона и зловещее свечение
+        if (s.boss) {
+            float[] ring = trs(bx, 0.05f, bz, 0, s.rad * 1.7f);
+            scale(ring, 1, 1, 1);
+            GLES30.glEnable(GLES30.GL_BLEND);
+            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
+            drawMesh(vaoDisc, discN, vp, ring, 0.9f, 0.12f, 0.16f, 0.55f, 0, 0, ex, ey, ez);
+            GLES30.glDisable(GLES30.GL_BLEND);
+            for (int k = 0; k < 5; k++) {
+                double ca = s.rot + k * 1.2566;
+                drawMesh(vaoCyl, cylN, vp, compose(bx + (float) Math.cos(ca) * s.rad * 0.32f, bounce + s.rad * 1.28f, bz + (float) Math.sin(ca) * s.rad * 0.32f, 0, 0, 0.1f, 0.3f, 0.1f), 1f, 0.84f, 0.28f, 0.5f, 0, 0, ex, ey, ez);
+                drawMesh(vaoSphere, sphereN, vp, trs(bx + (float) Math.cos(ca) * s.rad * 0.32f, bounce + s.rad * 1.52f, bz + (float) Math.sin(ca) * s.rad * 0.32f, 0, s.rad * 0.09f), 1f, 0.3f, 0.25f, 0.8f, 0, 0, ex, ey, ez);
+            }
+        }
+
         // глаза — самса смотрит на камеру
         float camA = (float) Math.atan2(ex - bx, ez - bz);
         float ux = (float) Math.sin(camA), uz = (float) Math.cos(camA);
@@ -373,15 +427,17 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
         }
 
-        // полоса жизни при стрельбе
-        if (s.hp < s.hpMax && s.hp > 0) {
+        // полоса жизни — развёрнута к камере, у босса всегда видна
+        if ((s.hp < s.hpMax && s.hp > 0) || s.boss) {
             float frac = Math.max(0.02f, s.hp / s.hpMax);
-            float topY = bounce + s.rad * 1.5f;
-            float[] bg = trs(bx, topY, bz, 0, 1);
-            scale(bg, 1.45f, 0.05f, 0.2f);
+            float topY = bounce + s.rad * (s.boss ? 1.42f : 1.5f);
+            float barW = s.boss ? 2.5f : 1.45f;
+            float camA2 = (float) Math.atan2(ex - bx, ez - bz);
+            float rx = (float) Math.cos(camA2), rz = -(float) Math.sin(camA2);
+            float[] bg = compose(bx, topY, bz, 0, camA2, barW, 0.05f, 0.2f);
             drawMesh(vaoCube, cubeN, vp, bg, 0.1f, 0.07f, 0.12f, 0.2f, 0, 0, ex, ey, ez);
-            float[] fl = trs(bx - 1.45f * (1 - frac) / 2, topY + 0.035f, bz, 0, 1);
-            scale(fl, 1.45f * frac, 0.055f, 0.16f);
+            float fo = (barW / 2f) * (frac - 1f);
+            float[] fl = compose(bx + rx * fo, topY + 0.035f, bz + rz * fo, 0, camA2, barW * frac, 0.055f, 0.16f);
             float hr = 0.95f - frac * 0.65f, hg = 0.3f + frac * 0.6f;
             drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.25f, 0.5f, 0, 0, ex, ey, ez);
         }
@@ -396,6 +452,8 @@ public class Renderer implements GLSurfaceView.Renderer {
 
     SamPart[] mageParts;
     SamPart[] samsaParts;
+    public static int glowType = 0;
+    public static float mapTintR = 1, mapTintG = 1, mapTintB = 1;
 
     SamPart[] loadSam(String name) {
         try {
@@ -472,6 +530,26 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(game.px, 2.25f + bob, game.pz, 0, 0.36f), 0.36f, 0.24f, 0.18f, 0.1f, 0, 0, ex, ey, ez);
             drawMesh(vaoCyl, cylN, vp, compose(game.px, 2.55f + bob, game.pz, -0.12f, ang, 0.6f, 0.06f, 0.6f), 0.22f, 0.31f, 0.62f, 0.1f, 0, 0, ex, ey, ez);
             drawMesh(vaoCyl, cylN, vp, compose(game.px, 2.9f + bob, game.pz, -0.16f, ang, 0.34f, 0.6f, 0.34f), 0.27f, 0.37f, 0.72f, 0.1f, 0, 0, ex, ey, ez);
+        }
+
+        // свечение профиля
+        if (glowType > 0) {
+            float gr, gg, gb;
+            long tt = System.currentTimeMillis();
+            if (glowType == 1) { gr = 0.25f; gg = 0.9f; gb = 1f; }
+            else if (glowType == 2) { gr = 1f; gg = 0.82f; gb = 0.3f; }
+            else if (glowType == 3) { gr = 0.55f; gg = 0.85f; gb = 1f; }
+            else {
+                gr = (float) (Math.sin(tt * 0.0021) * 0.5 + 0.5);
+                gg = (float) (Math.sin(tt * 0.0021 + 2.1) * 0.5 + 0.5);
+                gb = (float) (Math.sin(tt * 0.0021 + 4.2) * 0.5 + 0.5);
+            }
+            float pulse = 0.88f + 0.12f * (float) Math.sin(tt * 0.005);
+            float[] g = trs(game.px, 0.05f, game.pz, 0, 1.45f * pulse);
+            GLES30.glEnable(GLES30.GL_BLEND);
+            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
+            drawMesh(vaoDisc, discN, vp, g, gr, gg, gb, 0.8f, 0, 0, ex, ey, ez);
+            GLES30.glDisable(GLES30.GL_BLEND);
         }
 
         // оружие в руках, направлено на цель

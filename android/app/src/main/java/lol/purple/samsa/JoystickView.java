@@ -16,8 +16,11 @@ public class JoystickView extends View {
     float ltx, lty, rtx, rty;
     int lId = -1, rId = -1;
     boolean lAct = false, rAct = false;
+    float smInX, smInZ, smAimX, smAimZ; // сглаженный ввод
+    long lastTouch = 0;
 
     Paint pRing, pBase, pThumb, pGlow, pIcon;
+    public static int leftColor = 0xFF3FA9FF, rightColor = 0xFFFF7043;
 
     public JoystickView(Context c, Game g) {
         super(c);
@@ -36,10 +39,10 @@ public class JoystickView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        rad = Math.min(w * 0.20f, h * 0.115f);
-        lcx = w * 0.235f;
-        rcx = w * 0.765f;
-        lcy = rcy = h - rad - dpx(78);
+        rad = Math.min(w * 0.225f, h * 0.13f);
+        lcx = w * 0.225f;
+        rcx = w * 0.775f;
+        lcy = rcy = h - rad - dpx(52);
         ltx = lcx; lty = lcy; rtx = rcx; rty = rcy;
     }
 
@@ -101,29 +104,41 @@ public class JoystickView extends View {
         float cx = left ? lcx : rcx, cy = left ? lcy : rcy;
         float dx = x - cx, dy = y - cy;
         float d = (float) Math.sqrt(dx * dx + dy * dy);
-        float max = rad * 0.92f;
+        float max = rad * 1.02f;
         if (d > max) { dx = dx / d * max; dy = dy / d * max; }
         if (left) { ltx = cx + dx; lty = cy + dy; }
         else { rtx = cx + dx; rty = cy + dy; }
+        lastTouch = System.currentTimeMillis();
     }
 
     void pushGame() {
         if (game == null) return;
-        float max = rad * 0.92f;
+        float max = rad * 1.02f;
+        float tInX = 0, tInZ = 0, tAimX = 0, tAimZ = 0;
         if (lAct) {
-            game.inX = clamp((ltx - lcx) / max * 1.14f);
-            game.inZ = clamp((lty - lcy) / max * 1.14f);
-        } else {
-            game.inX = 0;
-            game.inZ = 0;
+            tInX = (ltx - lcx) / max * 1.14f;
+            tInZ = (lty - lcy) / max * 1.14f;
         }
         if (rAct) {
-            game.aimX = clamp((rtx - rcx) / max * 1.14f);
-            game.aimZ = clamp((rty - rcy) / max * 1.14f);
-        } else {
-            game.aimX = 0;
-            game.aimZ = 0;
+            tAimX = (rtx - rcx) / max * 1.14f;
+            tAimZ = (rty - rcy) / max * 1.14f;
         }
+        // мягкий дедзон: центр не дёргается
+        float dz = 0.13f;
+        if (Math.abs(tInX) < dz) tInX = 0;
+        if (Math.abs(tInZ) < dz) tInZ = 0;
+        if (Math.abs(tAimX) < dz) tAimX = 0;
+        if (Math.abs(tAimZ) < dz) tAimZ = 0;
+        // сглаживание — без рывков
+        float k = 0.42f;
+        smInX += (clamp(tInX) - smInX) * k;
+        smInZ += (clamp(tInZ) - smInZ) * k;
+        smAimX += (clamp(tAimX) - smAimX) * k;
+        smAimZ += (clamp(tAimZ) - smAimZ) * k;
+        game.inX = smInX;
+        game.inZ = smInZ;
+        game.aimX = smAimX;
+        game.aimZ = smAimZ;
     }
 
     static float clamp(float v) {
@@ -145,8 +160,8 @@ public class JoystickView extends View {
             rty += (rcy - rty) * 0.38f;
             moving = true;
         }
-        drawStick(cv, lcx, lcy, ltx, lty, lAct, 0xFF7ED957, t, true);
-        drawStick(cv, rcx, rcy, rtx, rty, rAct, 0xFFB44CFF, t, false);
+        drawStick(cv, lcx, lcy, ltx, lty, lAct, leftColor, t, true);
+        drawStick(cv, rcx, rcy, rtx, rty, rAct, rightColor, t, false);
         if (moving || lAct || rAct) postInvalidateOnAnimation();
     }
 
@@ -182,8 +197,11 @@ public class JoystickView extends View {
         pThumb.setShader(old);
         pIcon.setColor(Color.WHITE);
         pIcon.setAlpha(act ? 235 : 165);
-        pIcon.setTextSize(rad * 0.42f);
+        pIcon.setTextSize(rad * (left ? 0.42f : 0.42f));
         cv.drawText(left ? "\u25B2" : "\u25CE", tx, ty + rad * 0.15f, pIcon);
+        pIcon.setTextSize(rad * 0.21f);
+        pIcon.setAlpha(act ? 200 : 110);
+        cv.drawText(left ? "\u0425\u041E\u0414" : "\u041E\u0413\u041E\u041D\u042C", cx, cy + rad + dpx(13), pIcon);
     }
 
     static int lighten(int c) {
