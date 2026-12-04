@@ -13,6 +13,10 @@ public class Prefs {
         sp = c.getSharedPreferences("samsa", Context.MODE_PRIVATE);
     }
 
+    public int lastBroadcast() { return sp.getInt("last_broadcast", 0); }
+
+    public void setLastBroadcast(int v) { sp.edit().putInt("last_broadcast", v).apply(); }
+
     public String savedGame() { return sp.getString("saved_game", ""); }
 
     public void setSavedGame(String v) { sp.edit().putString("saved_game", v == null ? "" : v).apply(); }

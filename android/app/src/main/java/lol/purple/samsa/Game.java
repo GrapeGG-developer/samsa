@@ -49,6 +49,8 @@ public class Game {
     public boolean running = false, paused = false, dead = false;
     public boolean demo = false;
     float demoT = 0;
+    public int pierce = 0;
+    public float homing = 0, shotSpd = 1f, bulletSize = 1f;
     public float shake = 0;
 
     public final List<Samsa> samsas = new ArrayList<>();
@@ -96,6 +98,8 @@ public class Game {
     public static class Bullet {
         public float x, y, z, vx, vz, dmg, life, size, r, g, b, aoe;
         public boolean crit;
+        public int pierce = 0;
+    public float homing = 0;
     }
 
     public static class DmgNum {
@@ -173,6 +177,7 @@ public class Game {
         hp = 100;
         hpMax = 100;
         speed = 6.1f;
+        pierce = 0; homing = 0; shotSpd = 1f; bulletSize = 1f;
         dmgMul = 1;
         rateMul = 1;
         crit = 0.06f;
@@ -302,7 +307,7 @@ public class Game {
         // волны: убил всех врагов — волна пройдена; дальше перерыв с торговцем
         if (waveActive) {
             spawnT -= dt;
-            float interval = Math.max(0.26f, 1.2f - wave * 0.06f);
+            float interval = Math.max(0.22f, 1.0f - wave * 0.055f);
             if (spawnT <= 0 && spawned < waveQuota) {
                 spawnT = interval;
                 int n = 1;
@@ -466,6 +471,21 @@ public class Game {
         // пули
         for (int i = bullets.size() - 1; i >= 0; i--) {
             Bullet b = bullets.get(i);
+            if (b.homing > 0) {
+                Samsa nearS = null;
+                float nd = 36f;
+                for (Samsa sm : samsas) {
+                    float hx = sm.x - b.x, hz = sm.z - b.z;
+                    float hd = hx * hx + hz * hz;
+                    if (hd < nd) { nd = hd; nearS = sm; }
+                }
+                if (nearS != null) {
+                    float hx = nearS.x - b.x, hz = nearS.z - b.z;
+                    float hl = (float) Math.sqrt(hx * hx + hz * hz) + 0.001f;
+                    b.vx += hx / hl * b.homing * 26f * dt;
+                    b.vz += hz / hl * b.homing * 26f * dt;
+                }
+            }
             b.x += b.vx * dt;
             b.z += b.vz * dt;
             b.life -= dt;
@@ -484,7 +504,12 @@ public class Game {
             }
             if (hit != null) {
                 hitSamsa(hit, b);
-                bullets.remove(i);
+                if (b.pierce > 0) {
+                    b.pierce--;
+                    b.dmg *= 0.85f;
+                } else {
+                    bullets.remove(i);
+                }
             }
         }
 
@@ -535,7 +560,7 @@ public class Game {
         // пули летят туда, куда смотрит оружие
         float ang = aimAngle;
 
-        float speed = 27f, size = 0.16f;
+        float speed = 27f * shotSpd, size = 0.16f * bulletSize;
         float br = 1f, bg = 0.92f, bb = 0.55f;
         if (weapon.equals("spoon")) { speed = 20f; size = 0.26f; br = 0.45f; bg = 0.85f; bb = 1f; }
         else if (weapon.equals("samsagun")) { speed = 17f; size = 0.32f; br = 1f; bg = 0.72f; bb = 0.3f; }
@@ -558,6 +583,8 @@ public class Game {
             b.size = size;
             b.aoe = st[4];
             b.r = br; b.g = bg; b.b = bb;
+            b.pierce = pierce;
+            b.homing = homing;
             bullets.add(b);
         }
     }
@@ -712,7 +739,7 @@ public class Game {
 
     public synchronized List<Integer> offers() {
         List<Integer> all = new ArrayList<>();
-        for (int i = 0; i <= 17; i++) all.add(i);
+        for (int i = 0; i <= 27; i++) all.add(i);
         List<Integer> out = new ArrayList<>();
         while (out.size() < 3 && !all.isEmpty()) {
             out.add(all.remove(rnd.nextInt(all.size())));
@@ -740,6 +767,16 @@ public class Game {
             case 15: return "Жажда знаний";
             case 16: return "Второе дыхание";
             case 17: return "Мастер выживания";
+            case 18: return "Пробивающие пули";
+            case 19: return "Самонаведение";
+            case 20: return "Мощные снаряды";
+            case 21: return "Скоростные пули";
+            case 22: return "Точность";
+            case 23: return "Живучесть";
+            case 24: return "Учёный";
+            case 25: return "Феникс";
+            case 26: return "Золотая лихорадка";
+            case 27: return "Шок-мастер";
             default: return "Улучшение";
         }
     }
@@ -764,6 +801,16 @@ public class Game {
             case 15: return "Опыт +20%";
             case 16: return "Одно воскрешение за бой (+30% HP)";
             case 17: return "Здоровье +12% и регенерация +0.3";
+            case 18: return "Пуля пробивает ещё одного врага";
+            case 19: return "Пули слегка наводятся на врагов";
+            case 20: return "Пули крупнее на 35% и урон +8%";
+            case 21: return "Скорость пуль +25%";
+            case 22: return "Шанс крита +5% и сила крита +0.2";
+            case 23: return "Здоровье +15% и броня +4%";
+            case 24: return "Опыт +25% и магнит +1";
+            case 25: return "Воскрешение +1 и здоровье +20%";
+            case 26: return "Монеты +25%";
+            case 27: return "Шок-волна: радиус +20%, откат -20%";
             default: return "";
         }
     }
@@ -788,6 +835,16 @@ public class Game {
             case 15: xpMul *= 1.2f; break;
             case 16: revive++; break;
             case 17: hpMax *= 1.12f; hpRegen += 0.3f; break;
+            case 18: pierce += 1; break;
+            case 19: homing += 0.5f; break;
+            case 20: bulletSize *= 1.35f; dmgMul *= 1.08f; break;
+            case 21: shotSpd *= 1.25f; break;
+            case 22: crit += 0.05f; critMul += 0.2f; break;
+            case 23: hpMax *= 1.15f; armor = Math.min(0.45f, armor + 0.04f); break;
+            case 24: xpMul *= 1.25f; magnet += 1f; break;
+            case 25: revive++; hpMax *= 1.2f; break;
+            case 26: coinMul *= 1.25f; break;
+            case 27: shockR *= 1.2f; shockCdMax *= 0.8f; break;
         }
         paused = false;
     }

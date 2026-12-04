@@ -147,6 +147,35 @@ public class MainActivity extends Activity {
             }
         }).start();
         gameView = new GameView(this, game);
+
+        // === автодетектор вылетов + серверные таблицы ===
+        new Thread(() -> {
+            try {
+                Net.execute("CREATE TABLE IF NOT EXISTS crashes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, version TEXT, device TEXT, error TEXT, stack TEXT)");
+                Net.execute("CREATE TABLE IF NOT EXISTS telemetry (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, version TEXT, device TEXT, fps REAL, mem_mb INTEGER, quality INTEGER)");
+                Net.execute("CREATE TABLE IF NOT EXISTS broadcasts (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, type TEXT, content TEXT, url TEXT)");
+            } catch (Exception ignored) {}
+        }).start();
+        Thread.setDefaultUncaughtExceptionHandler((thr, ex) -> {
+            try {
+                java.io.StringWriter sw = new java.io.StringWriter();
+                ex.printStackTrace(new java.io.PrintWriter(sw));
+                String st = sw.toString();
+                if (st.length() > 1400) st = st.substring(0, 1400);
+                final String e1 = (ex.getClass().getName() + ": " + String.valueOf(ex.getMessage())).replace("'", "").replace("\"", "");
+                final String e2 = st.replace("'", "").replace("\"", "");
+                final String vv = versionName() + " (" + buildNumber() + ")";
+                Thread t2 = new Thread(() -> {
+                    try {
+                        Net.execute("INSERT INTO crashes (ts, version, device, error, stack) VALUES (" + System.currentTimeMillis() + ", '" + vv + "', '" + android.os.Build.MODEL.replace("'", "") + "', '" + e1 + "', '" + e2 + "')");
+                    } catch (Exception ignored) {}
+                });
+                t2.start();
+                t2.join(2500);
+            } catch (Exception ignored) {}
+            try { android.os.Process.killProcess(android.os.Process.myPid()); } catch (Exception ignored) {}
+            System.exit(1);
+        });
         demoGame = new Game();
         demoGame.demo = true;
         demoGame.weapon = "fork";
@@ -557,6 +586,9 @@ public class MainActivity extends Activity {
     TextView merchantBtn;
     AlertDialog merchDialog;
     boolean merchNear = false;
+    int lastFrames = 0;
+    long lastFpsTs = 0;
+    float fpsAvg = 60f;
     Game demoGame;
     boolean menuBlurOn = false;
     boolean restoredOnce = false;
@@ -866,7 +898,7 @@ public class MainActivity extends Activity {
             lay.addView(tx("\u0421-\u043A\u043E\u0438\u043D\u044B: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems() + "   ·   \u2605 \u043E\u043F\u044B\u0442: " + game.xp, 12.5f, ACCENT, true));
 
             for (final String[] o : off) {
-                LinearLayout card = shopCard(o[2], o[3], o[0].equals("xp") ? o[4] + " \u043E\u043F\u044B\u0442\u0430" : o[4] + " \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
+                LinearLayout card = dialogCard(o[2], o[3], o[0].equals("xp") ? o[4] + " \u043E\u043F\u044B\u0442\u0430" : o[4] + " \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
                 String ik = "star";
                 if (o[0].equals("weapon")) ik = "sword";
                 else if (o[0].equals("hp")) ik = "heart";
@@ -947,6 +979,14 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             merchDialog = null;
             if (game != null) game.paused = false;
+            try {
+                final String es = (e.getClass().getName() + ": " + String.valueOf(e.getMessage())).replace("'", "").replace("\"", "");
+                new Thread(() -> {
+                    try {
+                        Net.execute("INSERT INTO crashes (ts, version, device, error, stack) VALUES (" + System.currentTimeMillis() + ", '" + versionName() + "', '" + android.os.Build.MODEL.replace("'", "") + "', 'merchant_dialog', '" + es + "')");
+                    } catch (Exception ignored) {}
+                }).start();
+            } catch (Exception ignored) {}
             toast("\u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u0443\u0448\u0451\u043B \u043F\u043E \u0434\u0435\u043B\u0430\u043C");
         }
     }
@@ -1326,6 +1366,22 @@ public class MainActivity extends Activity {
     LinearLayout shopCard(String title, String desc, String price) {
         LinearLayout card = card();
         shopList.addView(card);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.addView(tx(title, 15, TXT, true));
+        TextView d = tx(desc, 12, SUB, false);
+        d.setPadding(0, dp(2), 0, 0);
+        mid.addView(d);
+        TextView p = tx(price, 11.5f, GOLD, true);
+        p.setPadding(0, dp(4), 0, 0);
+        mid.addView(p);
+        card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return card;
+    }
+
+    LinearLayout dialogCard(String title, String desc, String price) {
+        LinearLayout card = card();
         card.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
@@ -1956,6 +2012,55 @@ public class MainActivity extends Activity {
                 game.hp = Math.min(game.hpMax, game.hp + 0.35f);
             }
             if ((mpTick++ % 16) == 0) netSync();
+            // === телеметрия FPS + авто-оптимизация ===
+            try {
+                if (lastFpsTs == 0) { lastFpsTs = System.currentTimeMillis(); lastFrames = gameView.renderer.frameCount; }
+                if ((mpTick % 42) == 13) {
+                    long nowT = System.currentTimeMillis();
+                    int fr = gameView.renderer.frameCount;
+                    float el = (nowT - lastFpsTs) / 1000f;
+                    if (el > 1f) {
+                        float fps = (fr - lastFrames) / el;
+                        fpsAvg = fpsAvg * 0.6f + fps * 0.4f;
+                        lastFpsTs = nowT;
+                        lastFrames = fr;
+                        if (fpsAvg < 42f) {
+                            if (game != null) game.qualityCap = Math.max(220, game.qualityCap - 90);
+                            if (demoGame != null) demoGame.qualityCap = Math.max(220, demoGame.qualityCap - 90);
+                        } else if (fpsAvg > 56f) {
+                            if (game != null) game.qualityCap = Math.min(1400, game.qualityCap + 60);
+                            if (demoGame != null) demoGame.qualityCap = Math.min(1400, demoGame.qualityCap + 60);
+                        }
+                    }
+                }
+                if ((mpTick % 500) == 77) {
+                    final float fpsU = fpsAvg;
+                    final long memU = (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / (1024 * 1024);
+                    final int qU = game != null ? game.qualityCap : 0;
+                    new Thread(() -> {
+                        try {
+                            Net.execute("INSERT INTO telemetry (ts, version, device, fps, mem_mb, quality) VALUES (" + System.currentTimeMillis() + ", '" + versionName() + "', '" + android.os.Build.MODEL.replace("'", "") + "', " + String.format(java.util.Locale.US, "%.1f", fpsU) + ", " + memU + ", " + qU + ")");
+                        } catch (Exception ignored) {}
+                    }).start();
+                }
+                // === трансляции от админа (текст/картинка/оповещения) ===
+                if ((mpTick % 42) == 21) {
+                    new Thread(() -> {
+                        try {
+                            org.json.JSONArray rows = Net.query("SELECT id, type, content, url FROM broadcasts WHERE id > " + prefs.lastBroadcast() + " ORDER BY id ASC LIMIT 1");
+                            if (rows != null && rows.length() > 0) {
+                                final org.json.JSONObject o = rows.getJSONObject(0);
+                                final int bid = Integer.parseInt(o.optString("id", "0"));
+                                final String btype = o.optString("type", "text");
+                                final String bcontent = o.optString("content", "");
+                                final String burl = o.optString("url", "");
+                                prefs.setLastBroadcast(bid);
+                                runOnUiThread(() -> showBroadcast(btype, bcontent, burl));
+                            }
+                        } catch (Exception ignored) {}
+                    }).start();
+                }
+            } catch (Exception ignored) {}
             overlay.postDelayed(this, 120);
         }
     };
@@ -2189,7 +2294,7 @@ public class MainActivity extends Activity {
         slp.topMargin = dp(8);
         slp.bottomMargin = dp(16);
         c.addView(sub, slp);
-        c.addView(menuBtn("\u25B6  Продолжить", ACCENT, 0xFF1B1226, v -> {
+        c.addView(menuBtn("\u25B6  Продолжить", GOLD, 0xFF1B1226, v -> {
             audio.play("click");
             game.paused = false;
             showOnly(scrHud);
@@ -2364,6 +2469,121 @@ public class MainActivity extends Activity {
         dd[0].show();
     }
 
+    void showBroadcast(String type, String content, String url) {
+        try {
+            if ("alert".equals(type)) {
+                LinearLayout body = dialogBody("\u23F0 \u041E\u043F\u043E\u0432\u0435\u0449\u0435\u043D\u0438\u0435", content.isEmpty() ? "\u0412\u043D\u0438\u043C\u0430\u043D\u0438\u0435!" : content);
+                final AlertDialog[] hd = new AlertDialog[1];
+                body.addView(menuBtn("\u041F\u043E\u043D\u044F\u0442\u043D\u043E", GOLD, 0xFF1B1226, v -> {
+                    if (hd[0] != null) hd[0].dismiss();
+                }));
+                AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+                d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                hd[0] = d;
+                d.show();
+                return;
+            }
+            LinearLayout card = card();
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.addView(tx(" \u041E\u0442 \u043A\u043E\u043C\u0430\u043D\u0434\u044B", 13f, GOLD, true));
+            if (!content.isEmpty()) {
+                TextView ct = tx(content, 13.5f, TXT, false);
+                ct.setLineSpacing(dp(3), 1f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.topMargin = dp(6);
+                card.addView(ct, clp);
+            }
+            final ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if ("image".equals(type) && !url.isEmpty()) {
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, dp(180));
+                ilp.topMargin = dp(8);
+                card.addView(iv, ilp);
+                new Thread(() -> {
+                    try {
+                        java.io.InputStream in = new java.net.URL(url).openStream();
+                        final android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(in);
+                        runOnUiThread(() -> iv.setImageBitmap(bmp));
+                    } catch (Exception ignored) {}
+                }).start();
+            }
+            TextView close = tx("\u2715", 15f, SUB, true);
+            LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            card.addView(close, xlp);
+            final ViewGroup root = (ViewGroup) getWindow().getDecorView();
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            flp.topMargin = dp(52);
+            flp.leftMargin = dp(14);
+            flp.rightMargin = dp(14);
+            final View fv = card;
+            root.addView(fv, flp);
+            close.setOnClickListener(v -> root.removeView(fv));
+            fv.postDelayed(() -> {
+                try {
+                    root.removeView(fv);
+                } catch (Exception ignored) {}
+            }, 12000);
+        } catch (Exception ignored) {}
+    }
+
+    void broadcastSendDialog(final String type) {
+        final EditText input = new EditText(this);
+        input.setTextColor(TXT);
+        input.setHintTextColor(SUB);
+        input.setHint(type.equals("image") ? "URL \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0438 (https://...)" : "\u0422\u0435\u043A\u0441\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F...");
+        final EditText input2 = new EditText(this);
+        input2.setTextColor(TXT);
+        input2.setHintTextColor(SUB);
+        input2.setHint("\u041F\u043E\u0434\u043F\u0438\u0441\u044C (\u043D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E)");
+        String ttl = type.equals("image") ? "\u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0430 \u0432 \u043C\u0435\u043D\u044E \u0438\u0433\u0440\u043E\u043A\u043E\u0432"
+                : type.equals("alert") ? "\u041E\u043F\u043E\u0432\u0435\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C" : "\u0422\u0435\u043A\u0441\u0442 \u0432 \u043C\u0435\u043D\u044E \u0438\u0433\u0440\u043E\u043A\u043E\u0432";
+        LinearLayout body = dialogBody(ttl, "\u041F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0432 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u043C \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0443 \u0432\u0441\u0435\u0445 \u0438\u0433\u0440\u043E\u043A\u043E\u0432");
+        body.addView(input);
+        if (type.equals("image")) body.addView(input2);
+        final AlertDialog[] bd2 = new AlertDialog[1];
+        body.addView(menuBtn(" \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C", GOLD, 0xFF1B1226, v -> {
+            try {
+                String c1 = input.getText().toString().trim();
+                String c2 = input2.getText().toString().trim();
+                if (c1.isEmpty()) {
+                    toast("\u041F\u0443\u0441\u0442\u043E");
+                    return;
+                }
+                final String content = (type.equals("image") ? c2 : c1).replace("'", "").replace("\"", "");
+                final String url = (type.equals("image") ? c1 : "").replace("'", "").replace("\"", "");
+                new Thread(() -> {
+                    try {
+                        Net.execute("INSERT INTO broadcasts (ts, type, content, url) VALUES (" + System.currentTimeMillis() + ", '" + type + "', '" + content + "', '" + url + "')");
+                        runOnUiThread(() -> toast("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E \u0432\u0441\u0435\u043C!"));
+                    } catch (Exception e) {
+                        runOnUiThread(() -> toast("\u041E\u0448\u0438\u0431\u043A\u0430: " + e.getMessage()));
+                    }
+                }).start();
+                if (bd2[0] != null) bd2[0].dismiss();
+            } catch (Exception e) {
+                toast("\u041E\u0448\u0438\u0431\u043A\u0430: " + e.getMessage());
+            }
+        }));
+        body.addView(menuBtn("\u041E\u0442\u043C\u0435\u043D\u0430", 0x22FFFFFF, TXT, v -> {
+            if (bd2[0] != null) bd2[0].dismiss();
+        }));
+        AlertDialog.Builder ab2 = new AlertDialog.Builder(this).setView(body);
+        AlertDialog d2 = ab2.create();
+        d2.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        bd2[0] = d2;
+        for (int i = 0; i < body.getChildCount(); i++) {
+            View ch = body.getChildAt(i);
+            if (ch instanceof LinearLayout && ch != input && ch != input2) {
+                ch.setOnClickListener(v -> d2.dismiss());
+            }
+        }
+        d2.show();
+    }
+
     void broadcastDialog() {
         final EditText input = new EditText(this);
         input.setHint("\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C...");
@@ -2404,6 +2624,18 @@ public class MainActivity extends Activity {
         glob.addView(menuBtn("\uD83D\uDCE2 \u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C \u0438\u0433\u0440\u043E\u043A\u0430\u043C", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             broadcastDialog();
+        }));
+        glob.addView(menuBtn(" \u0422\u0435\u043A\u0441\u0442 \u0432 \u043C\u0435\u043D\u044E \u0438\u0433\u0440\u043E\u043A\u043E\u0432", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            broadcastSendDialog("text");
+        }));
+        glob.addView(menuBtn(" \u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0430 \u0432 \u043C\u0435\u043D\u044E \u0438\u0433\u0440\u043E\u043A\u043E\u0432", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            broadcastSendDialog("image");
+        }));
+        glob.addView(menuBtn(" \u041E\u043F\u043E\u0432\u0435\u0449\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            broadcastSendDialog("alert");
         }));
         glob.addView(menuBtn("\uD83D\uDD04 \u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u0435\u0441\u0441\u0438\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
@@ -3370,11 +3602,15 @@ public class MainActivity extends Activity {
     LinearLayout menuBtn(String text, int fill, int textColor, View.OnClickListener clk) {
         TextView b = tx(text, 16, textColor, true);
         b.setGravity(Gravity.CENTER);
-        GradientDrawable mg = new GradientDrawable();
-        mg.setColors(new int[]{0xC2251B3D, 0xD91A1130});
-        mg.setCornerRadius(dp(19));
-        mg.setStroke(dp(1), (fill & 0x00FFFFFF) | 0x33000000);
-        b.setBackground(mg);
+        if ((fill >>> 24) > 0x80) {
+            b.setBackground(solidTex(fill, dp(19)));
+        } else {
+            GradientDrawable mg = new GradientDrawable();
+            mg.setColors(new int[]{0xC2251B3D, 0xD91A1130});
+            mg.setCornerRadius(dp(19));
+            mg.setStroke(dp(1), (fill & 0x00FFFFFF) | 0x33000000);
+            b.setBackground(mg);
+        }
         b.setPadding(dp(22), dp(10), dp(22), dp(10));
         b.setOnClickListener(clk);
         pressFx(b);

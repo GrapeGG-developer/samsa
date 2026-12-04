@@ -95,6 +95,7 @@ public class Renderer implements GLSurfaceView.Renderer {
         texWall = loadTex("wall.png", true);
         texSky = loadTex("sky.png", false);
         texSamsa = loadTex("samsa.png", true);
+        texLabel = loadTex("ui/label_merchant.png", false);
         texTiles = loadTex("tiles.png", true);
         texStone = loadTex("stone_floor.png", true);
         texStoneWall = loadTex("stone_wall.png", true);
@@ -172,6 +173,7 @@ public class Renderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 gl) {
+        frameCount++;
         if (game != null) {
             long nowNs = System.nanoTime();
             float dt = lastFrameNs == 0 ? 0.016f : (nowNs - lastFrameNs) / 1000000000f;
@@ -323,15 +325,24 @@ public class Renderer implements GLSurfaceView.Renderer {
         // пули
         GLES30.glEnable(GLES30.GL_BLEND);
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE);
+        int bi = 0;
         for (Game.Bullet b : game.bullets) {
-            // одна чистая пуля со свечением
+            // магические пули: фиолетовый → голубой → розовый
+            float ph2 = (float) ((t * 0.0021 + bi * 0.61) % 3.0);
+            float[][] mcols = {{0.72f, 0.42f, 1f}, {0.4f, 0.9f, 1f}, {1f, 0.5f, 0.86f}};
+            float[] mc1 = mcols[(int) ph2], mc2 = mcols[((int) ph2 + 1) % 3];
+            float mu = ph2 - (int) ph2;
+            float mr = mc1[0] + (mc2[0] - mc1[0]) * mu;
+            float mgc = mc1[1] + (mc2[1] - mc1[1]) * mu;
+            float mb = mc1[2] + (mc2[2] - mc1[2]) * mu;
             float ang = (float) Math.atan2(b.vx, b.vz);
             float[] halo = trs(b.x, b.y, b.z, 0, 1);
             scale(halo, b.size * 2.6f, b.size * 2.6f, b.size * 2.6f);
-            drawMesh(vaoSphere, sphereN, vp, halo, b.r, b.g, b.b, 0.32f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, halo, mr, mgc, mb, 0.55f, 0, 0, ex, ey, ez);
             float[] m = trs(b.x, b.y, b.z, ang, 1);
             scale(m, b.size * 1.2f, b.size * 1.2f, b.size * 3.2f);
-            drawMesh(vaoSphere, sphereN, vp, m, b.r, b.g, b.b, 1.25f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, m, mr, mgc, mb, 1.6f, 0, 0, ex, ey, ez);
+            bi++;
         }
         GLES30.glDisable(GLES30.GL_BLEND);
     }
@@ -342,6 +353,10 @@ public class Renderer implements GLSurfaceView.Renderer {
         float ang = (float) Math.atan2(ex - m.x, ez - m.z);
         // тень
         drawMesh(vaoDisc, discN, vp, trs(m.x, 0.03f, m.z, 0, 1.45f), 0.05f, 0.04f, 0.08f, 0.32f, 0, 0, ex, ey, ez);
+        // подпись ТОРГОВЕЦ над головой
+        if (texLabel != 0) {
+            drawMeshTex(vaoCube, cubeN, vp, compose(m.x, 3.25f, m.z, -0.82f, ang, 1.9f, 0.58f, 0.02f), 1f, 1f, 1f, 0.5f, 1, 1f, texLabel, ex, ey, ez);
+        }
         // тело — перекрашенная самса: золотой торговец
         float[] mm = trs(m.x, bob, m.z, ang, 1.25f);
         if (samsaParts == null) samsaParts = loadSam("samsa");
@@ -448,6 +463,8 @@ public class Renderer implements GLSurfaceView.Renderer {
     SamPart[] mageParts;
     SamPart[] samsaParts;
     public static int glowType = 0;
+    int texLabel = 0;
+    public volatile int frameCount = 0;
     long lastFrameNs = 0;
     public static float mapTintR = 1, mapTintG = 1, mapTintB = 1;
 

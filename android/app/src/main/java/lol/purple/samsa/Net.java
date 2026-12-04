@@ -47,7 +47,41 @@ public class Net {
     }
 
     /** SELECT: массив строк (каждая — JSONObject: имя_колонки -> значение). */
-    public static synchronized JSONArray query(String sql, Object... args) throws Exception {
+    static boolean onMain() {
+        try {
+            return android.os.Looper.getMainLooper() == android.os.Looper.myLooper();
+        } catch (Throwable tr) {
+            return false;
+        }
+    }
+
+    interface DbCall<T> {
+        T call() throws Exception;
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T> T offMain(DbCall<T> c) throws Exception {
+        if (!onMain()) return c.call();
+        final Object[] res = new Object[2];
+        final DbCall<T> cc = c;
+        Thread th = new Thread(() -> {
+            try {
+                res[0] = cc.call();
+            } catch (Exception e) {
+                res[1] = e;
+            }
+        });
+        th.start();
+        th.join(9000);
+        if (res[1] != null) throw (Exception) res[1];
+        return (T) res[0];
+    }
+
+    public static JSONArray query(String sql, Object... args) throws Exception {
+        return offMain(() -> queryInner(sql, args));
+    }
+
+    private static synchronized JSONArray queryInner(String sql, Object... args) throws Exception {
         JSONArray argArr = new JSONArray();
         for (Object a : args) {
             JSONObject o = new JSONObject();
@@ -113,7 +147,11 @@ public class Net {
     }
 
     /** INSERT/UPDATE: возвращает last_insert_rowid. */
-    public static synchronized long execute(String sql, Object... args) throws Exception {
+    public static long execute(String sql, Object... args) throws Exception {
+        return offMain(() -> executeInner(sql, args));
+    }
+
+    private static synchronized long executeInner(String sql, Object... args) throws Exception {
         JSONArray argArr = new JSONArray();
         for (Object a : args) {
             JSONObject o = new JSONObject();
