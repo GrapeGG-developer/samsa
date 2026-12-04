@@ -322,7 +322,7 @@ public class Game {
             if (spawned >= waveQuota && samsas.isEmpty() && !dead) {
                 waveActive = false;
                 waveT = 0;
-                runCoins += 25 + wave * 6;
+                runCoins = addSat(runCoins, 25 + wave * 6);
                 spawnMerchant();
                 if (listener != null) listener.onWaveCleared(wave);
             }
@@ -464,7 +464,7 @@ public class Game {
                     float ddx = pp.x - px, ddz = pp.z - pz;
                     if (ddx * ddx + ddz * ddz < 49f) { teamMul = 120; break; }
                 }
-                runCoins += Math.round(cn.value * teamMul / 100f * coinMul);
+                runCoins = addSat(runCoins, Math.round(cn.value * teamMul / 100f * coinMul));
                 if (listener != null) listener.onSound("coin");
             }
         }
@@ -548,6 +548,10 @@ public class Game {
         }
 
         if (shake > 0) shake -= dt * 1.6f;
+        if (!dead && hp <= 0) {
+            if (revive > 0) { revive--; hp = hpMax; }
+            else { hp = 0; dead = true; if (listener != null) listener.onDeath(); }
+        }
     }
 
     public synchronized void fire() {
@@ -681,7 +685,10 @@ public class Game {
                     + ";level=" + level + ";xp=" + xp + ";xpNeed=" + xpNeed
                     + ";kills=" + kills + ";wave=" + wave + ";waveQuota=" + waveQuota
                     + ";spawned=" + spawned + ";runCoins=" + runCoins
-                    + ";mapId=" + mapId + ";weapon=" + weapon + ";wskin=" + wskin;
+                    + ";mapId=" + mapId + ";weapon=" + weapon + ";wskin=" + wskin
+                    + ";pierce=" + pierce + ";homing=" + homing + ";shotSpd=" + shotSpd
+                    + ";bulletSize=" + bulletSize + ";shockR=" + shockR
+                    + ";shockDmg=" + shockDmg + ";shockCdMax=" + shockCdMax;
         } catch (Exception e) { return ""; }
     }
 
@@ -722,11 +729,23 @@ public class Game {
             if (mWpn != null) weapon = mWpn;
             String mSkin = kv.get("wskin");
             if (mSkin != null) wskin = mSkin;
+            String mPc = kv.get("pierce"); if (mPc != null) pierce = Integer.parseInt(mPc);
+            String mHm = kv.get("homing"); if (mHm != null) homing = Float.parseFloat(mHm);
+            String mSp = kv.get("shotSpd"); if (mSp != null) shotSpd = Float.parseFloat(mSp);
+            String mBz = kv.get("bulletSize"); if (mBz != null) bulletSize = Float.parseFloat(mBz);
+            String mSr = kv.get("shockR"); if (mSr != null) shockR = Float.parseFloat(mSr);
+            String mSd = kv.get("shockDmg"); if (mSd != null) shockDmg = Float.parseFloat(mSd);
+            String mSc = kv.get("shockCdMax"); if (mSc != null) shockCdMax = Float.parseFloat(mSc);
         } catch (Exception ignored) {}
     }
 
+    static int addSat(int a, int b) {
+        long r = (long) a + b;
+        return r > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) r;
+    }
+
     void gainXp(int v) {
-        xp += Math.round(v * xpMul);
+        xp = addSat(xp, Math.round(v * xpMul));
         if (xp >= xpNeed && !dead) {
             xp -= xpNeed;
             level++;

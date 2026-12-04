@@ -65,23 +65,25 @@ public class Audio {
     }
 
     // ---- потоковое радио: реальные треки из интернета, каждый запуск новый порядок ----
-    static final String[] RADIO = {
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Voltaic.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Inspired.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Electrodoodle.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Killers.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Babylon.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Decisions.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Volatile%20Reaction.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ossuary%206%20-%20Air.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Lento.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ready%20Aim%20Fire.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cut%20and%20Run.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Exhilarate.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Disco%20con%20Tutti.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hitman.mp3",
-            "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Take%20a%20Chance.mp3",
+    static final String U = "https://incompetech.com/music/royalty-free/mp3-royaltyfree/";
+    // меню — мелодичное и красивое
+    static final String[] RADIO_MENU = {
+            U + "Inspired.mp3", U + "Babylon.mp3", U + "Decisions.mp3",
+            U + "Ossuary%206%20-%20Air.mp3", U + "Impact%20Lento.mp3",
+            U + "Take%20a%20Chance.mp3", U + "Cut%20and%20Run.mp3",
     };
+    // бой — энергичное
+    static final String[] RADIO_BATTLE = {
+            U + "Voltaic.mp3", U + "Electrodoodle.mp3", U + "Killers.mp3",
+            U + "Volatile%20Reaction.mp3", U + "Ready%20Aim%20Fire.mp3",
+            U + "Hitman.mp3", U + "Disco%20con%20Tutti.mp3",
+    };
+    // победа — яркий короткий подъём
+    static final String[] RADIO_WIN = { U + "Exhilarate.mp3" };
+    int radioMode = -1;
+    String[] radioSet() {
+        return radioMode == 1 ? RADIO_BATTLE : radioMode == 2 ? RADIO_WIN : RADIO_MENU;
+    }
     final java.util.ArrayList<Integer> radioOrder = new java.util.ArrayList<>();
     int radioIdx = 0, radioFails = 0;
     boolean streamMode = true, streamStarted = false;
@@ -93,9 +95,21 @@ public class Audio {
             return;
         }
         if (streamMode) {
+            int want = name.equals("battle") ? 1 : name.equals("win") ? 2 : 0;
+            if (want != radioMode) {
+                radioMode = want;
+                radioOrder.clear();
+                radioIdx = 0;
+                for (int i = 0; i < radioSet().length; i++) radioOrder.add(i);
+                java.util.Collections.shuffle(radioOrder);
+                streamStarted = true;
+                stopMusic();
+                startStream();
+                return;
+            }
             if (!streamStarted) {
                 streamStarted = true;
-                for (int i = 0; i < RADIO.length; i++) radioOrder.add(i);
+                for (int i = 0; i < radioSet().length; i++) radioOrder.add(i);
                 java.util.Collections.shuffle(radioOrder);
             }
             if (music == null) {
@@ -138,7 +152,7 @@ public class Audio {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build();
             mp.setAudioAttributes(aa);
-            mp.setDataSource(RADIO[idx]);
+            mp.setDataSource(radioSet()[idx]);
             mp.setVolume(0.3f * musVol, 0.3f * musVol);
             mp.setOnPreparedListener(p -> {
                 radioFails = 0;

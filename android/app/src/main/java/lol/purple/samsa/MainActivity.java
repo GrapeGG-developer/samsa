@@ -40,8 +40,8 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     static final int BG1 = 0xFF16101F, BG2 = 0xFF251B31;
-    static final int ACCENT = 0xFFA855F7, GREEN = 0xFF66BC59, GOLD = 0xFFFFC94A;
-    static final int TXT = 0xFFF4F0F9, SUB = 0xFFA79BB8;
+    static final int ACCENT = 0xFFFFA02E, GREEN = 0xFF66BC59, GOLD = 0xFFFFC94A;
+    static final int TXT = 0xFFFFF6EA, SUB = 0xFFB8A99A;
 
     static final String REPO = "GrapeGG-developer/samsa";
     static final String GH_TOKEN = ""; // репозиторий публичный — токен в коде не нужен
@@ -279,10 +279,10 @@ public class MainActivity extends Activity {
                 android.view.SurfaceHolder hh = gameView.getHolder();
                 if (menuMode && !menuBlurOn) {
                     menuBlurOn = true;
-                    hh.setFixedSize(420, 750);
+                    hh.setFixedSize(750, 420);
                 } else if (!menuMode && menuBlurOn) {
                     menuBlurOn = false;
-                    hh.setFixedSize(Math.max(720, gameView.getWidth()), Math.max(1280, gameView.getHeight()));
+                    hh.setFixedSize(Math.max(1280, gameView.getWidth()), Math.max(720, gameView.getHeight()));
                 }
             } catch (Exception ignored) {}
         }
@@ -378,8 +378,8 @@ public class MainActivity extends Activity {
         c.addView(logo, lp);
         logo.setOnClickListener(v -> onLogoTap(logo));
 
-        c.addView(center("\u0421\u0410\u041C\u0421\u0410", 28, TXT, true));
-        TextView sub = tx("Треугольное нашествие от первого лица", 14.5f, SUB, false);
+        c.addView(center("SAMSA SMASH", 26, TXT, true));
+        TextView sub = tx("Шедевр от GrapeScript", 14.5f, SUB, false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -389,17 +389,16 @@ public class MainActivity extends Activity {
 
         LinearLayout verRow = new LinearLayout(this);
         verRow.setOrientation(LinearLayout.HORIZONTAL);
-        verRow.setGravity(Gravity.CENTER);
-        TextView vBig = tx(versionName(), 20, ACCENT, true);
-        vBig.setLetterSpacing(0.09f);
-        vBig.setShadowLayer(18, 0, 0, 0x55C86BFF);
+        verRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView vBig = tx(versionName() + "  (Build " + buildNumber() + ")", 13.5f, TXT, true);
+        vBig.setShadowLayer(12, 0, 0, 0x66FFB347);
         verRow.addView(vBig);
         vBig.setOnClickListener(v -> onVersionTap());
-        verRow.addView(tx("  (Build " + buildNumber() + ")", 13, SUB, false));
-        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
+        android.widget.FrameLayout.LayoutParams vlp = new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        vlp.bottomMargin = dp(4);
-        c.addView(verRow, vlp);
+        vlp.gravity = Gravity.TOP | Gravity.END;
+        vlp.topMargin = dp(10); vlp.rightMargin = dp(14);
+        scrMenu.addView(verRow, vlp);
 
         TextView meta = tx("лучшая волна: " + prefs.bestWave(), 11.5f, SUB, false);
         meta.setGravity(Gravity.CENTER);
@@ -408,7 +407,7 @@ public class MainActivity extends Activity {
         mlp.bottomMargin = dp(8);
         c.addView(meta, mlp);
 
-        menuCoins = tx("С-коины: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems(), 13.5f, GOLD, true);
+        menuCoins = tx(coinText("@c  С-коины: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems()), 13.5f, GOLD, true);
         menuCoins.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -446,26 +445,26 @@ public class MainActivity extends Activity {
                 toast(" \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D");
             }
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowTop.addView(menuBtnSm(" \u041C\u0430\u0433\u0430\u0437\u0438\u043D", 0x22FFFFFF, TXT, v -> {
+        rowTop.addView(menuBtnSm(iconIco("icon_shop.png", "Магазин"), 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshShop();
             refreshCoinsLabels();
             showOnly(scrShop);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowTop.addView(menuBtnSm(" \u0418\u0433\u0440\u043E\u043A\u0438", 0x22FFFFFF, TXT, v -> {
+        rowTop.addView(menuBtnSm(iconIco("icon_players.png", "Игроки"), 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshFriends();
             showOnly(scrFriends);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         c.addView(rowTop, rlp);
 
-        TextView playBtn = tx("  \u0412 \u0411 \u041E \u0419", 19f, 0xFFFFFFFF, true);
+        TextView playBtn = tx(iconIco("icon_play.png", "В Б О Й"), 19f, 0xFFFFFFFF, true);
         playBtn.setGravity(Gravity.CENTER);
         GradientDrawable pgb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFFC86BFF, 0xFF7B4DFF});
+                new int[]{0xFFFFB347, 0xFFFF8A3D});
         pgb.setCornerRadius(dp(26));
         playBtn.setBackground(pgb);
-        liveGradient(pgb, 0xFFC86BFF, 0xFF7B4DFF);
+        liveGradient(pgb, 0xFFFFB347, 0xFFFF8A3D);
         playBtn.setPadding(dp(26), dp(15), dp(26), dp(15));
         playBtn.setOnClickListener(v -> {
             audio.play("click");
@@ -498,7 +497,7 @@ public class MainActivity extends Activity {
             audio.play("click");
             loadSlotDialog();
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowBottom.addView(menuBtnSm(" \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", 0x22FFFFFF, TXT, v -> {
+        rowBottom.addView(menuBtnSm(iconIco("icon_settings.png", "Настройки"), 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             showOnly(scrSettings);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -663,7 +662,7 @@ public class MainActivity extends Activity {
         GradientDrawable isl = new GradientDrawable();
         isl.setColors(new int[]{0xF2221733, 0xF2181028});
         isl.setCornerRadius(dp(26));
-        isl.setStroke(dp(1), 0x55C86BFF);
+        isl.setStroke(dp(1), 0x55FFB347);
         c.setBackground(isl);
         scrLevel.addView(c, new LinearLayout.LayoutParams(dp(330), ViewGroup.LayoutParams.WRAP_CONTENT));
         c.addView(center("\u2B06 \u041D\u041E\u0412\u042B\u0419 \u0423\u0420\u041E\u0412\u0415\u041D\u042C!", 19, GOLD, true));
@@ -695,7 +694,7 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(16);
         lp.bottomMargin = dp(20);
         c.addView(deathStats, lp);
-        c.addView(menuBtn("\u25B6  Ещё раз", ACCENT, 0xFF1B1226, v -> {
+        c.addView(menuBtn(iconIco("icon_play.png", "Ещё раз"), ACCENT, 0xFF1B1226, v -> {
             audio.play("click");
             startGame();
         }));
@@ -886,7 +885,7 @@ public class MainActivity extends Activity {
             cv.drawCircle(48, 50, 26, p);
             p.setColor(0xFF8E6FD8);
             cv.drawCircle(42, 44, 10, p);
-            p.setColor(0xFFC86BFF);
+            p.setColor(0xFFFFB347);
             p.setStyle(android.graphics.Paint.Style.STROKE);
             p.setStrokeWidth(5);
             cv.drawCircle(48, 50, 33, p);
@@ -909,7 +908,7 @@ public class MainActivity extends Activity {
             p.setColor(0xFFF3C449);
             cv.drawCircle(48, 24, 6, p);
         } else if (kind.startsWith("theme")) {
-            int[] cols = {0xFFC86BFF, 0xFF3FA9FF, 0xFFF3C449, 0xFF2ECC71};
+            int[] cols = {0xFFFFB347, 0xFF3FA9FF, 0xFFF3C449, 0xFF2ECC71};
             if (kind.equals("theme-sunset")) cols = new int[]{0xFFFFB347, 0xFFFF5E62, 0xFFB84A39, 0xFF7A2E2E};
             else if (kind.equals("theme-neon")) cols = new int[]{0xFF00E5FF, 0xFF4DD8FF, 0xFFB24DFF, 0xFF00FFC8};
             else if (kind.equals("theme-mint")) cols = new int[]{0xFF2ECC71, 0xFF7DFFB2, 0xFF16A085, 0xFFB2FFE2};
@@ -1136,14 +1135,14 @@ public class MainActivity extends Activity {
         GradientDrawable balBg = new GradientDrawable();
         balBg.setColors(new int[]{0xC2241A38, 0xB32A1D44});
         balBg.setCornerRadius(dp(18));
-        balBg.setStroke(dp(1), 0x55C86BFF);
+        balBg.setStroke(dp(1), 0x55FFB347);
         shopTop.setBackground(balBg);
         LinearLayout.LayoutParams balLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         balLp.leftMargin = dp(18);
         balLp.rightMargin = dp(18);
         balLp.bottomMargin = dp(10);
-        TextView balIcon = tx("\u25C6", 18f, GOLD, true);
+        TextView balIcon = tx(coinText("@c"), 18f, GOLD, true);
         shopTop.addView(balIcon);
         shopCoins = tx("  Баланс: " + prefs.coins() + " С-коинов", 15.5f, GOLD, true);
         shopTop.addView(shopCoins, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1320,7 +1319,7 @@ public class MainActivity extends Activity {
             showMenu();
         }));
         c.addView(sectionLabel("\u2139\uFE0F О ПРИЛОЖЕНИИ"));
-        TextView about = tx("Самса " + versionName() + " (Build " + buildNumber() + ")\nПроект: https://github.com/GrapeGG-developer/samsa\n© 2026 Purple", 13, SUB, false);
+        TextView about = tx("Samsa Smash " + versionName() + " (Build " + buildNumber() + ")\nGrapeScript: https://grapegg-developer.github.io/GRAPESCRIPT/\nИсходники: https://github.com/GrapeGG-developer/samsa\n© 2026 GrapeScript", 13, SUB, false);
         about.setLineSpacing(dp(5), 1f);
         LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1491,7 +1490,7 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    TextView shopBtn(String text, int fill, int textColor, View.OnClickListener clk) {
+    TextView shopBtn(CharSequence text, int fill, int textColor, View.OnClickListener clk) {
         TextView b = tx(text, 12, textColor, true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(solidTex(fill, dp(15)));
@@ -1551,7 +1550,8 @@ public class MainActivity extends Activity {
             try {
                 org.json.JSONObject o = rows.getJSONObject(i);
                 final long pid = Long.parseLong(o.getString("id"));
-                final String nick = o.optString("nickname", "Игрок");
+                final String nick0 = o.optString("nickname", "Игрок");
+                final String nick = "Grape".equalsIgnoreCase(nick0) ? nick0 + "  \u2605 \u0420\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A" : nick0;
                 if (fakeNick(nick)) continue;
                 final int color = Integer.parseInt(o.optString("avatar_color", "0"));
                 long seen = Long.parseLong(o.optString("last_seen", "0"));
@@ -2433,6 +2433,10 @@ public class MainActivity extends Activity {
                         | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                         | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
                         | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        android.view.Window wd = getWindow();
+        android.view.WindowManager.LayoutParams wlp = wd.getAttributes();
+        wlp.layoutInDisplayCutoutMode = 2; // SHORT_EDGES — рисуем под вырезом
+        wd.setAttributes(wlp);
     }
 
     @Override
@@ -3038,7 +3042,8 @@ public class MainActivity extends Activity {
             try {
                 final org.json.JSONObject o = rows.getJSONObject(i);
                 final long pid = Long.parseLong(o.getString("id"));
-                final String nick = o.optString("nickname", "Игрок");
+                final String nick0 = o.optString("nickname", "Игрок");
+                final String nick = "Grape".equalsIgnoreCase(nick0) ? nick0 + "  \u2605 \u0420\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A" : nick0;
                 final int color = Integer.parseInt(o.optString("avatar_color", "0"));
                 String role = o.optString("role", "");
                 boolean blk = o.optString("blocked", "0").equals("1");
@@ -3074,7 +3079,8 @@ public class MainActivity extends Activity {
     void adminPlayerDialog(final org.json.JSONObject o) {
         try {
             final long pid = Long.parseLong(o.getString("id"));
-            final String nick = o.optString("nickname", "Игрок");
+            final String nick0 = o.optString("nickname", "Игрок");
+                final String nick = "Grape".equalsIgnoreCase(nick0) ? nick0 + "  \u2605 \u0420\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A" : nick0;
             final boolean blk = o.optString("blocked", "0").equals("1");
             final boolean isTester = o.optString("role", "").equals("tester");
             LinearLayout body = dialogBody(nick, "версия: " + o.optString("app_version", "—") + "  ·  С-коины: " + o.optString("coins", "0"));
@@ -3348,7 +3354,7 @@ public class MainActivity extends Activity {
     void refreshCoinsLabels() {
         int c = prefs.coins();
         if (menuCoins != null) {
-            String s = "\u25C6  С-коины: " + c;
+            CharSequence s = coinText("@c  С-коины: " + c);
             if (!s.equals(menuCoins.getText().toString())) {
                 menuCoins.setText(s);
                 menuCoins.setScaleX(1.16f);
@@ -3927,7 +3933,7 @@ public class MainActivity extends Activity {
         return h;
     }
 
-    LinearLayout menuBtnSm(String text, int fill, int textColor, View.OnClickListener clk) {
+    LinearLayout menuBtnSm(CharSequence text, int fill, int textColor, View.OnClickListener clk) {
         LinearLayout w = menuBtn(text, fill, textColor, clk);
         try {
             TextView tv = (TextView) ((ViewGroup) w).getChildAt(0);
@@ -3938,7 +3944,7 @@ public class MainActivity extends Activity {
         return w;
     }
 
-    LinearLayout menuBtn(String text, int fill, int textColor, View.OnClickListener clk) {
+    LinearLayout menuBtn(CharSequence text, int fill, int textColor, View.OnClickListener clk) {
         TextView b = tx(text, 16, textColor, true);
         b.setGravity(Gravity.CENTER);
         if ((fill >>> 24) > 0x80) {
@@ -4033,12 +4039,12 @@ public class MainActivity extends Activity {
         body.setPadding(dp(24), dp(22), dp(24), dp(12));
         android.graphics.Bitmap db = texBmp("ui_panel");
         if (db != null) {
-            body.setBackground(new TexBg(db, dp(24), 0xFF150D22, 88, 0x2EC86BFF, dp(1)));
+            body.setBackground(new TexBg(db, dp(24), 0xFF150D22, 88, 0x2EFFB347, dp(1)));
         } else {
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(0xFF150D22);
             bg.setCornerRadius(dp(24));
-            bg.setStroke(dp(1), 0x2EC86BFF);
+            bg.setStroke(dp(1), 0x2EFFB347);
             body.setBackground(bg);
         }
         View strip = new View(this);
@@ -4103,7 +4109,7 @@ public class MainActivity extends Activity {
         GradientDrawable g = new GradientDrawable();
         g.setColor(0x5914101E);
         g.setCornerRadius(dp(12));
-        g.setStroke(dp(1), 0x44C86BFF);
+        g.setStroke(dp(1), 0x44FFB347);
         s.setBackground(g);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -4146,7 +4152,41 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    TextView tx(String text, float sp, int color, boolean bold) {
+    android.text.SpannableString iconIco(String asset, String label) {
+        android.text.SpannableString ss = new android.text.SpannableString("   " + label);
+        try {
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(getAssets().open("textures/menu/" + asset));
+            int px = dp(21);
+            bmp = android.graphics.Bitmap.createScaledBitmap(bmp, px, px, true);
+            android.graphics.drawable.Drawable d = new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
+            d.setBounds(0, 0, px, px);
+            ss.setSpan(new android.text.style.ImageSpan(d, android.text.style.ImageSpan.ALIGN_BOTTOM), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        } catch (Exception ignored) {
+        }
+        return ss;
+    }
+
+    CharSequence coinText(String s) {
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(s);
+        try {
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(getAssets().open("textures/menu/coin.png"));
+            int px = dp(17);
+            bmp = android.graphics.Bitmap.createScaledBitmap(bmp, px, px, true);
+            android.graphics.drawable.Drawable d = new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
+            d.setBounds(0, 0, px, px);
+            int from = 0;
+            while (true) {
+                int i = sb.toString().indexOf("@c", from);
+                if (i < 0) break;
+                sb.setSpan(new android.text.style.ImageSpan(d, android.text.style.ImageSpan.ALIGN_BOTTOM), i, i + 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                from = i + 2;
+            }
+        } catch (Exception ignored) {
+        }
+        return sb;
+    }
+
+    TextView tx(CharSequence text, float sp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(sp);
@@ -4275,13 +4315,25 @@ public class MainActivity extends Activity {
     }
 
     static int cmpVer(String a, String b) {
-        String[] pa = a.split("\\."), pb = b.split("\\.");
+        // схема X.Y.Z.W.BUILD — сравниваем по частям, суффиксы ("-beta", " (Build 34)") игнорируем
+        String[] pa = a.trim().split("[.\\-+_]"), pb = b.trim().split("[.\\-+_]");
         for (int i = 0; i < Math.max(pa.length, pb.length); i++) {
-            int na = i < pa.length ? parseIntSafe(pa[i]) : 0;
-            int nb = i < pb.length ? parseIntSafe(pb[i]) : 0;
+            long na = i < pa.length ? parseVerPart(pa[i]) : 0;
+            long nb = i < pb.length ? parseVerPart(pb[i]) : 0;
             if (na != nb) return na > nb ? 1 : -1;
         }
         return 0;
+    }
+
+    static long parseVerPart(String s) {
+        StringBuilder d = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '0' && ch <= '9') d.append(ch);
+            else break;
+        }
+        try { return d.length() == 0 ? 0 : Long.parseLong(d.toString()); }
+        catch (Exception e) { return 0; }
     }
 
     static int parseIntSafe(String s) {

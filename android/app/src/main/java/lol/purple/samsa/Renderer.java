@@ -11,6 +11,7 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 public class Renderer implements GLSurfaceView.Renderer {
+    static volatile boolean land = true;
 
     public Game game;
 
@@ -170,7 +171,8 @@ public class Renderer implements GLSurfaceView.Renderer {
     @Override
     public void onSurfaceChanged(GL10 gl, int w, int h) {
         GLES30.glViewport(0, 0, w, h);
-        perspective(proj, 58f, (float) w / Math.max(1, h), 0.5f, 140f);
+        land = w > h;
+        perspective(proj, land ? 63f : 58f, (float) w / Math.max(1, h), 0.5f, 140f);
     }
 
     @Override
@@ -190,8 +192,8 @@ public class Renderer implements GLSurfaceView.Renderer {
         }
         float shake = game != null ? game.shake : 0;
         float ex = camX + (float) Math.sin(System.currentTimeMillis() * 0.05) * shake * 0.3f;
-        float ey = 24.5f;
-        float ez = camZ + 8.8f + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.3f;
+        float ey = land ? 28f : 24.5f;
+        float ez = camZ + (land ? 13.2f : 8.8f) + (float) Math.cos(System.currentTimeMillis() * 0.043) * shake * 0.3f;
         lookAt(view, ex, ey, ez, camX, 0, camZ - 1.2f, 0, 1, 0);
 
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT | GLES30.GL_DEPTH_BUFFER_BIT);
@@ -379,7 +381,7 @@ public class Renderer implements GLSurfaceView.Renderer {
         float bob = (float) Math.abs(Math.sin(m.hop)) * 0.12f;
         float ang = (float) Math.atan2(ex - m.x, ez - m.z);
         // тень
-        drawMesh(vaoDisc, discN, vp, trs(m.x, 0.03f, m.z, 0, 1.45f), 0.05f, 0.04f, 0.08f, 0.32f, 0, 0, ex, ey, ez);
+        drawMesh(vaoDisc, discN, vp, trs(m.x, 0.03f, m.z, 0, 1.45f), 0.05f, 0.04f, 0.08f, 0.13f, 0, 0, ex, ey, ez);
         // подпись ТОРГОВЕЦ над головой
         if (texLabel != 0) {
             drawMeshTex(vaoCube, cubeN, vp, compose(m.x, 3.25f, m.z, -0.82f, ang, 1.9f, 0.58f, 0.02f), 1f, 1f, 1f, 0.5f, 1, 1f, texLabel, ex, ey, ez);
@@ -470,12 +472,14 @@ public class Renderer implements GLSurfaceView.Renderer {
         if (((s.hp < s.hpMax && s.hp > 0) || s.boss) && !cleanHud3D) {
             float frac = Math.max(0.02f, s.hp / s.hpMax);
             float topY = s.rad * 2.1f + 0.3f;
+            float bobBar = (float) Math.abs(Math.sin((s.hop + 1) * 1.7f)) * 0.22f;
             float barW = s.boss ? 2.4f : 1.35f;
             float barAng = (float) Math.atan2(ex - bx, ez - bz);
-            float[] bg = trs(bx, topY, bz, barAng, 1);
+            float[] bg = trs(bx, topY + bobBar, bz, barAng, 1);
             scale(bg, barW, 0.02f, 0.22f);
             drawMesh(vaoCube, cubeN, vp, bg, 0.08f, 0.06f, 0.1f, 0.35f, 0, 0, ex, ey, ez);
-            float[] fl = trs(bx - barW * (1 - frac) / 2, topY + 0.02f, bz, barAng, 1);
+            float fdx = -barW * (1 - frac) / 2;
+            float[] fl = trs(bx + fdx * (float) Math.cos(barAng), topY + bobBar + 0.02f, bz - fdx * (float) Math.sin(barAng), barAng, 1);
             scale(fl, barW * frac, 0.02f, 0.18f);
             float hr = 0.95f - frac * 0.65f, hg = 0.3f + frac * 0.6f;
             drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.25f, 0.55f, 0, 0, ex, ey, ez);
