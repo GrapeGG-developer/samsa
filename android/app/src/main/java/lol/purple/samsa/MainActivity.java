@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
     TextView menuCoins, shopCoins;
     View damageVignette;
     float lastHpShown = 0;
+    long lastVigilAt = 0;
     TextView netBadge;
     boolean netOk = false;
     TextView updatePill;
@@ -1319,9 +1320,11 @@ public class MainActivity extends Activity {
                     hudCoins.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
                 }
                 hudHp.setText((int) game.hp + "/" + (int) game.hpMax);
-                if (lastHpShown > 0 && game.hp < lastHpShown && damageVignette != null) {
-                    damageVignette.setAlpha(0.9f);
-                    damageVignette.animate().alpha(0f).setDuration(560).start();
+                if (lastHpShown > 0 && game.hp < lastHpShown && damageVignette != null
+                        && System.currentTimeMillis() - lastVigilAt > 420) {
+                    lastVigilAt = System.currentTimeMillis();
+                    damageVignette.setAlpha(0.6f);
+                    damageVignette.animate().alpha(0f).setDuration(380).start();
                 }
                 lastHpShown = game.hp;
                 float hpFrac = game.hpMax > 0 ? game.hp / game.hpMax : 0;
@@ -2051,6 +2054,8 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.1.1.1", "Модели игрока и самсы снова видны: надёжная загрузка и сборка геометрии"},
+            {"1.1.1.1", "Виньетка урона мягче и не заливает экран красным"},
             {"1.1.1.0", "Красная виньетка на экране, когда по игроку попадают"},
             {"1.1.1.0", "Самса снова треугольная, теперь стоит и смотрит глазами"},
             {"1.1.1.0", "Скорость игрока снижена"},
@@ -2842,7 +2847,7 @@ public class MainActivity extends Activity {
             for (int x = 0; x < S; x++) {
                 float dx = (x - c) / c, dy = (y - c) / c;
                 float d = (float) Math.sqrt(dx * dx + dy * dy);
-                float a = Math.max(0f, Math.min(1f, (d - 0.4f) / 0.62f));
+                float a = Math.max(0f, Math.min(1f, (d - 0.52f) / 0.55f));
                 a = a * a * (3 - 2 * a);
                 int ai = (int) (a * 210);
                 bmp.setPixel(x, y, (ai << 24) | (172 << 16) | (18 << 8) | 30);

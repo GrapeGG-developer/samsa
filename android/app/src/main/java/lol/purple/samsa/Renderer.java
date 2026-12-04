@@ -65,6 +65,8 @@ public class Renderer implements GLSurfaceView.Renderer {
         cylN = cy.length / 9;
         vaoQuad = buildMesh(quadVerts());
         vaoDigit = buildMesh(digitQuadVerts());
+        mageParts = loadSam("mage");
+        samsaParts = loadSam("samsa");
 
         pointData = ByteBuffer.allocateDirect(MAX_PARTS * 7 * 4)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -401,37 +403,53 @@ public class Renderer implements GLSurfaceView.Renderer {
             java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[65536];
             int n;
-            while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+            while ((n = is.read(buf)) != -1) {
+                if (n > 0) bos.write(buf, 0, n);
+            }
             is.close();
             byte[] d = bos.toByteArray();
             if (d.length < 8 || d[0] != 'S' || d[1] != 'A' || d[2] != 'M' || d[3] != 'M') return null;
             java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(d).order(java.nio.ByteOrder.LITTLE_ENDIAN);
             bb.position(4);
             int np = bb.getInt();
-            SamPart[] out = new SamPart[np];
+            if (np < 1 || np > 4096) return null;
+            // считаем размеры частей и сливаем всё в один меш
+            int total = 0;
+            int save = bb.position();
             for (int i = 0; i < np; i++) {
                 int cnt = bb.getInt();
-                SamPart p = new SamPart();
-                p.r = bb.getFloat();
-                p.g = bb.getFloat();
-                p.b = bb.getFloat();
-                float[] verts = new float[cnt * 9];
-                bb.asFloatBuffer().get(verts);
+                bb.getFloat(); bb.getFloat(); bb.getFloat();
+                total += cnt;
                 bb.position(bb.position() + cnt * 36);
-                p.vao = buildMesh(verts);
-                p.count = cnt;
-                out[i] = p;
             }
-            return out;
-        } catch (Exception e) {
+            if (total < 3) return null;
+            float[] verts = new float[total * 9];
+            int off = 0;
+            bb.position(save);
+            for (int i = 0; i < np; i++) {
+                int cnt = bb.getInt();
+                bb.getFloat(); bb.getFloat(); bb.getFloat();
+                for (int v = 0; v < cnt * 9; v++) {
+                    verts[off++] = bb.getFloat();
+                }
+            }
+            SamPart p = new SamPart();
+            p.r = 1f; p.g = 1f; p.b = 1f;
+            p.vao = buildMesh(verts);
+            p.count = total;
+            return new SamPart[]{p};
+        } catch (Throwable e) {
             return null;
         }
     }
 
     void drawParts(SamPart[] parts, float[] vp, float[] model, float tr, float tg, float tb, float glow, float ex, float ey, float ez) {
-        for (SamPart p : parts) {
-            drawMesh(p.vao, p.count, vp, model, p.r * tr, p.g * tg, p.b * tb, glow, 0, 0, ex, ey, ez);
-        }
+        if (parts == null) return;
+        try {
+            for (SamPart p : parts) {
+                drawMesh(p.vao, p.count, vp, model, p.r * tr * 1.28f, p.g * tg * 1.28f, p.b * tb * 1.28f, glow, 0, 0, ex, ey, ez);
+            }
+        } catch (Throwable ignored) {}
     }
 
     void drawPlayer(float[] vp, float ex, float ey, float ez) {
