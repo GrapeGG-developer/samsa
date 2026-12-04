@@ -70,6 +70,8 @@ public class MainActivity extends Activity {
     TextView menuCoins, shopCoins;
     TextView netBadge;
     boolean netOk = false;
+    TextView updatePill;
+    String updUrl = "", updVer = "", updNotes = "";
     TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, hudWeapon;
     View hpFill, xpFill;
     LinearLayout levelCards, deathStats, shopList, friendsList;
@@ -153,6 +155,9 @@ public class MainActivity extends Activity {
         buildScreens();
         showMenu();
         checkUpdates(true);
+        if (!versionName().equals(prefs.lastSeenVer())) {
+            getWindow().getDecorView().postDelayed(this::showWhatsNew, 1000);
+        }
     }
 
     // ---------- экраны ----------
@@ -270,6 +275,19 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp2.bottomMargin = dp(14);
         c.addView(menuCoins, clp2);
+        updatePill = tx("⬆ Доступно обновление!", 12.5f, 0xFF1B1226, true);
+        updatePill.setGravity(Gravity.CENTER);
+        updatePill.setBackground(solid(GOLD, dp(14)));
+        updatePill.setPadding(dp(18), dp(10), dp(18), dp(10));
+        updatePill.setVisibility(View.GONE);
+        LinearLayout.LayoutParams uplp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        uplp.bottomMargin = dp(12);
+        c.addView(updatePill, uplp);
+        updatePill.setOnClickListener(v -> {
+            audio.play("click");
+            if (!updVer.isEmpty()) showUpdateDialog(updVer, updNotes, updUrl);
+        });
 
         ImageView art = new ImageView(this);
         try {
@@ -289,7 +307,7 @@ public class MainActivity extends Activity {
         alp.bottomMargin = dp(18);
         c.addView(art, alp);
 
-        c.addView(menuBtn("\u25B6  ИГРАТЬ", ACCENT, 0xFF1B1226, v -> {
+        c.addView(gradBtn("\u25B6  ИГРАТЬ", 0xFFC86BFF, 0xFF8E4BFF, 0xFFFFFFFF, v -> {
             audio.play("click");
             startGame();
         }));
@@ -689,6 +707,10 @@ public class MainActivity extends Activity {
         });
 
         c.addView(sectionLabel("\uD83D\uDD04 ОБНОВЛЕНИЯ"));
+        c.addView(actionRow("✨ Что нового в версии", v -> {
+            audio.play("click");
+            showWhatsNew();
+        }));
         c.addView(actionRow("\u2191 Проверить обновления", v -> checkUpdates(false)));
         c.addView(actionRow("\u267B Сбросить прогресс", v -> {
             prefs.reset();
@@ -1986,6 +2008,11 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.0.2.0", "Новая самса: настоящая треугольная, с ручками и ножками"},
+            {"1.0.2.0", "Игрок лучше: фартук, шарф, ушки, ботинки, моргание"},
+            {"1.0.2.0", "Обновления: проверка файла после загрузки, скорость и время"},
+            {"1.0.2.0", "«Что нового» показывается сразу при запуске новой версии"},
+            {"1.0.2.0", "Ярче интерфейс: градиенты, акценты-секции, стильные карточки"},
             {"1.0.1.0", "Панель паузы и слоты сохранений (3 слота)"},
             {"1.0.1.0", "Игрок и самсы крупнее и детальнее: колпак повара, кунжут"},
             {"1.0.1.0", "Самсы — светлое естественное тесто"},
@@ -2040,7 +2067,14 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> setBadge(netBadge, true));
                 if (cmpVer(latest, versionName()) > 0 && apkUrl != null) {
                     final String fUrl = apkUrl, fVer = latest, fNotes = notes;
-                    runOnUiThread(() -> showUpdateDialog(fVer, fNotes, fUrl));
+                    runOnUiThread(() -> {
+                        updUrl = fUrl; updVer = fVer; updNotes = fNotes;
+                        if (updatePill != null) {
+                            updatePill.setText("⬆ Доступно обновление " + fVer + "!");
+                            updatePill.setVisibility(View.VISIBLE);
+                        }
+                        if (!silent) showUpdateDialog(fVer, fNotes, fUrl);
+                    });
                 } else if (!silent) {
                     runOnUiThread(() -> showUpToDate());
                 }
@@ -2059,7 +2093,14 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> setBadge(netBadge, true));
                     if (cmpVer(latest, versionName()) > 0) {
                         final String fUrl = apkUrl, fVer = latest;
-                        runOnUiThread(() -> showUpdateDialog(fVer, "Улучшения и исправления", fUrl));
+                        runOnUiThread(() -> {
+                            updUrl = fUrl; updVer = fVer; updNotes = "Улучшения и исправления";
+                            if (updatePill != null) {
+                                updatePill.setText("⬆ Доступно обновление " + fVer + "!");
+                                updatePill.setVisibility(View.VISIBLE);
+                            }
+                            if (!silent) showUpdateDialog(fVer, "Улучшения и исправления", fUrl);
+                        });
                     } else if (!silent) {
                         runOnUiThread(() -> showUpToDate());
                     }
@@ -2073,6 +2114,69 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    String verifyApk(File f) {
+        java.util.zip.ZipFile zf = null;
+        try {
+            zf = new java.util.zip.ZipFile(f);
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zf.entries();
+            int n = 0;
+            boolean manifest = false;
+            byte[] buf = new byte[65536];
+            while (en.hasMoreElements()) {
+                java.util.zip.ZipEntry e = en.nextElement();
+                if (e.getName().equals("AndroidManifest.xml")) manifest = true;
+                if (e.isDirectory()) continue;
+                n++;
+                java.io.InputStream is = zf.getInputStream(e);
+                while (is.read(buf) > 0) {}
+                is.close();
+            }
+            if (n < 20) return "Файл неполный: внутри " + n + " файлов. Попробуй снова.";
+            if (!manifest) return "Файл повреждён: нет AndroidManifest.xml. Попробуй снова.";
+            return null;
+        } catch (Throwable tt) {
+            return "Файл повреждён при загрузке (" + tt.getMessage() + "). Попробуй снова.";
+        } finally {
+            try { if (zf != null) zf.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    void showWhatsNew() {
+        String from = prefs.lastSeenVer();
+        String nw = whatIsNew(from.isEmpty() ? "0" : from, versionName());
+        if (nw.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (String[] c : CHANGES) {
+                if (c[0].equals(versionName())) sb.append("\u2022 ").append(c[1]).append("\n");
+            }
+            nw = sb.toString().trim();
+        }
+        LinearLayout body = dialogBody("Что нового в " + versionName(), "");
+        if (nw.isEmpty()) nw = "Мелкие улучшения и исправления";
+        TextView list = tx(nw, 13.5f, TXT, false);
+        list.setLineSpacing(dp(5), 1f);
+        LinearLayout.LayoutParams lpl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpl.topMargin = dp(12);
+        body.addView(list, lpl);
+        TextView ok = tx("Отлично!", 13, 0xFF1B1226, true);
+        ok.setGravity(Gravity.CENTER);
+        ok.setBackground(solid(ACCENT, dp(15)));
+        ok.setPadding(dp(18), dp(11), dp(18), dp(11));
+        LinearLayout.LayoutParams okl = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        okl.topMargin = dp(16);
+        body.addView(ok, okl);
+        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        ok.setOnClickListener(v -> {
+            audio.play("click");
+            d.dismiss();
+        });
+        d.show();
+        prefs.setLastSeenVer(versionName());
     }
 
     void showUpdateDialog(String ver, String notes, String url) {
@@ -2282,6 +2386,7 @@ public class MainActivity extends Activity {
                 FileOutputStream fo = new FileOutputStream(out);
                 byte[] buf = new byte[65536];
                 long done = 0, lastUi = 0;
+                long t0 = System.currentTimeMillis();
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     if (cancelled[0]) {
@@ -2299,8 +2404,16 @@ public class MainActivity extends Activity {
                     if (now - lastUi > 150) {
                         lastUi = now;
                         final int p2 = total > 0 ? (int) (done * 100 / total) : -1;
+                        float sec = (now - t0) / 1000f;
+                        float spd = sec > 0.3f ? (done / 1048576f) / sec : 0;
+                        String eta = "";
+                        if (total > 0 && spd > 0.1f) {
+                            int s = (int) ((total - done) / 1048576f / spd);
+                            eta = "  ·  ~" + (s >= 60 ? (s / 60) + " мин " + (s % 60) + " с" : s + " с");
+                        }
                         final String mb = String.format(java.util.Locale.US, "%.1f", done / 1048576f)
-                                + (total > 0 ? " / " + String.format(java.util.Locale.US, "%.1f", total / 1048576f) : "") + " МБ";
+                                + (total > 0 ? " / " + String.format(java.util.Locale.US, "%.1f", total / 1048576f) : "") + " МБ"
+                                + (spd > 0.1f ? "  ·  " + String.format(java.util.Locale.US, "%.1f", spd) + " МБ/с" : "") + eta;
                         runOnUiThread(() -> {
                             if (p2 >= 0) {
                                 bar.setProgress(p2);
@@ -2315,8 +2428,18 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     bar.setProgress(100);
                     pct.setText("100%");
-                    status.setText("Запускаю установщик\u2026");
+                    status.setText("Проверяю файл\u2026");
                 });
+                final String verr = verifyApk(out);
+                if (verr != null) {
+                    out.delete();
+                    runOnUiThread(() -> {
+                        if (d.isShowing()) d.dismiss();
+                        showDownloadError(url, ver, verr);
+                    });
+                    return;
+                }
+                runOnUiThread(() -> status.setText("Файл в порядке! Запускаю установщик\u2026"));
                 final Uri uri = Uri.parse("content://lol.purple.samsa.apkprov/" + out.getName());
                 runOnUiThread(() -> {
                     d.dismiss();
@@ -2426,7 +2549,7 @@ public class MainActivity extends Activity {
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setPadding(dp(15), dp(14), dp(15), dp(14));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x14FFFFFF);
+        bg.setColors(new int[]{0x22FFFFFF, 0x12FFFFFF});
         bg.setCornerRadius(dp(20));
         bg.setStroke(dp(1), 0x2EFFFFFF);
         l.setBackground(bg);
@@ -2446,7 +2569,18 @@ public class MainActivity extends Activity {
         bg.setCornerRadius(dp(24));
         bg.setStroke(dp(1), 0x33FFFFFF);
         body.setBackground(bg);
-        body.addView(tx(title, 17, TXT, true));
+        View strip = new View(this);
+        GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFFB44CFF, 0xFFFFC24B});
+        sg.setCornerRadius(dp(3));
+        strip.setBackground(sg);
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(5));
+        stlp.bottomMargin = dp(14);
+        body.addView(strip, stlp);
+        TextView titleTx = tx(title, 17, TXT, true);
+        titleTx.setLetterSpacing(0.03f);
+        body.addView(titleTx);
         TextView m = tx(msg, 13, SUB, false);
         m.setPadding(0, dp(10), 0, 0);
         m.setMaxLines(10);
@@ -2493,8 +2627,39 @@ public class MainActivity extends Activity {
     TextView sectionLabel(String text) {
         TextView s = tx(text, 11, ACCENT, true);
         s.setLetterSpacing(0.12f);
-        s.setPadding(dp(4), dp(22), 0, dp(6));
+        s.setPadding(dp(12), dp(6), dp(12), dp(6));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x1EFFFFFF);
+        g.setCornerRadius(dp(12));
+        g.setStroke(dp(1), 0x33C86BFF);
+        s.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(20);
+        lp.bottomMargin = dp(8);
+        s.setLayoutParams(lp);
         return s;
+    }
+
+    LinearLayout gradBtn(String text, int c1, int c2, int textColor, View.OnClickListener clk) {
+        TextView b = tx(text, 16, textColor, true);
+        b.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{c1, c2});
+        g.setCornerRadius(dp(19));
+        b.setBackground(g);
+        b.setPadding(dp(22), dp(15), dp(22), dp(15));
+        b.setOnClickListener(clk);
+        pressFx(b);
+        LinearLayout wrap = new LinearLayout(this);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+        b.setLayoutParams(blp);
+        wrap.addView(b);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = dp(11);
+        wrap.setLayoutParams(wlp);
+        return wrap;
     }
 
     TextView center(String text, float sp, int color, boolean bold) {

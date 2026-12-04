@@ -375,6 +375,12 @@ public class Renderer implements GLSurfaceView.Renderer {
         // рот — открытый «О»
         drawMesh(vaoSphere, sphereN, vp, trs(bx + ux * s.rad * 0.66f, eyeY - s.rad * 0.3f, bz + uz * s.rad * 0.66f, 0, s.rad * 0.135f), 0.32f, 0.08f, 0.1f, 0, 0, 0, ex, ey, ez);
 
+        // ручки и ножки — самса-персонаж, а не комок
+        for (int side = -1; side <= 1; side += 2) {
+            drawMesh(vaoSphere, sphereN, vp, trs(bx + ux * s.rad * 0.32f + sx * side * s.rad * 0.28f, bounce + s.rad * 0.13f, bz + uz * s.rad * 0.32f + sz * side * s.rad * 0.28f, 0, s.rad * 0.17f), 1.16f, 0.9f, 0.52f, 0.1f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(bx + sx * side * s.rad * 0.86f, bounce + s.rad * 0.44f, bz + sz * side * s.rad * 0.86f, 0, s.rad * 0.145f), 1.22f, 0.97f, 0.6f, 0.1f, 0, 0, ex, ey, ez);
+        }
+
         // кунжут на макушке — детализация
         for (int k = 0; k < 3; k++) {
             double sa = s.rot + k * 2.1;
@@ -420,12 +426,14 @@ public class Renderer implements GLSurfaceView.Renderer {
         // голова
         float hy = 2.18f + bob;
         drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy, game.pz, 0, 0.4f), 1f, 0.87f, 0.73f, 0.08f, 0, 0, ex, ey, ez);
-        // большие добрые глаза с бликами
+        // большие добрые глаза с бликами (с морганием)
+        long msB = System.currentTimeMillis();
+        float blink = (msB % 3200 < 110) ? 0.12f : 1f;
         for (int side = -1; side <= 1; side += 2) {
             float eX = game.px + f2x * 0.315f + r2x * side * 0.145f;
             float eZ = game.pz + f2z * 0.315f + r2z * side * 0.145f;
             float eY = hy + 0.063f;
-            drawMesh(vaoSphere, sphereN, vp, trs(eX, eY, eZ, 0, 0.111f), 0.99f, 0.99f, 0.99f, 0.15f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, compose(eX, eY, eZ, 0, 0, 0.111f, 0.111f * blink, 0.111f), 0.99f, 0.99f, 0.99f, 0.15f, 0, 0, ex, ey, ez);
             drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.063f, eY - 0.006f, eZ + f2z * 0.063f, 0, 0.055f), 0.09f, 0.06f, 0.11f, 0, 0, 0, ex, ey, ez);
             drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.088f + r2x * side * 0.034f, eY + 0.043f, eZ + f2z * 0.088f + r2z * side * 0.034f, 0, 0.02f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
             drawMesh(vaoSphere, sphereN, vp, trs(eX + f2x * 0.075f - r2x * side * 0.033f, eY - 0.04f, eZ + f2z * 0.075f - r2z * side * 0.033f, 0, 0.014f), 1f, 1f, 1f, 0.9f, 0, 0, ex, ey, ez);
@@ -438,9 +446,33 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(game.px + f2x * 0.328f + r2x * side * 0.239f, hy - 0.126f, game.pz + f2z * 0.328f + r2z * side * 0.239f, 0, 0.082f), 1f, 0.62f, 0.55f, 0.25f, 0, 0, ex, ey, ez);
         }
 
+        // уши
+        for (int side = -1; side <= 1; side += 2) {
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px + r2x * side * 0.39f + f2x * 0.07f, hy + 0.02f, game.pz + r2z * side * 0.39f + f2z * 0.07f, 0, 0.088f), 1f, 0.83f, 0.69f, 0.1f, 0, 0, ex, ey, ez);
+        }
+
+        // шея и шарф
+        drawMesh(vaoCyl, cylN, vp, compose(game.px, hy - 0.44f, game.pz, 0, ang, 0.1f, 0.17f, 0.1f), 1f, 0.83f, 0.69f, 0.08f, 0, 0, ex, ey, ez);
+        drawMesh(vaoCyl, cylN, vp, compose(game.px, hy - 0.54f, game.pz, 0, ang, 0.195f, 0.1f, 0.195f), 0.71f, 0.32f, 1f, 0.32f, 0, 0, ex, ey, ez);
+
+        // фартук повара
+        drawMesh(vaoCube, cubeN, vp, compose(game.px + f2x * 0.15f, 1.16f + bob, game.pz + f2z * 0.15f, 0, ang, 0.3f, 0.42f, 0.07f), 0.97f, 0.97f, 1f, 0.12f, 0, 0, ex, ey, ez);
+
+        // ладошки
+        for (int side = -1; side <= 1; side += 2) {
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px + r2x * side * 0.335f + f2x * 0.64f, 1.12f + bob - walk * side * 0.12f, game.pz + r2z * side * 0.335f + f2z * 0.64f, 0, 0.102f), 1f, 0.85f, 0.71f, 0.1f, 0, 0, ex, ey, ez);
+        }
+
+        // ботинки
+        for (int side = -1; side <= 1; side += 2) {
+            drawMesh(vaoSphere, sphereN, vp, compose(game.px + r2x * side * 0.126f + f2x * walk * side * 0.26f, 0.1f + bob, game.pz + r2z * side * 0.126f + f2z * walk * side * 0.26f, 0, ang, 0.118f, 0.082f, 0.175f), 0.16f, 0.12f, 0.2f, 0.15f, 0, 0, ex, ey, ez);
+        }
+
         // колпак повара — детализация
         drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.42f, game.pz, 0, ang, 0.3f, 0.17f, 0.3f), 0.97f, 0.97f, 1f, 0.1f, 0, 0, ex, ey, ez);
-        drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.57f, game.pz, 0, 0.33f), 0.98f, 0.98f, 1f, 0.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(game.px - 0.19f, hy + 0.55f, game.pz + 0.04f, 0, 0.235f), 0.98f, 0.98f, 1f, 0.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(game.px + 0.19f, hy + 0.55f, game.pz + 0.04f, 0, 0.235f), 0.98f, 0.98f, 1f, 0.1f, 0, 0, ex, ey, ez);
+        drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.63f, game.pz, 0, 0.275f), 0.99f, 0.99f, 1f, 0.1f, 0, 0, ex, ey, ez);
 
         // оружие в руках, направлено на цель
         int stx = skinTex();
@@ -862,17 +894,17 @@ public class Renderer implements GLSurfaceView.Renderer {
     // самса: сглаженный треугольный «пирожок»-пирамида
     static float[] samsaVerts() {
         int SEG = 48, RINGS = 18;
-        float H = 1.5f;
+        float H = 1.32f;
         float[][][] pos = new float[RINGS + 1][SEG][3];
         float[][][] nor = new float[RINGS + 1][SEG][3];
         for (int r = 0; r <= RINGS; r++) {
             float v = (float) r / RINGS;
             float y = H * (float) Math.pow(v, 0.92);
-            float profile = (float) Math.pow(1 - v, 0.82) * (1 + 0.13f * (float) Math.sin(Math.PI * v));
+            float profile = (float) Math.pow(1 - v, 0.72f);
             if (r == RINGS) profile = 0.1f;
             for (int s = 0; s < SEG; s++) {
                 double th = Math.PI * 2 * s / SEG;
-                float rad = (float) (0.74 + 0.26 * Math.cos(3 * th)) * profile;
+                float rad = (float) (0.62 + 0.38 * Math.cos(3 * th)) * profile;
                 pos[r][s][0] = (float) Math.cos(th) * rad;
                 pos[r][s][1] = y;
                 pos[r][s][2] = (float) Math.sin(th) * rad;

@@ -63,6 +63,9 @@ public class Prefs {
         }
     }
 
+    public String lastSeenVer() { return sp.getString("last_seen_ver", ""); }
+    public void setLastSeenVer(String v) { sp.edit().putString("last_seen_ver", v).apply(); }
+
     public String slot(int i) { return sp.getString("slot_" + i, ""); }
     public void putSlot(int i, String json) { sp.edit().putString("slot_" + i, json).apply(); }
 
