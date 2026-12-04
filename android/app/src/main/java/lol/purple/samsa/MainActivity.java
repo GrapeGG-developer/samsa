@@ -802,6 +802,7 @@ public class MainActivity extends Activity {
             if (mch == null || merchDialog != null) return;
             audio.play("click");
             game.paused = true;
+            mch.used = true;
             final java.util.Random r = new java.util.Random(mch.seed);
             final List<String[]> off = new java.util.ArrayList<>();
             final List<String> bought = new java.util.ArrayList<>();
@@ -1894,7 +1895,7 @@ public class MainActivity extends Activity {
                 Game.Merchant mmA = game.merchant;
                 if (mmA != null && game.running && !game.dead) {
                     float mdx = game.px - mmA.x, mdz = game.pz - mmA.z;
-                    boolean near = (mdx * mdx + mdz * mdz) < 21f;
+                    boolean near = (mdx * mdx + mdz * mdz) < 24f;
                     if (near && !merchNear && !game.paused) showMerchant();
                     merchNear = near;
                 } else if (mmA == null) {

@@ -305,7 +305,7 @@ public class Game {
                 waveT = 0;
                 wave++;
                 setMap((wave - 1) % 3);
-                merchant = null;
+                if (merchant != null && merchant.used) merchant = null;
                 waveQuota = (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
                 spawned = 0;
                 waveActive = true;
@@ -820,11 +820,13 @@ public class Game {
     public static class Merchant {
         public float x, z, hop;
         public int seed;
+        public boolean used = false;
     }
 
     public Merchant merchant;
 
     void spawnMerchant() {
+        if (merchant != null && !merchant.used) return;
         Merchant m = new Merchant();
         m.seed = rnd.nextInt(999999);
         float a = rnd.nextFloat() * 6.28f;
