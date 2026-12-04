@@ -2834,9 +2834,9 @@ public class MainActivity extends Activity {
                 getResources().getDisplayMetrics());
     }
 
-    Bitmap vignetteBitmap() {
+    android.graphics.Bitmap vignetteBitmap() {
         int S = 220;
-        Bitmap bmp = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(S, S, android.graphics.Bitmap.Config.ARGB_8888);
         float c = S / 2f;
         for (int y = 0; y < S; y++) {
             for (int x = 0; x < S; x++) {
