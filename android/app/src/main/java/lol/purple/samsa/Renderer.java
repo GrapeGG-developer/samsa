@@ -301,6 +301,7 @@ public class Renderer implements GLSurfaceView.Renderer {
             float at = System.currentTimeMillis() * 0.008f;
             for (Game.Ally al : game.allies) {
                 float[] pc = pal[Math.abs(al.color) % 6];
+                drawMesh(vaoDisc, discN, vp, trs(al.x, 0.03f, al.z, 0, 0.95f), pc[0], pc[1], pc[2], 0.28f, 0, 0, ex, ey, ez);
                 float ph = at + al.x * 1.3f + al.z;
                 float aw = (float) Math.sin(ph) * 0.5f;
                 float ab = (float) Math.abs(Math.sin(ph)) * 0.035f;

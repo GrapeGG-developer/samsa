@@ -70,6 +70,7 @@ public class Audio {
     final java.util.ArrayList<Integer> radioOrder = new java.util.ArrayList<>();
     int radioIdx = 0, radioFails = 0;
     boolean streamMode = true, streamStarted = false;
+    long streamCreatedAt = 0;
 
     public void music(String name) {
         if (name.isEmpty()) {
@@ -82,7 +83,11 @@ public class Audio {
                 for (int i = 0; i < RADIO.length; i++) radioOrder.add(i);
                 java.util.Collections.shuffle(radioOrder);
             }
-            if (music == null) startStream();
+            if (music == null) {
+                startStream();
+            } else if (!music.isPlaying() && System.currentTimeMillis() - streamCreatedAt > 9000) {
+                startStream(); // застрял в prepareAsync — перезапуск
+            }
             return;
         }
         // локальный запасной трек, если интернет недоступен
@@ -112,6 +117,7 @@ public class Audio {
         try {
             final MediaPlayer mp = new MediaPlayer();
             music = mp;
+            streamCreatedAt = System.currentTimeMillis();
             AudioAttributes aa = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)

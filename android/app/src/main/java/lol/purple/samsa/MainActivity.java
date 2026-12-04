@@ -778,8 +778,9 @@ public class MainActivity extends Activity {
     }
 
     void onMerchantTap() {
-        if (game == null || game.merchant == null) return;
-        float dx = game.px - game.merchant.x, dz = game.pz - game.merchant.z;
+        Game.Merchant mch = game == null ? null : game.merchant;
+        if (mch == null) return;
+        float dx = game.px - mch.x, dz = game.pz - mch.z;
         if (Math.sqrt(dx * dx + dz * dz) < 6.5f) {
             showMerchant();
         } else {
@@ -789,9 +790,11 @@ public class MainActivity extends Activity {
     }
 
     void showMerchant() {
+        Game.Merchant mch = game == null ? null : game.merchant;
+        if (mch == null) return;
         audio.play("click");
         game.paused = true;
-        final java.util.Random r = new java.util.Random(game.merchant.seed);
+        final java.util.Random r = new java.util.Random(mch.seed);
         final List<String[]> off = new java.util.ArrayList<>();
         final List<String> bought = new java.util.ArrayList<>();
         final String[] w = Game.WEAPONS[1 + r.nextInt(Game.WEAPONS.length - 1)];
@@ -1336,6 +1339,8 @@ public class MainActivity extends Activity {
 
     void refreshFriendsUi(org.json.JSONArray rows) {
         friendsList.removeAllViews();
+        TextView lbBtn = shopBtn("\uD83C\uDFC6  \u0422\u043E\u043F \u0438\u0433\u0440\u043E\u043A\u043E\u0432", GOLD, 0xFF1B1226, v -> openLeaderboard());
+        friendsList.addView(lbBtn);
         if (rows.length() == 0) {
             TextView empty = tx("Пока никого нет — стань первым!", 13, SUB, false);
             empty.setGravity(Gravity.CENTER);
@@ -1364,6 +1369,11 @@ public class MainActivity extends Activity {
                 st.setPadding(0, dp(3), 0, 0);
                 mid.addView(st);
                 card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView giftB = shopBtn("\uD83E\uDD1E", GREEN, 0xFF1B1226, v -> sendGift(pid, nick));
+                LinearLayout.LayoutParams gbp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                gbp.rightMargin = dp(8);
+                card.addView(giftB, gbp);
                 TextView open = shopBtn("Открыть", ACCENT, 0xFF1B1226, v -> {
                     audio.play("click");
                     openProfile(pid, nick, color);
@@ -1590,7 +1600,83 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    volatile boolean netSyncBusy = false;
+
+    void sendGift(final long pid, final String nick) {
+        audio.play("click");
+        if (pid == Net.myId) { toast("\u042D\u0442\u043E \u0442\u044B!"); return; }
+        if (prefs.coins() < 100) { audio.play("hurt"); toast("\u041D\u0443\u0436\u043D\u043E 100 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432 \u0434\u043B\u044F \u043F\u043E\u0434\u0430\u0440\u043A\u0430"); return; }
+        prefs.setCoins(prefs.coins() - 100);
+        refreshCoinsLabels();
+        audio.play("coin");
+        toast("\u041F\u043E\u0434\u0430\u0440\u043E\u043A \u0434\u043B\u044F " + nick + ": 100 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432!");
+        new Thread(() -> {
+            try {
+                Net.execute("INSERT INTO gifts (from_id, to_id, kind, claimed) VALUES (?, ?, 'coins:100', 0)", Net.myId, pid);
+            } catch (Exception e) {
+                try {
+                    Net.execute("INSERT INTO gifts (from_id, to_id, kind, claimed, ts) VALUES (?, ?, 'coins:100', 0, ?)", Net.myId, pid, System.currentTimeMillis());
+                } catch (Exception ignored) {}
+            }
+        }).start();
+    }
+
+    void openLeaderboard() {
+        audio.play("click");
+        friendsList.removeAllViews();
+        TextView loading = tx("\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u0442\u043E\u043F...", 13, SUB, false);
+        loading.setGravity(Gravity.CENTER);
+        friendsList.addView(loading);
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.query(
+                        "SELECT id, nickname, avatar_color, waves, kills FROM players ORDER BY CAST(waves AS INTEGER) DESC, CAST(kills AS INTEGER) DESC LIMIT 20");
+                runOnUiThread(() -> {
+                    friendsList.removeAllViews();
+                    friendsList.addView(shopBtn("\u2190 \u041D\u0430\u0437\u0430\u0434", 0x22FFFFFF, TXT, v -> refreshFriends()));
+                    TextView h = center("\uD83C\uDFC6 \u0422\u043E\u043F \u043F\u043E \u0432\u043E\u043B\u043D\u0430\u043C", 18, GOLD, true);
+                    friendsList.addView(h);
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            org.json.JSONObject o = rows.getJSONObject(i);
+                            String nick = o.optString("nickname", "\u0418\u0433\u0440\u043E\u043A");
+                            int color = Integer.parseInt(o.optString("avatar_color", "0"));
+                            LinearLayout card = card();
+                            card.setGravity(Gravity.CENTER_VERTICAL);
+                            TextView place = tx("#" + (i + 1), 15, GOLD, true);
+                            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(42), ViewGroup.LayoutParams.WRAP_CONTENT);
+                            plp.rightMargin = dp(6);
+                            card.addView(place, plp);
+                            TextView av = avatarView(nick, color, dp(38));
+                            LinearLayout.LayoutParams avl = new LinearLayout.LayoutParams(dp(38), dp(38));
+                            avl.rightMargin = dp(10);
+                            card.addView(av, avl);
+                            LinearLayout mid = new LinearLayout(this);
+                            mid.setOrientation(LinearLayout.VERTICAL);
+                            mid.addView(tx(nick, 14, TXT, true));
+                            TextView st = tx("\u0432\u043E\u043B\u043D\u0430 " + o.optString("waves", "0") + "  \u00B7  \u0443\u0431\u0438\u0439\u0441\u0442\u0432 " + o.optString("kills", "0"), 11.5f, SUB, false);
+                            st.setPadding(0, dp(3), 0, 0);
+                            mid.addView(st);
+                            card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                            friendsList.addView(card);
+                        } catch (Exception ignored) {}
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    friendsList.removeAllViews();
+                    TextView err = tx("\u041D\u0435\u0442 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F \u0441 \u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C", 13, 0xFFFF6B7A, false);
+                    err.setGravity(Gravity.CENTER);
+                    friendsList.addView(err);
+                    friendsList.addView(shopBtn("\u2190 \u041D\u0430\u0437\u0430\u0434", 0x22FFFFFF, TXT, v -> refreshFriends()));
+                });
+            }
+        }).start();
+    }
+
     void netSync() {
+        if (netSyncBusy) return;
+        netSyncBusy = true;
         new Thread(() -> {
             try {
                 Net.registerSync(this);
@@ -1615,6 +1701,7 @@ public class MainActivity extends Activity {
                             al.wave = Integer.parseInt(o.optString("wave", "0"));
                             al.color = Integer.parseInt(o.optString("avatar_color", "0"));
                         } catch (Exception ignored) {}
+            netSyncBusy = false;
                         list.add(al);
                     }
                     game.allies = list;
@@ -1624,14 +1711,24 @@ public class MainActivity extends Activity {
                         for (int i = 0; i < gifts.length(); i++) {
                             org.json.JSONObject g = gifts.getJSONObject(i);
                             Net.execute("UPDATE gifts SET claimed = 1 WHERE id = ?", Long.parseLong(g.getString("id")));
-                            game.hp = Math.min(game.hpMax, game.hp + 25);
                             final String kind = g.optString("kind", "подарок");
-                            runOnUiThread(() -> toast("Подарок! " + kind + "  \u00B7  +25 HP"));
+                            if (kind.startsWith("coins:")) {
+                                final int gcn = Integer.parseInt(kind.substring(6));
+                                prefs.setCoins(prefs.coins() + gcn);
+                                runOnUiThread(() -> {
+                                    toast("\u041F\u043E\u0434\u0430\u0440\u043E\u043A! +" + gcn + " \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
+                                    refreshCoinsLabels();
+                                });
+                            } else {
+                                game.hp = Math.min(game.hpMax, game.hp + 25);
+                                runOnUiThread(() -> toast("Подарок! " + kind + "  \u00B7  +25 HP"));
+                            }
                         }
                     }
-                    final String chipTxt = game.allies.isEmpty()
+                    final java.util.List<Game.Ally> alSnap = game.allies;
+                    final String chipTxt = alSnap.isEmpty()
                             ? ("\u2666 " + game.mpPartnerName)
-                            : ("\u2666 " + game.allies.get(0).name + " \u00B7 волна " + game.allies.get(0).wave);
+                            : ("\u2666 " + alSnap.get(0).name + " \u00B7 волна " + alSnap.get(0).wave);
                     final long fpid = chatPartnerId;
                     final String fpn = chatPartnerName;
                     runOnUiThread(() -> {
@@ -1811,6 +1908,7 @@ public class MainActivity extends Activity {
             bgPaused = false;
             showMenu();
         }
+        if (audio != null) audio.music(game != null && game.running && !game.dead ? "battle" : "menu");
     }
 
     @Override

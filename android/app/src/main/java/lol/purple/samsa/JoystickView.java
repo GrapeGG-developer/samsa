@@ -39,10 +39,10 @@ public class JoystickView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        rad = Math.min(w * 0.225f, h * 0.13f);
+        rad = Math.min(w * 0.172f, h * 0.098f);
         lcx = w * 0.225f;
         rcx = w * 0.775f;
-        lcy = rcy = h - rad - dpx(52);
+        lcy = rcy = h - rad - dpx(64);
         ltx = lcx; lty = lcy; rtx = rcx; rty = rcy;
     }
 
