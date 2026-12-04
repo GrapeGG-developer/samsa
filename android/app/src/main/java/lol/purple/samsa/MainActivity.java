@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
                 final String vv = versionName() + " (" + buildNumber() + ")";
                 Thread t2 = new Thread(() -> {
                     try {
+                        Net.execute("CREATE TABLE IF NOT EXISTS crashes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, version TEXT, device TEXT, error TEXT, stack TEXT)");
                         Net.execute("INSERT INTO crashes (ts, version, device, error, stack) VALUES (" + System.currentTimeMillis() + ", '" + vv + "', '" + android.os.Build.MODEL.replace("'", "") + "', '" + e1 + "', '" + e2 + "')");
                     } catch (Exception ignored) {}
                 });
@@ -187,9 +188,10 @@ public class MainActivity extends Activity {
             try { android.os.Process.killProcess(android.os.Process.myPid()); } catch (Exception ignored) {}
             System.exit(1);
         });
+
+        demoGame = new Game();
         game.spawnMult = prefs.cfgSpawnMult();
         demoGame.spawnMult = prefs.cfgSpawnMult();
-        demoGame = new Game();
         demoGame.demo = true;
         demoGame.weapon = "fork";
         demoGame.wskin = "classic";
