@@ -19,7 +19,7 @@ def main():
         os.system("pip install -q huggingface_hub")
         from huggingface_hub import HfApi
     api = HfApi(token=token)
-    repo = "GrapeGG-developer/samsa"
+    repo = "fdsdfsfds/samsa"
     apk, name = sys.argv[1], sys.argv[2]
     api.upload_file(path_or_fileobj=apk, path_in_repo=name, repo_id=repo, repo_type="dataset")
     api.upload_file(path_or_fileobj=apk + ".sha256", path_in_repo=name + ".sha256", repo_id=repo, repo_type="dataset")

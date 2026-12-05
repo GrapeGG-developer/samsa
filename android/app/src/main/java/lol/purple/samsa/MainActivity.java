@@ -4620,6 +4620,8 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.8.0", "V1.6.6.8.0-Build 51 «Маяк»: внешнее зеркало HuggingFace подключено и работает"},
+            {"1.6.6.8.0", "Если GitHub недоступен — обновление качается с зеркала автоматически"},
             {"1.6.6.7.0", "V1.6.6.7.0-Build 50 «Надёжный»: обновления скачиваются через зеркала с автопереключением"},
             {"1.6.6.7.0", "Если зеркало не отвечает или файл повреждён — автоматически переключается на следующее"},
             {"1.6.6.7.0", "Проверка контрольной суммы SHA-256 у каждого обновления"},
@@ -5001,6 +5003,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.8")) return "«Маяк»";
         if (v.startsWith("1.6.6.7")) return "«Надёжный»";
         if (v.startsWith("1.6.6.6")) return "«Сочный»";
         if (v.startsWith("1.6.6.5")) return "«Уборка»";
@@ -5343,7 +5346,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         }
         String name = "Samsa-v" + ver + "-release.apk";
         String gh = "https://github.com/GrapeGG-developer/samsa/releases/download/files/" + name;
-        String hf = "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/" + name;
+        String hf = "https://huggingface.co/datasets/fdsdfsfds/samsa/resolve/main/" + name;
         if (!l.contains(gh)) l.add(gh);
         if (!l.contains(hf)) l.add(hf);
         return l;

@@ -97,7 +97,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           if [ -n "$HF_TOKEN" ]; then
             if python3 tools/hf_upload.py "android/app/build/outputs/apk/Samsa-v${VER}-release.apk" "Samsa-v${VER}-release.apk"; then
-              MIRRORS="https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/Samsa-v${VER}-release.apk"
+              MIRRORS="https://huggingface.co/datasets/fdsdfsfds/samsa/resolve/main/Samsa-v${VER}-release.apk"
             fi
           fi
           # 3) Turso: правильный URL + зеркала, чтобы приложение качало с фейловером
