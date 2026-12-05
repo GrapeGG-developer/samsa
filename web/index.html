@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Samsa Smash — Web · V1.6.6.1.0-Build 44</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #140a24; font-family: system-ui, sans-serif; }
+  #wrap { position: relative; width: 100vw; height: 100vh; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .screen {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: rgba(14, 8, 30, 0.82); backdrop-filter: blur(4px); color: #fff; z-index: 10;
+    padding: 18px; text-align: center;
+  }
+  .hidden { display: none !important; }
+  h1 { font-size: clamp(30px, 7vw, 62px); letter-spacing: 1px; color: #ffd257;
+       text-shadow: 0 4px 24px rgba(255, 179, 71, 0.45); }
+  .sub { color: #cbb7e8; font-size: clamp(13px, 2.6vw, 18px); }
+  .ver { position: absolute; bottom: 10px; width: 100%; text-align: center; color: #7e6aa8; font-size: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 720px; }
+  .btn {
+    padding: 13px 26px; border-radius: 16px; border: 2px solid transparent; cursor: pointer;
+    font-size: 16px; font-weight: 700; color: #1b1026; background: #ffd257;
+    box-shadow: 0 6px 22px rgba(255, 210, 87, 0.35); transition: transform .08s, box-shadow .2s;
+    user-select: none;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn.alt { background: #b78bff; box-shadow: 0 6px 22px rgba(183, 139, 255, 0.35); }
+  .btn.ghost { background: transparent; color: #e8dcff; border-color: #6b4fa3; box-shadow: none; }
+  .btn.sel { border-color: #fff; }
+  .card {
+    width: min(220px, 84vw); padding: 18px 14px; border-radius: 18px; cursor: pointer;
+    background: linear-gradient(160deg, #2b1748, #3a2161); border: 2px solid #5b3d92;
+    transition: transform .1s, border-color .2s; color: #fff;
+  }
+  .card:hover { transform: translateY(-4px) scale(1.03); border-color: #ffd257; }
+  .card h3 { font-size: 17px; margin: 8px 0 6px; color: #ffd257; }
+  .card p { font-size: 13px; color: #cbb7e8; line-height: 1.45; }
+  .card .icon { font-size: 34px; }
+  /* HUD */
+  #hud { position: absolute; top: 0; left: 0; right: 0; padding: 12px 14px; display: none;
+         justify-content: space-between; align-items: flex-start; z-index: 5; pointer-events: none; }
+  .hbox { background: rgba(20, 12, 36, 0.62); border-radius: 14px; padding: 8px 12px; }
+  #hpOuter { width: min(300px, 34vw); height: 16px; border-radius: 9px; background: rgba(0,0,0,.5); overflow: hidden; }
+  #hpInner { height: 100%; width: 100%; border-radius: 9px; background: linear-gradient(90deg, #ff5c5c, #ffb347); transition: width .15s; }
+  #hpText { font-size: 12px; color: #fff; margin-top: 3px; }
+  #xpOuter { width: min(300px, 34vw); height: 6px; border-radius: 4px; background: rgba(0,0,0,.5); overflow: hidden; margin-top: 5px; }
+  #xpInner { height: 100%; width: 0; background: #b78bff; }
+  .stat { font-size: 15px; font-weight: 800; color: #fff; }
+  .stat small { display: block; font-size: 10px; font-weight: 600; color: #b9a3e0; }
+  #banner { position: absolute; top: 18%; width: 100%; text-align: center; font-size: clamp(22px, 5vw, 40px);
+            font-weight: 900; color: #ffd257; text-shadow: 0 4px 18px rgba(0,0,0,.55); z-index: 6;
+            opacity: 0; transition: opacity .35s; pointer-events: none; }
+  #fireToggle { pointer-events: auto; cursor: pointer; display: flex; gap: 6px; align-items: center; font-size: 12px; color: #cbb7e8; }
+  .tips { max-width: 560px; color: #cbb7e8; font-size: 14px; line-height: 1.7; }
+  .kbd { background: #2b1748; border: 1px solid #5b3d92; border-radius: 7px; padding: 1px 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+
+  <div id="hud">
+    <div class="hbox">
+      <div id="hpOuter"><div id="hpInner"></div></div>
+      <div id="hpText">100 / 100</div>
+      <div id="xpOuter"><div id="xpInner"></div></div>
+    </div>
+    <div class="hbox" style="display:flex; gap:16px; align-items:center;">
+      <div class="stat" id="sWave">Волна 1<small id="sWaveSub">врагов: 0</small></div>
+      <div class="stat" id="sCoins">0<small>С-монеты</small></div>
+      <div class="stat" id="sScore">0<small>счёт</small></div>
+      <div class="stat" id="sWeapon">Вилка<small id="sLevel">ур. 1</small></div>
+      <label id="fireToggle"><input type="checkbox" id="autoFire" checked> авто-огонь</label>
+    </div>
+  </div>
+
+  <div id="banner"></div>
+
+  <!-- Меню -->
+  <div class="screen" id="menu">
+    <h1>САМСА SMASH</h1>
+    <div class="sub">Веб-версия · жми «В БОЙ» и играй с компьютера</div>
+    <div class="row" id="modeRow">
+      <div class="card" data-mode="waves" style="width:min(260px,42vw)"><div class="icon"> </div><h3>Режим «Волны»</h3><p>Классика: волны самс, босс каждые 5 волн, магазин и апгрейды.</p></div>
+      <div class="card" data-mode="survival" style="width:min(260px,42vw)"><div class="icon">⏳</div><h3>Выживание</h3><p>Бесконечный поток, мега-босс каждые 10 волн. Долго не протянешь.</p></div>
+    </div>
+    <div class="sub" style="margin-top:6px">Оружие:</div>
+    <div class="row" id="weaponRow"></div>
+    <button class="btn" id="startBtn" style="font-size:22px; padding:16px 52px; margin-top:8px">▶ В БОЙ</button>
+    <div class="tips">
+      <span class="kbd">W A S D</span> / <span class="kbd">стрелки</span> — движение ·
+      <span class="kbd">мышь</span> — прицел ·
+      <span class="kbd">ЛКМ</span>/<span class="kbd">Space</span> — огонь ·
+      <span class="kbd">Esc</span> — пауза<br>
+      На телефоне: левая половина экрана — движение, правая — прицел и огонь.
+    </div>
+    <div class="ver">Samsa Smash Web · V1.6.6.1.0-Build 44 · честный порт Game.java</div>
+  </div>
+
+  <!-- Левел-ап -->
+  <div class="screen hidden" id="levelup">
+    <h1 style="font-size:clamp(24px,5vw,42px)">Уровень <span id="lvNum">2</span>!</h1>
+    <div class="sub">Выбери улучшение</div>
+    <div class="row" id="offerRow"></div>
+  </div>
+
+  <!-- Пауза -->
+  <div class="screen hidden" id="pause">
+    <h1 style="font-size:clamp(26px,5vw,46px)">Пауза</h1>
+    <div class="row">
+      <button class="btn" id="resumeBtn">Продолжить</button>
+      <button class="btn ghost" id="quitBtn">В меню</button>
+    </div>
+  </div>
+
+  <!-- Конец игры -->
+  <div class="screen hidden" id="gameover">
+    <h1 style="color:#ff8b6b; font-size:clamp(28px,6vw,52px)">Игра окончена</h1>
+    <div class="sub">Счёт: <b id="finalScore" style="color:#ffd257; font-size:26px">0</b>
+      · Лучший: <b id="bestScore" style="color:#b78bff">0</b></div>
+    <div class="sub" id="finalStats"></div>
+    <div class="row">
+      <button class="btn" id="retryBtn">Ещё раз</button>
+      <button class="btn ghost" id="menuBtn">В меню</button>
+    </div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+<script>
+(function () {
+  "use strict";
+  const G = window.SamsaGame;
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const $ = (id) => document.getElementById(id);
+
+  let game = null, mode = "waves", weapon = "fork", raf = 0, lastT = 0;
+  let cam = { w: 0, h: 0, s: 20, shake: true };
+  const keys = {};
+  const mouse = { x: 0, y: 0, down: false };
+  const touch = { move: null, aim: null };
+
+  function fit() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cam.w = cv.width; cam.h = cv.height;
+    cam.s = Math.min(cam.w, cam.h) / (G.ARENA_R * 2.25);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  addEventListener("resize", fit); fit();
+
+  // ---- меню: выбор оружия и режима ----
+  const wRow = $("weaponRow");
+  Object.keys(G.WEAPONS).forEach((id) => {
+    const w = G.WEAPONS[id];
+    const d = document.createElement("div");
+    d.className = "card" + (id === "fork" ? " sel" : "");
+    d.dataset.weapon = id;
+    d.style.width = "min(160px, 40vw)";
+    d.innerHTML = '<div class="icon">' + w.icon + '</div><h3>' + w.name + '</h3><p>' + w.dmg + ' урона · ' + w.rate + ' /сек' + (w.aoe ? ' · AoE ' + w.aoe : '') + '</p>';
+    d.addEventListener("click", () => {
+      weapon = id;
+      wRow.querySelectorAll(".card").forEach((c) => c.classList.remove("sel"));
+      d.classList.add("sel");
+    });
+    wRow.appendChild(d);
+  });
+  $("modeRow").querySelectorAll(".card").forEach((c) => {
+    if (c.dataset.mode === "waves") c.classList.add("sel");
+    c.addEventListener("click", () => {
+      mode = c.dataset.mode;
+      $("modeRow").querySelectorAll(".card").forEach((x) => x.classList.remove("sel"));
+      c.classList.add("sel");
+    });
+  });
+
+  function show(id) {
+    ["menu", "levelup", "pause", "gameover"].forEach((s) => $(s).classList.add("hidden"));
+    if (id) $(id).classList.remove("hidden");
+    $("hud").style.display = id ? "none" : "flex";
+  }
+
+  function start() {
+    game = G.createGame(mode, weapon);
+    game.best = +(localStorage.getItem("samsaBest") || 0);
+    show(null);
+    $("hud").style.display = "flex";
+    banner(mode === "survival" ? "ВЫЖИВАНИЕ" : "ВОЛНА 1");
+    lastT = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
+  }
+
+  let bannerTimer = 0;
+  function banner(text) {
+    const b = $("banner");
+    b.textContent = text; b.style.opacity = 1;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => (b.style.opacity = 0), 1600);
+  }
+
+  function loop(t) {
+    raf = requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (t - lastT) / 1000) || 0.016;
+    lastT = t;
+    if (!game) return;
+
+    if (!game.paused && !game.dead && !game.offers) {
+      // ввод
+      let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      let mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+      if (touch.move) { mx += touch.move.dx; mz += touch.move.dz; }
+      const p = screenToWorld(mouse.x, mouse.y);
+      let ax = p.x, az = p.z, firing = mouse.down || keys.Space || $("autoFire").checked;
+      if (touch.aim) {
+        ax = game.px + touch.aim.dx * 8; az = game.pz + touch.aim.dz * 8;
+        firing = true;
+      }
+      G.step(game, dt, { mx: mx, mz: mz, aimX: ax, aimZ: az, firing: firing });
+      if (game.waveT !== undefined && game.breakT > 0 && game.breakT < 0.05) {
+        banner(game.mode === 1 ? "ВОЛНА " + game.wave : (game.wave % 5 === 0 ? "⚠ ВОЛНА " + game.wave + " — САМСА-БОСС!" : "ВОЛНА " + game.wave));
+      }
+    }
+
+    // кадр
+    G.draw(ctx, game, cam);
+    updateHud();
+
+    if (game.offers) showLevelUp();
+    if (game.dead) gameOver();
+  }
+
+  function screenToWorld(sx, sy) {
+    const dpr = cam.w / innerWidth;
+    const cx = cam.w / 2, cy = cam.h / 2;
+    return { x: (sx * dpr - cx) / cam.s, z: (sy * dpr - cy) / cam.s };
+  }
+
+  function updateHud() {
+    const hpFrac = Math.max(0, game.hp / game.hpMax);
+    $("hpInner").style.width = (hpFrac * 100) + "%";
+    $("hpInner").style.background = hpFrac > 0.55 ? "linear-gradient(90deg,#3ddc74,#5dfa8a)"
+      : hpFrac > 0.25 ? "linear-gradient(90deg,#ffb347,#ffd257)" : "linear-gradient(90deg,#ff5c5c,#ff8b6b)";
+    $("hpText").textContent = Math.ceil(game.hp) + " / " + Math.ceil(game.hpMax) + (game.revive > 0 ? "  ·  ❤×" + game.revive : "");
+    $("xpInner").style.width = Math.min(100, game.xp / game.xpNeed * 100) + "%";
+    $("sWave").childNodes[0].nodeValue = game.mode === 1 ? "Выживание · волна " + game.wave : "Волна " + game.wave;
+    $("sWaveSub").textContent = game.breakT > 0 ? "перерыв " + Math.ceil(game.breakT) + "с" : "врагов: " + game.enemies.length;
+    $("sCoins").childNodes[0].nodeValue = game.runCoins;
+    $("sScore").childNodes[0].nodeValue = G.score(game);
+    $("sWeapon").childNodes[0].nodeValue = G.WEAPONS[game.weapon].name;
+    $("sLevel").textContent = "ур. " + game.level;
+  }
+
+  function showLevelUp() {
+    if (!$("levelup").classList.contains("hidden")) return;
+    $("lvNum").textContent = game.level;
+    const row = $("offerRow"); row.innerHTML = "";
+    const icons = [" ", "⚡", " ", " ", " ", "\uD83D\uDD2B", "\uD83D\uDC80", "\uD83E\uDDDB", "\uD83E\uDDF2", "\uD83C\uDF1F"];
+    game.offers.forEach((id, i) => {
+      const d = document.createElement("div");
+      d.className = "card";
+      d.innerHTML = '<div class="icon">' + icons[id % icons.length] + '</div><h3>' + G.UPG_NAMES[id] + '</h3><p>Нажми, чтобы взять</p>';
+      d.addEventListener("click", () => {
+        G.chooseOffer(game, i);
+        show(null); $("hud").style.display = "flex";
+      });
+      row.appendChild(d);
+    });
+    show("levelup");
+  }
+
+  function gameOver() {
+    if (!$("gameover").classList.contains("hidden")) return;
+    const sc = G.score(game);
+    const best = Math.max(sc, +(localStorage.getItem("samsaBest") || 0));
+    localStorage.setItem("samsaBest", best);
+    $("finalScore").textContent = sc;
+    $("bestScore").textContent = best;
+    $("finalStats").textContent = "Волна " + game.wave + " · убийств: " + game.kills + " · монет: " + game.runCoins + " · уровень " + game.level;
+    show("gameover");
+    cancelAnimationFrame(raf);
+  }
+
+  // ---- ввод ----
+  addEventListener("keydown", (e) => {
+    keys[e.code] = true;
+    if (e.code === "Escape" && game && !game.dead && !game.offers) {
+      game.paused = !game.paused;
+      game.paused ? show("pause") : show(null);
+      $("hud").style.display = game.paused ? "none" : "flex";
+    }
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+  });
+  addEventListener("keyup", (e) => (keys[e.code] = false));
+  cv.addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  cv.addEventListener("mousedown", (e) => { if (e.button === 0) mouse.down = true; });
+  addEventListener("mouseup", () => (mouse.down = false));
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // тач: левая половина — движение, правая — прицел/огонь
+  cv.addEventListener("touchstart", (e) => {
+    for (const t of e.changedTouches) {
+      const side = t.clientX < innerWidth / 2 ? "move" : "aim";
+      touch[side] = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dz: 0 };
+    }
+    e.preventDefault();
+  }, { passive: false });
+  cv.addEventListener("touchmove", (e) => {
+    for (const t of e.changedTouches) {
+      for (const side of ["move", "aim"]) {
+        const s = touch[side];
+        if (s && s.id === t.identifier) {
+          const dx = t.clientX - s.x0, dy = t.clientY - s.y0;
+          const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 60);
+          s.dx = dx / d * k; s.dz = dy / d * k;
+        }
+      }
+    }
+    e.preventDefault();
+  }, { passive: false });
+  const touchEnd = (e) => {
+    for (const t of e.changedTouches) {
+      for (const side of ["move", "aim"]) {
+        if (touch[side] && touch[side].id === t.identifier) touch[side] = null;
+      }
+    }
+  };
+  cv.addEventListener("touchend", touchEnd);
+  cv.addEventListener("touchcancel", touchEnd);
+
+  // ---- кнопки ----
+  $("startBtn").addEventListener("click", start);
+  $("retryBtn").addEventListener("click", start);
+  $("menuBtn").addEventListener("click", () => { cancelAnimationFrame(raf); game = null; show("menu"); });
+  $("quitBtn").addEventListener("click", () => { cancelAnimationFrame(raf); game = null; show("menu"); });
+  $("resumeBtn").addEventListener("click", () => {
+    if (game) { game.paused = false; show(null); $("hud").style.display = "flex"; }
+  });
+
+  show("menu");
+})();
+</script>
+</body>
+</html>
