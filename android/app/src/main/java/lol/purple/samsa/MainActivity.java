@@ -526,7 +526,7 @@ public class MainActivity extends Activity {
         LinearLayout verRow = new LinearLayout(this);
         verRow.setOrientation(LinearLayout.HORIZONTAL);
         verRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView vBig = tx(versionName() + "  (Build " + buildNumber() + ")  \u00B7  " + codename() + "  \u00B7  " + channelLabel(), 13f, TXT, true);
+        TextView vBig = tx(versionLabel() + "  \u00B7  " + codename() + "  \u00B7  " + channelLabel(), 13f, TXT, true);
         vBig.setShadowLayer(12, 0, 0, 0x66FFB347);
         verRow.addView(vBig);
         vBig.setOnClickListener(v -> onVersionTap());
@@ -1644,7 +1644,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             showMenu();
         }));
         c.addView(sectionLabel("\u2139\uFE0F О ПРИЛОЖЕНИИ"));
-        TextView about = tx("Samsa Smash " + versionName() + " (Build " + buildNumber() + ")\nGrapeScript: https://grapegg-developer.github.io/GRAPESCRIPT/\nИсходники: https://github.com/GrapeGG-developer/samsa\n© 2026 GrapeScript", 13, SUB, false);
+        TextView about = tx("Samsa Smash " + versionLabel() + "\nGrapeScript: https://grapegg-developer.github.io/GRAPESCRIPT/\nИсходники: https://github.com/GrapeGG-developer/samsa\n© 2026 GrapeScript", 13, SUB, false);
         about.setLineSpacing(dp(5), 1f);
         LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -3769,7 +3769,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 final org.json.JSONArray rows = Net.fetchReleases();
                 runOnUiThread(() -> {
                     list.removeAllViews();
-                    TextView cur = tx("\u0421\u0435\u0439\u0447\u0430\u0441 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430: " + versionName() + "  (Build " + buildNumber() + ")  \u00B7  " + channelLabel(), 12.5f, ACCENT, true);
+                    TextView cur = tx("\u0421\u0435\u0439\u0447\u0430\u0441 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0430: " + versionLabel() + "  \u00B7  " + channelLabel(), 12.5f, ACCENT, true);
                     cur.setPadding(dp(2), dp(2), dp(2), dp(6));
                     list.addView(cur);
                     for (int i = 0; i < rows.length(); i++) {
@@ -4462,6 +4462,21 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.1.0", "V1.6.6.1.0-Build 44: \u043D\u043E\u0432\u0430\u044F \u043D\u0443\u043C\u0435\u0440\u0430\u0446\u0438\u044F \u0432\u0435\u0440\u0441\u0438\u0439"},
+            {"1.6.6.1.0", "\u00AB\u0427\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E\u00BB \u0442\u0435\u043F\u0435\u0440\u044C \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442 \u043D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F"},
+            {"1.6.6.1.0", "\u0412\u0435\u0431-\u0432\u0435\u0440\u0441\u0438\u044F \u0438\u0433\u0440\u044B \u2014 \u0438\u0433\u0440\u0430\u0439 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u0441 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0430"},
+            {"1.6.4.0.41", "\u0417\u0432\u043E\u043D\u043A\u0438 \u0438 \u043C\u0443\u043B\u044C\u0442\u0438\u043F\u043B\u0435\u0435\u0440 \u0442\u0435\u043F\u0435\u0440\u044C \u0440\u0430\u0431\u043E\u0442\u0430\u044E\u0442 \u0432\u0441\u0435\u043C"},
+            {"1.6.4.0.41", "\u0411\u0430\u043B\u0430\u043D\u0441 \u0432 \u043C\u0430\u0433\u0430\u0437\u0438\u043D\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u0442\u0441\u044F \u0441\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u043F\u043E\u043A\u0443\u043F\u043A\u0438"},
+            {"1.6.3.0.40", "\u041E\u0442\u0437\u044B\u0432 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439 \u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0439"},
+            {"1.6.3.0.40", "\u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0438\u0435 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B \u0438 \u0431\u0435\u0439\u0434\u0436"},
+            {"1.6.2.0.39", "\u0418\u043A\u043E\u043D\u043A\u0438 \u043C\u0435\u043D\u044E, \u043F\u0440\u043E\u0444\u0438\u043B\u044C \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445, \u0448\u043A\u0430\u043B\u0430 HP \u0432\u0440\u0430\u0433\u043E\u0432"},
+            {"1.6.1.0.38", "\u0410\u0443\u0440\u044B \u2014 3D-\u0446\u0435\u043F\u043E\u0447\u043A\u0438 \u0432\u043E\u043A\u0440\u0443\u0433 \u0433\u0435\u0440\u043E\u044F, \u0441\u0442\u0430\u0440\u0442 \u0431\u0435\u0437 \u0430\u0443\u0440\u044B"},
+            {"1.6.1.0.38", "\u041F\u043E\u043B\u043E\u0441\u043A\u0430 \u0436\u0438\u0437\u043D\u0438 \u0441 \u0446\u0432\u0435\u0442\u043E\u043C \u0438 \u0432\u0441\u043F\u044B\u0448\u043A\u043E\u0439 \u043F\u0440\u0438 \u0443\u0440\u043E\u043D\u0435"},
+            {"1.6.0.0.37", "\u0420\u0435\u0436\u0438\u043C \u0412\u044B\u0436\u0438\u0432\u0430\u043D\u0438\u0435, \u043C\u0435\u0433\u0430-\u0431\u043E\u0441\u0441, \u043A\u0430\u0440\u0442\u044B \u041F\u0430\u0440\u043A \u0438 \u041B\u0430\u0432\u0430"},
+            {"1.6.0.0.37", "\u0421\u043E\u0432\u043C\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430 \u043F\u043E \u043A\u043E\u0434\u0443 (\u0431\u0435\u0442\u0430)"},
+            {"1.5.1.0.36", "\u0412\u0435\u0440\u0442\u0438\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0432\u0438\u0434 \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439, Powered by GrapeScript"},
+            {"1.5.0.0.35", "\u0414\u0440\u0443\u0437\u044C\u044F \u043F\u043E \u043A\u043E\u0434\u0443, \u0447\u0430\u0442 \u0438 \u0437\u0432\u043E\u043D\u043A\u0438, \u043A\u0430\u043D\u0430\u043B\u044B \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0439"},
+            {"1.5.0.0.35", "\u0424\u0438\u0434\u0431\u0435\u043A \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430\u043C \u043F\u0440\u044F\u043C\u043E \u0438\u0437 \u0438\u0433\u0440\u044B"},
             {"1.6.6.0.43", "\u0411\u043e\u043b\u044c\u0448\u0430\u044f \u0447\u0438\u043d\u043a\u0430 \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430: \u0432\u0441\u0451 \u043b\u0438\u0441\u0442\u0430\u0435\u0442\u0441\u044f, \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u043f\u0440\u043e\u043f\u0430\u0434\u0430\u044e\u0442"},
             {"1.6.6.0.43", "\u0410\u0434\u043c\u0438\u043d\u043a\u0430 \u0438 \u043a\u0430\u043d\u0430\u043b\u044b \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0439 \u043f\u0440\u043e\u043a\u0440\u0443\u0447\u0438\u0432\u0430\u044e\u0442\u0441\u044f; \u043a\u043d\u043e\u043f\u043a\u0438 \u2014 \u0440\u044f\u0434\u0430\u043c\u0438 \u043f\u043e \u0434\u0432\u0435"},
             {"1.6.6.0.43", "\u041e\u0434\u043d\u043e \u043e\u043a\u043d\u043e \u043d\u0430 \u044d\u043a\u0440\u0430\u043d\u0435 \u2014 \u0434\u0438\u0430\u043b\u043e\u0433\u0438 \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u043d\u0430\u043a\u043b\u0430\u0434\u044b\u0432\u0430\u044e\u0442\u0441\u044f"},
@@ -4808,6 +4823,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.1")) return "\u00AB\u041E\u043D\u043B\u0430\u0439\u043D\u00BB";
         if (v.startsWith("1.6.6")) return "\u00AB\u0420\u0435\u043c\u043e\u043d\u0442\u00BB";
         if (v.startsWith("1.6.5")) return "\u00AB\u0420\u0430\u0446\u0438\u044F\u00BB";
         if (v.startsWith("1.6")) return "\u00AB\u0412\u044B\u0436\u0438\u0432\u0430\u043D\u0438\u0435\u00BB";
@@ -4847,16 +4863,15 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     void showWhatsNew() {
         String from = prefs.lastSeenVer();
-        String nw = "";
-        if (serverWhatsNew != null && !serverWhatsNew.isEmpty()) {
+        String nw = whatIsNew(from.isEmpty() ? "0" : from, versionName());
+        if (nw.isEmpty() && serverWhatsNew != null && !serverWhatsNew.isEmpty()) {
             StringBuilder sb = new StringBuilder();
-            for (String line : serverWhatsNew.split("\\n")) {
+            for (String line : serverWhatsNew.split("\n")) {
                 line = line.trim().replaceAll("^[\u2022*\\s]+", "");
                 if (!line.isEmpty()) sb.append("\u2022 ").append(line).append("\n");
             }
             nw = sb.toString().trim();
         }
-        if (nw.isEmpty()) nw = whatIsNew(from.isEmpty() ? "0" : from, versionName());
         if (nw.isEmpty()) {
             StringBuilder sb = new StringBuilder();
             for (String[] c : CHANGES) {
@@ -4954,7 +4969,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     void showUpToDate() {
-        LinearLayout body = dialogBody("Обновления", "У вас последняя версия " + versionName() + " (Build " + buildNumber() + ")");
+        LinearLayout body = dialogBody("Обновления", "У вас последняя версия " + versionLabel());
         TextView gh = makeBadge("GitHub");
         setBadge(gh, true);
         LinearLayout.LayoutParams ghlp = new LinearLayout.LayoutParams(
@@ -5614,6 +5629,10 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             }
         }
         return bmp;
+    }
+
+    String versionLabel() {
+        return "V" + versionName() + "-Build " + buildNumber();
     }
 
     String versionName() {
