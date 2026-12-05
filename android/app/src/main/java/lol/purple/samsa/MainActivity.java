@@ -482,7 +482,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setImageResource(R.mipmap.logo);
         logo.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) {
                 o.setOval(0, 0, v.getWidth(), v.getHeight());
@@ -593,15 +593,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = dp(8);
-        rowTop.addView(menuBtnSm(" \u041F\u0440\u043E\u0444\u0438\u043B\u044C", 0x22FFFFFF, TXT, v -> {
-            audio.play("click");
-            try {
-                openProfile(Net.myId, Net.myNick == null ? " \u0418\u0433\u0440\u043E\u043A" : Net.myNick, 3);
-            } catch (Throwable e) {
-                toast(" \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D");
-            }
-        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowTop.addView(menuBtnSm(iconIco("icon_shop.png", "Магазин"), 0x22FFFFFF, TXT, v -> {
+                rowTop.addView(menuBtnSm(iconIco("icon_shop.png", "Магазин"), 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             refreshShop();
             refreshCoinsLabels();
@@ -649,7 +641,7 @@ public class MainActivity extends Activity {
 
         LinearLayout rowBottom = new LinearLayout(this);
         rowBottom.setOrientation(LinearLayout.HORIZONTAL);
-        rowBottom.addView(menuBtnSm(" \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430", 0x22FFFFFF, TXT, v -> {
+        rowBottom.addView(menuBtnSm(iconIco("icon_load.png", "Загрузка"), 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             loadSlotDialog();
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -657,7 +649,7 @@ public class MainActivity extends Activity {
             audio.play("click");
             showOnly(scrSettings);
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowBottom.addView(menuBtnSm(" \u041F\u043E\u0434\u0434\u0435\u0440\u0436\u0430\u0442\u044C", 0x22FFFFFF, TXT, v -> {
+        rowBottom.addView(menuBtnSm(iconIco("icon_support.png", "Поддержать"), 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             openDonate();
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -1472,6 +1464,14 @@ public class MainActivity extends Activity {
         c.addView(volRow("Громкость музыки", prefs.volMus(), false));
 
         c.addView(sectionLabel("\uD83D\uDC64 ПРОФИЛЬ"));
+        c.addView(actionRow("\uD83D\uDC64 Мой профиль", v -> {
+            audio.play("click");
+            try {
+                openProfile(Net.myId, Net.myNick == null ? "Игрок" : Net.myNick, 3);
+            } catch (Throwable e) {
+                toast("Профиль недоступен");
+            }
+        }));
         final EditText nickInput = new EditText(this);
         nickInput.setHint("никнейм");
         nickInput.setHintTextColor(0x55FFFFFF);

@@ -481,22 +481,26 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
         }
 
-        // полоса жизни — ровная, всегда лицом к камере
-        if (((s.hp < s.hpMax && s.hp > 0) || s.boss) && !cleanHud3D) {
-            float frac = Math.max(0.02f, s.hp / s.hpMax);
-            float topY = s.rad * 2.1f + 0.3f;
-            float bobBar = (float) Math.abs(Math.sin((s.hop + 1) * 1.7f)) * 0.22f;
-            float barW = s.boss ? 2.4f : 1.35f;
+        // шкала здоровья врага: толстая, стабильная, видна всегда, цвет = HP
+        if (s.hp > 0 && !cleanHud3D) {
+            float frac = Math.max(0f, Math.min(1f, s.hp / s.hpMax));
+            float topY = s.rad * 2.15f + 0.45f;
+            float barW = s.boss ? 2.8f : 1.6f;
+            float barH = s.boss ? 0.17f : 0.12f;
             float barAng = (float) Math.atan2(ex - bx, ez - bz);
-            float[] bg = trs(bx, topY + bobBar, bz, barAng, 1);
-            scale(bg, barW, 0.02f, 0.22f);
-            drawMesh(vaoCube, cubeN, vp, bg, 0.08f, 0.06f, 0.1f, 0.35f, 0, 0, ex, ey, ez);
-            float fdx = -barW * (1 - frac) / 2;
-            float[] fl = trs(bx + fdx * (float) Math.cos(barAng), topY + bobBar + 0.02f, bz - fdx * (float) Math.sin(barAng), barAng, 1);
-            scale(fl, barW * frac, 0.02f, 0.18f);
-            float hr = 0.95f - frac * 0.65f, hg = 0.3f + frac * 0.6f;
-            drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.25f, 0.55f, 0, 0, ex, ey, ez);
+            float ca = (float) Math.cos(barAng), sa = (float) Math.sin(barAng);
+            float[] bg = trs(bx, topY, bz, barAng, 1);
+            scale(bg, barW + 0.14f, barH + 0.08f, 0.28f);
+            drawMesh(vaoCube, cubeN, vp, bg, 0.05f, 0.04f, 0.08f, 0.9f, 0, 0, ex, ey, ez);
+            if (frac > 0.012f) {
+                float fdx = -barW * (1 - frac) / 2;
+                float[] fl = trs(bx + fdx * ca, topY + 0.015f, bz - fdx * sa, barAng, 1);
+                scale(fl, Math.max(0.05f, barW * frac), barH, 0.24f);
+                float hr = 0.32f + 0.98f * (1 - frac), hg = 0.26f + 0.88f * frac;
+                drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.16f, 0.95f, 0, 0, ex, ey, ez);
+            }
         }
+
     }
 
     // ---------- игрок (повар) ----------
