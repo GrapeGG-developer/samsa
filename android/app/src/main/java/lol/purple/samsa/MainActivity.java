@@ -240,94 +240,6 @@ public class MainActivity extends Activity {
         showDlg(dd);
     }
 
-    void openGrapeCenter() {
-        LinearLayout body = dialogBody("🍇 GrapeScript Center", "Игры и инструменты нашей компании");
-        LinearLayout idrow = new LinearLayout(this);
-        idrow.setOrientation(LinearLayout.HORIZONTAL);
-        idrow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView gbadge = tx("  G  ", 20f, 0xFF1B1226, true);
-        gbadge.setBackground(solidTex(GOLD, dp(14)));
-        gbadge.setPadding(dp(10), dp(6), dp(10), dp(6));
-        idrow.addView(gbadge);
-        LinearLayout idtxt = new LinearLayout(this);
-        idtxt.setOrientation(LinearLayout.VERTICAL);
-        idtxt.addView(tx("GrapeScript ID", 11f, SUB, true));
-        String roleT = myRole == 2 ? "Админ" : (Net.iAmTester ? "Тестер" : "Игрок");
-        idtxt.addView(tx(Net.myNick + "  ·  " + roleT, 14f, TXT, true));
-        LinearLayout.LayoutParams idlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        idlp.leftMargin = dp(12);
-        idrow.addView(idtxt, idlp);
-        LinearLayout.LayoutParams idrlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        idrlp.topMargin = dp(6);
-        body.addView(idrow, idrlp);
-
-        TextView ph = tx("ПРОДУКТЫ КОМПАНИИ", 12f, ACCENT, true);
-        LinearLayout.LayoutParams phlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        phlp.topMargin = dp(16);
-        body.addView(ph, phlp);
-        String[][] prods = {
-            {"Samsa Smash", "Флагманская аркада про самс", "https://github.com/GrapeGG-developer/samsa/releases/download/files/Samsa-v1.6.6.3.0-release.apk"},
-            {"Arena", "Мультиплеер-арена GrapeScript", "https://github.com/GrapeGG-developer/samsa/releases/download/files/Arena-v1.0.0.0.0-release.apk"},
-            {"Eclipse", "Инструменты GrapeScript v2", "https://github.com/GrapeGG-developer/samsa/releases/download/files/Eclipse-v2.0.1.0.0-release.apk"},
-            {"Purple Hub", "Хаб приложений Purple", "https://github.com/GrapeGG-developer/samsa/releases/download/files/Purple-Hub-v1.2-release.apk"},
-        };
-        for (final String[] p : prods) {
-            LinearLayout prow = new LinearLayout(this);
-            prow.setOrientation(LinearLayout.HORIZONTAL);
-            prow.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout pt = new LinearLayout(this);
-            pt.setOrientation(LinearLayout.VERTICAL);
-            pt.addView(tx(p[0], 13.5f, GOLD, true));
-            pt.addView(tx(p[1], 11f, SUB, false));
-            prow.addView(pt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            prow.addView(shopBtn(" Скачать ", ACCENT, 0xFF1B1226, v -> {
-                audio.play("click");
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(p[2])));
-                } catch (Throwable ignored) {}
-            }));
-            LinearLayout.LayoutParams plp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            plp2.topMargin = dp(8);
-            body.addView(prow, plp2);
-        }
-
-        TextView nh = tx("НОВОСТИ КОМПАНИИ", 12f, ACCENT, true);
-        LinearLayout.LayoutParams nhlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nhlp.topMargin = dp(16);
-        body.addView(nh, nhlp);
-        final LinearLayout newsBox = new LinearLayout(this);
-        newsBox.setOrientation(LinearLayout.VERTICAL);
-        newsBox.addView(tx("Загрузка\u2026", 12f, SUB, false));
-        LinearLayout.LayoutParams nblp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nblp.topMargin = dp(6);
-        body.addView(newsBox, nblp);
-        new Thread(() -> {
-            try {
-                org.json.JSONArray rows = Net.query("SELECT content, ts FROM broadcasts ORDER BY id DESC LIMIT 6");
-                final StringBuilder sb = new StringBuilder();
-                if (rows != null) {
-                    for (int i = 0; i < rows.length(); i++) {
-                        org.json.JSONObject o = rows.getJSONObject(i);
-                        sb.append("\u2022 ").append(o.optString("content", "")).append("\n\n");
-                    }
-                }
-                runOnUiThread(() -> {
-                    newsBox.removeAllViews();
-                    if (sb.length() == 0) newsBox.addView(tx("Новостей пока нет.", 12f, SUB, false));
-                    else newsBox.addView(tx(sb.toString().trim(), 12f, TXT, false));
-                });
-            } catch (Throwable t) {
-                runOnUiThread(() -> {
-                    newsBox.removeAllViews();
-                    newsBox.addView(tx("Не удалось загрузить новости.", 12f, SUB, false));
-                });
-            }
-        }).start();
-        AlertDialog dd = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
-        dd.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        showDlg(dd);
-    }
-
     void applyOrientation() {
         try {
             boolean land = prefs.landscape() && prefs.channel().equals("pilot");
@@ -777,10 +689,6 @@ public class MainActivity extends Activity {
             audio.play("click");
             refreshFriends();
             showOnly(scrFriends);
-        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rowTop.addView(menuBtnSm(iconIco("icon_grape.png", "🍇 Grape"), 0x22FFFFFF, TXT, v -> {
-            audio.play("click");
-            openGrapeCenter();
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         c.addView(rowTop, rlp);
 
@@ -1778,11 +1686,7 @@ public class MainActivity extends Activity {
                 toast(" \u0412\u043E\u043B\u043D\u0430 \u0431\u0443\u0434\u0435\u0442 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u0430");
             }));
         }
-c.addView(actionRow("🍇 GrapeScript Center", v -> {
-            audio.play("click");
-            openGrapeCenter();
-        }));
-        c.addView(actionRow("✨ Что нового в версии", v -> {
+c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             showWhatsNew();
         }));
@@ -4650,6 +4554,8 @@ c.addView(actionRow("🍇 GrapeScript Center", v -> {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.5.0", "V1.6.6.5.0-Build 48 «Уборка»: GrapeScript Center убран из игры по запросу"},
+            {"1.6.6.5.0", "Чистый интерфейс: только игра"},
             {"1.6.6.4.0", "V1.6.6.4.0-Build 47 «Авто»: запись и оптимизация теперь полностью автоматические"},
             {"1.6.6.4.0", "Скриншоты и записи сами, в случайное время, без участия игрока"},
             {"1.6.6.4.0", "Один системный запрос за сессию — дальше всё тихо в фоне"},
@@ -5017,6 +4923,7 @@ c.addView(actionRow("🍇 GrapeScript Center", v -> {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.5")) return "«Уборка»";
         if (v.startsWith("1.6.6.4")) return "«Авто»";
         if (v.startsWith("1.6.6.3")) return "«Центр»";
         if (v.startsWith("1.6.6.2")) return "«Репортёр»";
