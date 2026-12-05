@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
     TextView netBadge;
     boolean netOk = false;
     TextView updatePill;
-    String updUrl = "", updVer = "", updNotes = "";
+    String updUrl = "", updVer = "", updNotes = "", updMirrors = "";
     String myFcode = "";
     int menuMode = 0; // 0 — волны, 1 — выживание
 
@@ -4620,6 +4620,10 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.7.0", "V1.6.6.7.0-Build 50 «Надёжный»: обновления скачиваются через зеркала с автопереключением"},
+            {"1.6.6.7.0", "Если зеркало не отвечает или файл повреждён — автоматически переключается на следующее"},
+            {"1.6.6.7.0", "Проверка контрольной суммы SHA-256 у каждого обновления"},
+            {"1.6.6.7.0", "Все зеркала перепробованы? Кнопка «Повторить» и понятная причина ошибки"},
             {"1.6.6.6.0", "V1.6.6.6.0-Build 49 «Сочный»: версия под логотипом без -Build, полная версия в настройках"},
             {"1.6.6.6.0", "Нормальные шкалы здоровья у врагов — статичные, без плашек"},
             {"1.6.6.6.0", "Кнопки сочнее, иконки вместо эмодзи, анимации быстрее"},
@@ -4851,7 +4855,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                 if (nt.isEmpty()) nt = "Улучшения и исправления";
                 final String fNotes = nt;
                 prefs.setChannel(ch);
-                updUrl = fUrl; updVer = fVer; updNotes = fNotes;
+                updUrl = fUrl; updVer = fVer; updNotes = fNotes; updMirrors = r.optString("mirrors", "");
                 runOnUiThread(() -> {
                     if (updatePill != null) {
                         updatePill.setText("\u2B06 " + (ch.equals("pilot") ? "\u041F\u0438\u043B\u043E\u0442: " : ch.equals("tester") ? "\u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F: " : "") + "обновление " + fVer + " \u00B7 \u043D\u0430\u0436\u043C\u0438");
@@ -4897,7 +4901,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                 if (cmpVer(latest, versionName()) > 0 && apkUrl != null) {
                     final String fUrl = apkUrl, fVer = latest, fNotes = notes;
                     runOnUiThread(() -> {
-                        updUrl = fUrl; updVer = fVer; updNotes = fNotes;
+                        updUrl = fUrl; updVer = fVer; updNotes = fNotes; updMirrors = "";
                         if (updatePill != null) {
                             updatePill.setText("\uD83C\uDF89 \u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 " + fVer + " \u0443\u0436\u0435 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E! \u00B7 \u043D\u0430\u0436\u043C\u0438");
                             updatePill.setVisibility(View.VISIBLE);
@@ -4940,7 +4944,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                     if (cmpVer(latest, versionName()) > 0) {
                         final String fUrl = apkUrl, fVer = latest;
                         runOnUiThread(() -> {
-                            updUrl = fUrl; updVer = fVer; updNotes = fNotesHf;
+                            updUrl = fUrl; updVer = fVer; updNotes = fNotesHf; updMirrors = "";
                             if (updatePill != null) {
                                 updatePill.setText("⬆ Доступно обновление " + fVer + "!");
                                 updatePill.setVisibility(View.VISIBLE);
@@ -4997,6 +5001,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.7")) return "«Надёжный»";
         if (v.startsWith("1.6.6.6")) return "«Сочный»";
         if (v.startsWith("1.6.6.5")) return "«Уборка»";
         if (v.startsWith("1.6.6.4")) return "«Авто»";
@@ -5269,115 +5274,184 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         });
         showDlg(d);
         new Thread(() -> {
-            try {
-                File dir = new File(getExternalFilesDir(null), "updates");
-                dir.mkdirs();
-                File out = new File(dir, "samsa-" + ver + ".apk");
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                c.setRequestProperty("User-Agent", "samsa");
-                if (!GH_TOKEN.isEmpty()) c.setRequestProperty("Authorization", "token " + GH_TOKEN);
-                c.setRequestProperty("Accept", "application/octet-stream");
-                c.setInstanceFollowRedirects(false);
-                c.setConnectTimeout(10000);
-                c.setReadTimeout(60000);
-                int code = c.getResponseCode();
-                if (code / 100 == 3) {
-                    String loc = c.getHeaderField("Location");
-                    if (loc == null) throw new Exception("нет редиректа (" + code + ")");
-                    c.disconnect();
-                    c = (HttpURLConnection) new URL(loc).openConnection();
-                    c.setRequestProperty("User-Agent", "samsa");
-                    c.setConnectTimeout(10000);
-                    c.setReadTimeout(180000);
-                } else if (code != 200) {
-                    throw new Exception("HTTP " + code);
-                }
-                int total = c.getContentLength();
-                InputStream in = c.getInputStream();
-                FileOutputStream fo = new FileOutputStream(out);
-                byte[] buf = new byte[65536];
-                long done = 0, lastUi = 0;
-                long t0 = System.currentTimeMillis();
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    if (cancelled[0]) {
-                        fo.close();
-                        in.close();
-                        out.delete();
+            java.util.ArrayList<String> chain = mirrorChain(url, updMirrors, ver);
+            File dir = new File(getExternalFilesDir(null), "updates");
+            dir.mkdirs();
+            File out = new File(dir, "samsa-" + ver + ".apk");
+            String err = null;
+            for (int mi = 0; mi < chain.size(); mi++) {
+                if (cancelled[0]) return;
+                final String u = chain.get(mi);
+                final int idx = mi + 1, tot = chain.size();
+                runOnUiThread(() -> status.setText("\u1F517 Зеркало " + idx + "/" + tot + "  ·  " + hostOf(u)));
+                try {
+                    int r = fetchApk(u, out, status, pct, bar, cancelled);
+                    if (r == 2) return;
+                    if (r == 0) {
+                        runOnUiThread(() -> status.setText("Файл в порядке! Запускаю установщик\u2026"));
+                        final Uri uri = Uri.parse("content://lol.purple.samsa.apkprov/" + out.getName());
                         runOnUiThread(() -> {
-                            if (d.isShowing()) d.dismiss();
+                            d.dismiss();
+                            try {
+                                Intent i = new Intent(Intent.ACTION_VIEW);
+                                i.setDataAndType(uri, "application/vnd.android.package-archive");
+                                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(i);
+                            } catch (Exception ex) {
+                                try {
+                                    Intent i2 = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                                    i2.setData(uri);
+                                    i2.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    startActivity(i2);
+                                } catch (Exception e3) {
+                                    showDownloadError(url, ver, "Не удалось открыть установщик: " + e3.getMessage());
+                                }
+                            }
                         });
                         return;
                     }
-                    fo.write(buf, 0, n);
-                    done += n;
-                    long now = System.currentTimeMillis();
-                    if (now - lastUi > 150) {
-                        lastUi = now;
-                        final int p2 = total > 0 ? (int) (done * 100 / total) : -1;
-                        float sec = (now - t0) / 1000f;
-                        float spd = sec > 0.3f ? (done / 1048576f) / sec : 0;
-                        String eta = "";
-                        if (total > 0 && spd > 0.1f) {
-                            int s = (int) ((total - done) / 1048576f / spd);
-                            eta = "  ·  ~" + (s >= 60 ? (s / 60) + " мин " + (s % 60) + " с" : s + " с");
-                        }
-                        final String mb = String.format(java.util.Locale.US, "%.1f", done / 1048576f)
-                                + (total > 0 ? " / " + String.format(java.util.Locale.US, "%.1f", total / 1048576f) : "") + " МБ"
-                                + (spd > 0.1f ? "  ·  " + String.format(java.util.Locale.US, "%.1f", spd) + " МБ/с" : "") + eta;
-                        runOnUiThread(() -> {
-                            if (p2 >= 0) {
-                                bar.setProgress(p2);
-                                pct.setText(p2 + "%");
-                            }
-                            status.setText(mb);
-                        });
-                    }
+                    err = hostOf(u) + ": " + (r == 3 ? "файл не прошёл проверку" : "ошибка");
+                } catch (Exception e) {
+                    err = hostOf(u) + ": " + ((e.getMessage() == null || e.getMessage().isEmpty()) ? "нет связи" : e.getMessage());
                 }
+                if (!cancelled[0]) {
+                    final String e2 = err;
+                    runOnUiThread(() -> status.setText("Не вышло (" + e2 + ") \u00B7 переключаюсь\u2026"));
+                    try { Thread.sleep(500); } catch (Exception ignored) {}
+                }
+            }
+            final String msg = err == null ? "все зеркала недоступны" : err;
+            runOnUiThread(() -> {
+                if (d.isShowing()) d.dismiss();
+                showDownloadError(url, ver, "Все зеркала перепробованы. Последняя ошибка: " + msg);
+            });
+        }).start();
+    }
+
+    static String hostOf(String u) {
+        try { return new URL(u).getHost(); } catch (Exception e) { return u; }
+    }
+
+    java.util.ArrayList<String> mirrorChain(String primary, String mirrors, String ver) {
+        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+        if (primary != null && primary.startsWith("http")) l.add(primary);
+        if (mirrors != null && !mirrors.isEmpty()) {
+            for (String m : mirrors.split("\\|")) {
+                m = m.trim();
+                if (m.startsWith("http") && !l.contains(m)) l.add(m);
+            }
+        }
+        String name = "Samsa-v" + ver + "-release.apk";
+        String gh = "https://github.com/GrapeGG-developer/samsa/releases/download/files/" + name;
+        String hf = "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/" + name;
+        if (!l.contains(gh)) l.add(gh);
+        if (!l.contains(hf)) l.add(hf);
+        return l;
+    }
+
+    boolean checkSha(String url, File out) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url + ".sha256").openConnection();
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(8000);
+            if (c.getResponseCode() != 200) return true;
+            String want = readAll(c).trim().split("\\s+")[0].toLowerCase();
+            if (want.length() != 64) return true;
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            InputStream in = new java.io.FileInputStream(out);
+            byte[] b = new byte[65536];
+            int n;
+            while ((n = in.read(b)) > 0) md.update(b, 0, n);
+            in.close();
+            StringBuilder sb = new StringBuilder();
+            for (byte x : md.digest()) sb.append(String.format("%02x", x));
+            return sb.toString().equals(want);
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    /** 0 = ок, 2 = отмена, 3 = файл повреждён. */
+    int fetchApk(String url, File out, TextView status, TextView pct, android.widget.ProgressBar bar, boolean[] cancelled) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setRequestProperty("User-Agent", "samsa");
+        if (!GH_TOKEN.isEmpty()) c.setRequestProperty("Authorization", "token " + GH_TOKEN);
+        c.setRequestProperty("Accept", "application/octet-stream");
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(60000);
+        int code = c.getResponseCode();
+        if (code / 100 == 3) {
+            String loc = c.getHeaderField("Location");
+            if (loc == null) throw new Exception("нет редиректа (" + code + ")");
+            c.disconnect();
+            c = (HttpURLConnection) new URL(loc).openConnection();
+            c.setRequestProperty("User-Agent", "samsa");
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(180000);
+        } else if (code != 200) {
+            throw new Exception("HTTP " + code);
+        }
+        int total = c.getContentLength();
+        InputStream in = c.getInputStream();
+        FileOutputStream fo = new FileOutputStream(out);
+        byte[] buf = new byte[65536];
+        long done = 0, lastUi = 0;
+        long t0 = System.currentTimeMillis();
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            if (cancelled[0]) {
                 fo.close();
                 in.close();
-                runOnUiThread(() -> {
-                    bar.setProgress(100);
-                    pct.setText("100%");
-                    status.setText("Проверяю файл\u2026");
-                });
-                final String verr = verifyApk(out);
-                if (verr != null) {
-                    out.delete();
-                    runOnUiThread(() -> {
-                        if (d.isShowing()) d.dismiss();
-                        showDownloadError(url, ver, verr);
-                    });
-                    return;
+                out.delete();
+                return 2;
+            }
+            fo.write(buf, 0, n);
+            done += n;
+            long now = System.currentTimeMillis();
+            if (now - lastUi > 150) {
+                lastUi = now;
+                final int p2 = total > 0 ? (int) (done * 100 / total) : -1;
+                float sec = (now - t0) / 1000f;
+                float spd = sec > 0.3f ? (done / 1048576f) / sec : 0;
+                String eta = "";
+                if (total > 0 && spd > 0.1f) {
+                    int s = (int) ((total - done) / 1048576f / spd);
+                    eta = "  ·  ~" + (s >= 60 ? (s / 60) + " мин " + (s % 60) + " с" : s + " с");
                 }
-                runOnUiThread(() -> status.setText("Файл в порядке! Запускаю установщик\u2026"));
-                final Uri uri = Uri.parse("content://lol.purple.samsa.apkprov/" + out.getName());
+                final String mb = String.format(java.util.Locale.US, "%.1f", done / 1048576f)
+                        + (total > 0 ? " / " + String.format(java.util.Locale.US, "%.1f", total / 1048576f) : "") + " МБ"
+                        + (spd > 0.1f ? "  ·  " + String.format(java.util.Locale.US, "%.1f", spd) + " МБ/с" : "") + eta;
                 runOnUiThread(() -> {
-                    d.dismiss();
-                    try {
-                        Intent i = new Intent(Intent.ACTION_VIEW);
-                        i.setDataAndType(uri, "application/vnd.android.package-archive");
-                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception ex) {
-                        try {
-                            Intent i2 = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-                            i2.setData(uri);
-                            i2.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                            startActivity(i2);
-                        } catch (Exception e3) {
-                            showDownloadError(url, ver, "Не удалось открыть установщик: " + e3.getMessage());
-                        }
+                    if (p2 >= 0) {
+                        bar.setProgress(p2);
+                        pct.setText(p2 + "%");
                     }
-                });
-            } catch (Exception e) {
-                final String msg = (e.getMessage() == null || e.getMessage().isEmpty()) ? "ошибка сети" : e.getMessage();
-                runOnUiThread(() -> {
-                    if (d.isShowing()) d.dismiss();
-                    showDownloadError(url, ver, msg);
+                    status.setText(mb);
                 });
             }
-        }).start();
+        }
+        fo.close();
+        in.close();
+        if (done < 5000000) {
+            out.delete();
+            return 3;
+        }
+        runOnUiThread(() -> {
+            bar.setProgress(100);
+            pct.setText("100%");
+            status.setText("Проверяю файл\u2026");
+        });
+        final String verr = verifyApk(out);
+        if (verr != null) {
+            out.delete();
+            return 3;
+        }
+        if (!checkSha(url, out)) {
+            out.delete();
+            return 3;
+        }
+        return 0;
     }
 
     void showDownloadError(final String url, final String ver, String msg) {

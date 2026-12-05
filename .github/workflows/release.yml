@@ -28,11 +28,20 @@ jobs:
         working-directory: android
         run: gradle :app:assembleRelease :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Rename APKs
+      - name: Rename APKs + checksums
         run: |
           cd android/app/build/outputs/apk
           cp release/app-release.apk "Samsa-${GITHUB_REF_NAME}-release.apk"
           cp debug/app-debug.apk "Samsa-${GITHUB_REF_NAME}-debug.apk"
+          VER=${GITHUB_REF_NAME#v}; VER=${VER%.*}
+          cp release/app-release.apk "Samsa-v${VER}-release.apk"
+          cp debug/app-debug.apk "Samsa-v${VER}-debug.apk"
+          for f in "Samsa-v${VER}-release.apk" "Samsa-v${VER}-debug.apk"; do
+            sha256sum "$f" | cut -d' ' -f1 > "$f.sha256"
+          done
+          echo "VER=$VER" >> $GITHUB_ENV
+          echo "BUILD=${GITHUB_REF_NAME##*.}" >> $GITHUB_ENV
+          ls -la
 
       - name: Upload artifact (always)
         if: always()
@@ -42,9 +51,44 @@ jobs:
           path: android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
-      - name: Upload to Release
+      - name: Upload to Release (tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/*.apk
+          files: |
+            android/app/build/outputs/apk/Samsa-*.apk
+            android/app/build/outputs/apk/Samsa-*.apk.sha256
           generate_release_notes: true
+
+      - name: Publish to files release + mirrors + Turso
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TURSO_JWT: ${{ secrets.TURSO_JWT }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          cd android/app/build/outputs/apk
+          # 1) постоянный релиз «files» — главное зеркало для приложения
+          RID=$(gh api "repos/${{ github.repository }}/releases/tags/files" -q .id 2>/dev/null || \
+            gh api -X POST "repos/${{ github.repository }}/releases" -f tag_name=files -f name="files" -f body="Samsa Smash — здесь всегда последние APK и контрольные суммы (зеркало)" -q .id)
+          for n in "Samsa-v${VER}-release.apk" "Samsa-v${VER}-debug.apk" "Samsa-v${VER}-release.apk.sha256" "Samsa-v${VER}-debug.apk.sha256"; do
+            AID=$(gh api "repos/${{ github.repository }}/releases/$RID/assets" --jq ".[] | select(.name==\"$n\") | .id" | head -1)
+            if [ -n "$AID" ]; then gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$AID" || true; fi
+            gh api -X POST -H "Content-Type: application/octet-stream" \
+              "uploads.github.com/repos/${{ github.repository }}/releases/$RID/assets?name=$n" --input "$n" > /dev/null
+            echo "files ← $n"
+          done
+          # 2) внешнее зеркало HuggingFace (если задан HF_TOKEN)
+          MIRRORS=""
+          if [ -n "$HF_TOKEN" ]; then
+            cd ../../../..
+            if python3 tools/hf_upload.py "android/app/build/outputs/apk/Samsa-v${VER}-release.apk" "Samsa-v${VER}-release.apk"; then
+              MIRRORS="https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/Samsa-v${VER}-release.apk"
+            fi
+            cd android/app/build/outputs/apk
+          fi
+          # 3) Turso: правильный URL + зеркала, чтобы приложение качало с фейловером
+          cd ../../../..
+          python3 tools/turso_ci.py "$VER" "$BUILD" \
+            "https://github.com/${{ github.repository }}/releases/download/files/Samsa-v${VER}-release.apk" \
+            "$MIRRORS" || true
