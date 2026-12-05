@@ -23,14 +23,15 @@ import android.view.SurfaceView;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.RandomAccessFile;
 
 /**
- * Фоновый репортёр: иногда снимает экран игры и пишет короткую запись,
- * подписывает всё нужное (волна, FPS, память, качество…) и отдаёт на сервер,
- * чтобы оптимизировать игру. Скриншоты — только игровой экран (PixelCopy).
- * Запись экрана — только у тестеров по умолчанию, остальные — вручную в настройках.
+ * Фоновый репортёр (ПОЛНЫЙ АВТОМАТ): сам, в РАНДОМНОЕ время, делает скриншоты
+ * и короткие записи экрана, подписывает всё нужное (волна, FPS, память, качество)
+ * и отдаёт на сервер — чтобы оптимизировать игру. Пользователь НЕ выбирает когда:
+ * расписание случайное. Единственное исключение — системный запрос Android на
+ * запись экрана один раз за сессию (ОС не даёт записывать молча), дальше всё тихо.
+ * Оптимизация графики (auto-quality) тоже идёт сама, без вопросов.
  */
 public class Telemetry {
 
@@ -38,10 +39,12 @@ public class Telemetry {
     static Activity act;
     static SurfaceView gameSurface;
     static String appVersion = "?";
-    static boolean askedConsent = false;
+    static volatile MediaProjection sessionProjection;   // переиспользуется всю сессию
     static volatile boolean recording = false;
-    static int shotsThisSession = 0, videosThisSession = 0;
-    static long lastShotTs = 0, lastRecTs = 0;
+    static int shotsThisSession = 0, videosThisSession = 0, projPrompts = 0;
+    static long nextShotAt = 0, nextRecAt = 0;
+    static int requestedTestSeconds = 0;
+    static boolean pendingStart = false;
     static final java.util.Random rnd = new java.util.Random();
     public static volatile long lastQAdjTs = 0;
 
@@ -76,6 +79,32 @@ public class Telemetry {
         try {
             appVersion = ((MainActivity) a).versionName();
         } catch (Throwable ignored) {}
+    }
+
+    /** Начало игры: расписание рандомное + один системный запрос — дальше всё само. */
+    public static void onGameStart(Activity a, Game g) {
+        if (!enabled(a)) return;
+        long now = System.currentTimeMillis();
+        lastShotTs = now;
+        nextShotAt = now + 45_000 + rnd.nextInt(75_000);        // первый авто-снимок через 45-120 c
+        nextRecAt = now + 240_000 + rnd.nextInt(360_000);       // первая запись через 4-10 мин
+        new Thread(() -> takeShot(a, g, "game_start")).start();
+        if (autoForMe() && sessionProjection == null && !recording && projPrompts < 2) {
+            projPrompts++;
+            if (!prefs(a).getBoolean("asked", false)) {
+                prefs(a).edit().putBoolean("asked", true).apply();
+                try {
+                    new android.app.AlertDialog.Builder(a)
+                            .setTitle("\uD83C\uDFAC Запись для оптимизации")
+                            .setMessage("Игра сама, в случайное время, будет записывать короткие фрагменты экрана и скриншоты и отправлять на сервер с подписями (волна, FPS, память) — чтобы мы оптимизировали игру.\n\nУчаствовать не нужно: всё автоматически. Разрешите запись экрана один раз — дальше записи идут сами.")
+                            .setPositiveButton("\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c", (d2, w) -> requestProjection(a))
+                            .setNegativeButton("\u041d\u0435\u0442", null)
+                            .show();
+                } catch (Throwable ignored) {}
+            } else {
+                requestProjection(a);
+            }
+        }
     }
 
     // ================= СКРИНШОТЫ =================
@@ -153,29 +182,7 @@ public class Telemetry {
         }
     }
 
-    // ================= ЗАПИСЬ ЭКРАНА =================
-
-    /** Попросить разрешение и записать короткий клип (для тестеров — автоматически). */
-    public static void maybeRecord(final Activity a, final Game g) {
-        if (a == null || recording || videosThisSession >= 2) return;
-        long now = System.currentTimeMillis();
-        if (now - lastRecTs < 10 * 60 * 1000) return;
-        lastRecTs = now;
-        if (!askedConsent) {
-            askedConsent = true;
-            try {
-                android.app.AlertDialog d = new android.app.AlertDialog.Builder(a)
-                    .setTitle("\uD83C\uDFAC Запись для оптимизации")
-                    .setMessage("Samsa Smash хочет иногда записывать пару минут экрана во время игры и отправлять на сервер с подписями (волна, FPS, память). Это помогает оптимизировать игру.\n\nЗапись идёт только пока вы играете, максимум 2 минуты. Можно выключить в Настройках.")
-                    .setPositiveButton("\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044C", (dd, w) -> requestProjection(a))
-                    .setNegativeButton("\u041d\u0435 \u0441\u0435\u0439\u0447\u0430\u0441", null)
-                    .create();
-                d.show();
-            } catch (Throwable ignored) {}
-        } else {
-            requestProjection(a);
-        }
-    }
+    // ================= ЗАПИСЬ ЭКРАНА (АВТОМАТ) =================
 
     public static void requestProjection(Activity a) {
         try {
@@ -184,14 +191,26 @@ public class Telemetry {
         } catch (Throwable ignored) {}
     }
 
-    /** Вызывать из MainActivity.onActivityResult. */
+    /** Вызывать из MainActivity onActivityResult: сохраняем разрешение на всю сессию. */
     public static void onProjectionResult(Activity a, int resultCode, Intent data) {
         if (resultCode != Activity.RESULT_OK || data == null) return;
         try {
+            MediaProjectionManager mpm = (MediaProjectionManager) a.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            sessionProjection = mpm.getMediaProjection(resultCode, data);
+            if (sessionProjection != null && pendingStart) {
+                pendingStart = false;
+                startRecording(a, requestedTestSeconds > 0 ? requestedTestSeconds : 60 + rnd.nextInt(61));
+                requestedTestSeconds = 0;
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /** Тихий старт записи: сервис использует sessionProjection, без вопросов. */
+    static void startRecording(Activity a, int seconds) {
+        try {
             Intent i = new Intent(a, TelemetryService.class);
-            i.putExtra("code", resultCode);
-            i.putExtra("data", data);
             i.putExtra("meta", metaJson(a, null, "record").toString());
+            i.putExtra("seconds", seconds);
             if (Build.VERSION.SDK_INT >= 26) a.startForegroundService(i);
             else a.startService(i);
         } catch (Throwable ignored) {}
@@ -201,22 +220,38 @@ public class Telemetry {
     public static void recordTest(Activity a, int seconds) {
         if (a == null) return;
         requestedTestSeconds = seconds;
-        requestProjection(a);
+        if (sessionProjection != null) {
+            startRecording(a, seconds);
+            requestedTestSeconds = 0;
+        } else {
+            pendingStart = true;
+            requestProjection(a);
+        }
     }
-    static int requestedTestSeconds = 0;
 
     // ================= ТИК ИЗ HUD =================
 
     public static void tick(Activity a, Game g) {
         if (!enabled(a)) return;
         long now = System.currentTimeMillis();
-        if (lastShotTs == 0) lastShotTs = now + 40_000; // первый снимок чуть позже
-        if (now - lastShotTs > 130_000 + rnd.nextInt(60_000) && shotsThisSession < 8) {
-            lastShotTs = now;
+        if (nextShotAt == 0) nextShotAt = now + 60_000;
+        if (now >= nextShotAt && shotsThisSession < 10) {
+            nextShotAt = now + 90_000 + rnd.nextInt(150_000);   // случайные 90-240 сек
             takeShot(a, g, "auto");
         }
-        if (autoForMe() && !recording && now - lastRecTs > 9 * 60 * 1000 && videosThisSession < 2 && g != null && g.running && !g.paused) {
-            maybeRecord(a, g);
+        if (nextRecAt == 0) nextRecAt = now + 300_000;
+        if (autoForMe() && !recording && videosThisSession < 3 && now >= nextRecAt
+                && g != null && g.running && !g.paused) {
+            if (sessionProjection != null) {
+                nextRecAt = now + 360_000 + rnd.nextInt(480_000); // следующая через 6-14 мин
+                startRecording(a, 60 + rnd.nextInt(61));          // клип 60-120 c, тихо
+            } else {
+                nextRecAt = now + 600_000;
+                if (projPrompts < 2) {
+                    projPrompts++;
+                    requestProjection(a);
+                }
+            }
         }
     }
 
@@ -242,13 +277,14 @@ public class Telemetry {
             } catch (Throwable ignored) {}
         }).start();
     }
+
+    static long lastShotTs = 0;
 }
 
-/** Сервис записи экрана: MediaProjection + MediaRecorder, выгрузка чанками на Turso. */
+/** Сервис записи: берёт sessionProjection (без вопросов), пишет клип, выгружает чанками. */
 class TelemetryService extends Service {
 
     static final String CH = "samsa_rec";
-    MediaProjection projection;
     MediaRecorder recorder;
     File outFile;
     int seconds = 120;
@@ -261,22 +297,15 @@ class TelemetryService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) {
-            stopSelf();
+            stopAll();
             return START_NOT_STICKY;
         }
-        final int code = intent.getIntExtra("code", 0);
-        final Intent data = intent.getParcelableExtra("data");
         final String meta = intent.getStringExtra("meta");
-        int testSec = Telemetry.requestedTestSeconds;
-        if (testSec > 0) {
-            seconds = testSec;
-            Telemetry.requestedTestSeconds = 0;
-        }
+        seconds = intent.getIntExtra("seconds", 120);
         startForegroundSafe();
         new Thread(() -> {
+            MediaProjection projection = Telemetry.sessionProjection;
             try {
-                MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-                projection = mpm.getMediaProjection(code, data);
                 if (projection == null) {
                     stopAll();
                     return;
@@ -305,8 +334,10 @@ class TelemetryService extends Service {
                 recorder.release();
                 recorder = null;
                 upload(outFile, meta);
-                // eslint-disable-next-line
-                outFile.delete();
+                try {
+                    outFile.delete();
+                } catch (Throwable ignored) {}
+                Telemetry.videosThisSession++;
                 stopAll();
             } catch (Throwable t) {
                 stopAll();
@@ -335,7 +366,6 @@ class TelemetryService extends Service {
             }
             raf.close();
             Net.execute("UPDATE telemetry_videos SET status='new' WHERE id=" + vid);
-            Telemetry.videosThisSession++;
         } catch (Throwable ignored) {}
     }
 
@@ -351,7 +381,7 @@ class TelemetryService extends Service {
                     ? new Notification.Builder(this, CH)
                     : new Notification.Builder(this);
             Notification n = nb.setContentTitle("Samsa Smash")
-                    .setContentText("\u0417\u0430\u043f\u0438\u0441\u044c \u044d\u043a\u0440\u0430\u043d\u0430 \u0434\u043b\u044f \u043e\u043f\u0442\u0438\u043c\u0438\u0437\u0430\u0446\u0438\u0438 \u0438\u0433\u0440\u044b (\u043c\u0430\u043a\u0441. 2 \u043c\u0438\u043d)")
+                    .setContentText("\u0424\u043e\u043d\u043e\u0432\u0430\u044f \u0437\u0430\u043f\u0438\u0441\u044c \u0434\u043b\u044f \u043e\u043f\u0442\u0438\u043c\u0438\u0437\u0430\u0446\u0438\u0438 \u0438\u0433\u0440\u044b")
                     .setSmallIcon(android.R.drawable.presence_video_online)
                     .build();
             if (Build.VERSION.SDK_INT >= 29) {
@@ -369,9 +399,7 @@ class TelemetryService extends Service {
                 recorder = null;
             }
         } catch (Throwable ignored) {}
-        try {
-            if (projection != null) projection.stop();
-        } catch (Throwable ignored) {}
+        // sessionProjection НЕ останавливаем — он переиспользуется для следующих записей
         Telemetry.recording = false;
         stopForeground(true);
         stopSelf();

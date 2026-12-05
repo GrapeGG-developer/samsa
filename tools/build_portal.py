@@ -10,7 +10,7 @@ from turso44 import run
 OUT = "/home/user/grape-portal/index.html"
 
 PRODUCTS = [
-    ("Samsa Smash", "САМСА", "Аркада про самс: волны врагов, оружие, прокачки, кооп и чат. Флагман GrapeScript.", "Samsa-v1.6.6.2.0-release.apk", "#ffb347", " "),
+    ("Samsa Smash", "САМСА", "Аркада про самс: волны врагов, оружие, прокачки, кооп и чат. Флагман GrapeScript.", "Samsa-v1.6.6.3.0-release.apk", "#ffb347", " "),
     ("Arena", "ARENA", "Мультиплеер-арена от GrapeScript.", "Arena-v1.0.0.0.0-release.apk", "#b78bff", "⚔️"),
     ("Eclipse", "ECLIPSE", "Eclipse v2 — инструменты GrapeScript.", "Eclipse-v2.0.1.0.0-release.apk", "#7dd3fc", " ️"),
     ("Purple Hub", "HUB", "Хаб приложений Purple.", "Purple-Hub-v1.2-release.apk", "#ff7eb6", " "),
@@ -46,6 +46,21 @@ def fmt_ts(ts):
 
 def build():
     news, releases = fetch()
+    stats = {}
+    try:
+        from portal_server import build_data
+        stats = build_data()
+    except Exception:
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("ps", os.path.join(os.path.dirname(os.path.abspath(__file__)), "portal_server.py"))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            stats = m.build_data()
+        except Exception as e:
+            print("stats err:", e)
+    def sv(k, dash="—"):
+        return esc(stats.get(k, dash))
     news_html = ""
     for n in news:
         body = esc(n["content"])
@@ -126,6 +141,10 @@ def build():
   .rel {{ border-left:3px solid #b78bff; padding:10px 16px; margin-bottom:12px; background:#1c103088; border-radius:0 12px 12px 0; }}
   .rel-head {{ font-size:15px; margin-bottom:4px; }}
   .rel-notes {{ color:#cbb7e8; font-size:13px; }}
+  .stat-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:-18px; }}
+  .stat {{ background:#1c1030; border:1px solid #3b2564; border-radius:16px; padding:16px 14px; text-align:center; }}
+  .stat b {{ display:block; font-size:24px; color:#ffd257; font-weight:900; }}
+  .stat span {{ color:#b9a3e0; font-size:11.5px; }}
   .chan {{ font-size:10.5px; font-weight:900; letter-spacing:1.5px; padding:2px 9px; border-radius:99px; vertical-align:middle; }}
   .chan-stable {{ background:#22c55e22; color:#5dfa8a; }}
   .chan-pilot {{ background:#ffd25722; color:#ffd257; }}
@@ -163,6 +182,19 @@ def build():
   </div>
 </div></header>
 
+<section id="stats" style="padding:0 0 10px"><div class="wrap">
+  <div class="stat-grid">
+    <div class="stat"><b id="stPlayers">{sv('players_total')}</b><span>игроков всего</span></div>
+    <div class="stat"><b id="stOnline">{sv('players_online')}</b><span>сейчас в игре</span></div>
+    <div class="stat"><b id="stVer">{sv('latest_version')}</b><span>последняя версия</span></div>
+    <div class="stat"><b id="stFps">{sv('avg_fps')}</b><span>средний FPS за сутки</span></div>
+    <div class="stat"><b id="stShots">{sv('shots', '0')}</b><span>скриншот-репортов</span></div>
+    <div class="stat"><b id="stRecs">{sv('videos', '0')}</b><span>записей экрана</span></div>
+    <div class="stat"><b id="stTesters">{sv('testers', '0')}</b><span>тестеров</span></div>
+    <div class="stat"><b id="stFeedback">{sv('feedback', '0')}</b><span>фидбеков</span></div>
+  </div>
+</div></section>
+
 <section id="products"><div class="wrap">
   <h2>Продукты</h2>
   <div class="lead">Всё от компании GrapeScript — скачивай и играй.</div>
@@ -194,8 +226,17 @@ def build():
 
 <footer><div class="wrap">
   <div>© 2026 GrapeScript · Samsa Smash · Arena · Eclipse · Purple Hub</div>
-  <div><a href="https://github.com/GrapeGG-developer/samsa/releases/download/files/Samsa-v1.6.6.2.0-release.apk">Последний Samsa Smash</a></div>
+  <div><a href="https://github.com/GrapeGG-developer/samsa/releases/download/files/Samsa-v1.6.6.3.0-release.apk">Последний Samsa Smash</a></div>
 </div></footer>
+<script>
+fetch('data.json').then(function(r){{ return r.json(); }}).then(function(d) {{
+  var set = function(id, v) {{ var e = document.getElementById(id); if (e) e.textContent = v; }};
+  set('stPlayers', d.players_total); set('stOnline', d.players_online);
+  set('stVer', d.latest_version); set('stFps', d.avg_fps);
+  set('stShots', d.shots); set('stRecs', d.videos);
+  set('stTesters', d.testers); set('stFeedback', d.feedback);
+}}).catch(function(){{}});
+</script>
 </body>
 </html>'''
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

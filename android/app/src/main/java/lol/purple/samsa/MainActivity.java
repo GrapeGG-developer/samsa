@@ -2892,8 +2892,7 @@ c.addView(actionRow("🍇 GrapeScript Center", v -> {
         hudWeapon.setText(weaponTitle() + " · " + skinTitle());
         showOnly(scrHud);
         audio.music("battle");
-        Telemetry.lastShotTs = System.currentTimeMillis();
-        if (Telemetry.enabled(this)) new Thread(() -> Telemetry.takeShot(this, game, "game_start")).start();
+        Telemetry.onGameStart(this, game);
         showBanner("Волна 1");
     }
 
@@ -4651,6 +4650,9 @@ c.addView(actionRow("🍇 GrapeScript Center", v -> {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.4.0", "V1.6.6.4.0-Build 47 «Авто»: запись и оптимизация теперь полностью автоматические"},
+            {"1.6.6.4.0", "Скриншоты и записи сами, в случайное время, без участия игрока"},
+            {"1.6.6.4.0", "Один системный запрос за сессию — дальше всё тихо в фоне"},
             {"1.6.6.3.0", "V1.6.6.3.0-Build 46: GrapeScript Center — все продукты компании в игре"},
             {"1.6.6.3.0", "Новости компании и GrapeScript ID прямо в центре"},
             {"1.6.6.3.0", "Живая статистика на портале GrapeScript"},
@@ -5015,6 +5017,7 @@ c.addView(actionRow("🍇 GrapeScript Center", v -> {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.4")) return "«Авто»";
         if (v.startsWith("1.6.6.3")) return "«Центр»";
         if (v.startsWith("1.6.6.2")) return "«Репортёр»";
         if (v.startsWith("1.6.6.1")) return "\u00AB\u041E\u043D\u043B\u0430\u0439\u043D\u00BB";
