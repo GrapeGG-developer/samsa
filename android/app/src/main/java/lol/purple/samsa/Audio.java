@@ -34,7 +34,7 @@ public class Audio {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
         pool = new SoundPool.Builder().setMaxStreams(8).setAudioAttributes(aa).build();
-        String[] names = {"shoot", "shoot2", "shoot3", "shoot4", "hit", "boom", "coin", "hurt", "levelup", "click", "death"};
+        String[] names = {"shoot", "shoot2", "shoot3", "shoot4", "hit", "boom", "coin", "hurt", "levelup", "levelup2", "levelup3", "levelup4", "upgrade", "click", "death"};
         for (String n : names) {
             try {
                 AssetFileDescriptor fd = ctx.getAssets().openFd("audio/" + n + ".wav");
@@ -55,6 +55,11 @@ public class Audio {
             String[] variants = {"shoot", "shoot2", "shoot3", "shoot4"};
             key = variants[sndRnd.nextInt(variants.length)];
             rate = 0.86f + sndRnd.nextFloat() * 0.44f;
+        }
+        if (name.equals("level") || name.equals("levelup")) {
+            String[] variants = {"levelup", "levelup2", "levelup3", "levelup4"};
+            key = variants[sndRnd.nextInt(variants.length)];
+            rate = 0.94f + sndRnd.nextFloat() * 0.18f;
         }
         Integer id = sounds.get(key);
         if (id == null) id = sounds.get(name);

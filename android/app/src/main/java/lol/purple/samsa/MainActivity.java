@@ -184,6 +184,62 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        try {
+            if (requestCode == Telemetry.REQ_PROJECTION) Telemetry.onProjectionResult(this, resultCode, data);
+        } catch (Throwable ignored) {}
+    }
+
+    void openDiagnostics() {
+        LinearLayout body = dialogBody("📊 Диагностика", "Данные помогают оптимизировать игру");
+        Runtime rt = Runtime.getRuntime();
+        long used = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
+        long max = rt.maxMemory() / (1024 * 1024);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Версия: ").append(versionLabel()).append("\n");
+        sb.append("Устройство: ").append(android.os.Build.MODEL).append(" · API ").append(android.os.Build.VERSION.SDK_INT).append("\n");
+        sb.append("FPS: ").append(String.format(java.util.Locale.US, "%.1f", fpsAvg)).append("\n");
+        sb.append("Память: ").append(used).append(" / ").append(max).append(" МБ\n");
+        sb.append("Качество: ").append(game != null ? game.qualityCap : 0).append("\n");
+        sb.append("Термостатус: ").append(Telemetry.thermalStatus()).append(" (0-6)\n");
+        sb.append("Запись: ").append(Telemetry.enabled(this) ? "включена" : "выключена");
+        if (Telemetry.recording) sb.append(" · ИДЁТ ЗАПИСЬ");
+        sb.append("\nСкриншотов за сессию: ").append(Telemetry.shotsThisSession)
+          .append(", записей: ").append(Telemetry.videosThisSession);
+        body.addView(tx(sb.toString(), 12.5f, TXT, false));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rp.topMargin = dp(14);
+        LinearLayout.LayoutParams rp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rp2.topMargin = dp(14);
+        rp2.leftMargin = dp(6);
+        LinearLayout.LayoutParams rp3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rp3.topMargin = dp(14);
+        rp3.leftMargin = dp(6);
+        row.addView(shopBtn(" 📤 Отчёт ", GOLD, 0xFF1B1226, v -> {
+            audio.play("click");
+            Telemetry.sendReport(this, game);
+            toast("Отчёт отправлен");
+        }), rp);
+        row.addView(shopBtn(" 📷 Скриншот ", ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            Telemetry.takeShot(this, game, "manual");
+            toast("Скриншот отправлен");
+        }), rp2);
+        row.addView(shopBtn(" 🎬 30 сек ", 0x33FFFFFF, TXT, v -> {
+            audio.play("click");
+            Telemetry.recordTest(this, 30);
+            toast("Запись 30 секунд");
+        }), rp3);
+        body.addView(row);
+        AlertDialog dd = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
+        dd.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        showDlg(dd);
+    }
+
     void applyOrientation() {
         try {
             boolean land = prefs.landscape() && prefs.channel().equals("pilot");
@@ -281,6 +337,7 @@ public class MainActivity extends Activity {
             }
         }).start();
         gameView = new GameView(this, game);
+        Telemetry.init(this, gameView);
 
         // === автодетектор вылетов + серверные таблицы ===
         new Thread(() -> {
@@ -1486,6 +1543,15 @@ public class MainActivity extends Activity {
         c.addView(toggleRow("\u2728 Мощная графика", prefs.quality() == 1, v -> {
             prefs.setQuality(v ? 1 : 0);
             game.qualityCap = v ? 500 : 180;
+        }));
+        c.addView(sectionLabel("📡 ДИАГНОСТИКА И ДАННЫЕ"));
+        c.addView(toggleRow("🎬 Запись экрана (оптимизация)", Telemetry.enabled(this), v -> {
+            Telemetry.setEnabled(this, v);
+            toast(v ? "Запись и скриншоты включены" : "Запись выключена");
+        }));
+        c.addView(actionRow("📊 Диагностика и отчёт", v -> {
+            audio.play("click");
+            openDiagnostics();
         }));
 
         c.addView(sectionLabel("\uD83D\uDD0A ЗВУК"));
@@ -2730,6 +2796,8 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         hudWeapon.setText(weaponTitle() + " · " + skinTitle());
         showOnly(scrHud);
         audio.music("battle");
+        Telemetry.lastShotTs = System.currentTimeMillis();
+        if (Telemetry.enabled(this)) new Thread(() -> Telemetry.takeShot(this, game, "game_start")).start();
         showBanner("Волна 1");
     }
 
@@ -2755,6 +2823,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     void showLevelUp(final List<Integer> offers) {
         game.paused = true;
+        audio.play("level");
         levelCards.removeAllViews();
         for (final Integer id : offers) {
             LinearLayout card = card();
@@ -2773,7 +2842,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             txt.addView(d);
             card.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             card.addView(shopBtn("\u0412\u044B\u0431\u0440\u0430\u0442\u044C", ACCENT, 0xFF1B1226, v -> {
-                audio.play("click");
+                audio.play("upgrade");
                 game.applyUpgrade(id);
                 showOnly(scrHud);
             }));
@@ -2892,6 +2961,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 game.hp = Math.min(game.hpMax, game.hp + 0.35f);
             }
             if ((mpTick++ % 16) == 0) netSync();
+            try { Telemetry.tick(MainActivity.this, game); } catch (Throwable ignored) {}
             // === телеметрия FPS + авто-оптимизация ===
             try {
                 if (lastFpsTs == 0) { lastFpsTs = System.currentTimeMillis(); lastFrames = gameView.renderer.frameCount; }
@@ -2904,12 +2974,35 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                         fpsAvg = fpsAvg * 0.6f + fps * 0.4f;
                         lastFpsTs = nowT;
                         lastFrames = fr;
-                        if (fpsAvg < 42f) {
-                            if (game != null) game.qualityCap = Math.max(220, game.qualityCap - 90);
-                            if (demoGame != null) demoGame.qualityCap = Math.max(220, demoGame.qualityCap - 90);
-                        } else if (fpsAvg > 56f) {
-                            if (game != null) game.qualityCap = Math.min(1400, game.qualityCap + 60);
-                            if (demoGame != null) demoGame.qualityCap = Math.min(1400, demoGame.qualityCap + 60);
+                        long qNow = System.currentTimeMillis();
+                        if (qNow - Telemetry.lastQAdjTs > 5000) {
+                            int thermalQ = Telemetry.thermalStatus();
+                            Runtime rtQ = Runtime.getRuntime();
+                            long usedQ = (rtQ.totalMemory() - rtQ.freeMemory()) / (1024 * 1024);
+                            long maxQ = rtQ.maxMemory() / (1024 * 1024);
+                            int capQ = game != null ? game.qualityCap : (demoGame != null ? demoGame.qualityCap : 0);
+                            int newQ = capQ;
+                            String reasonQ = null;
+                            if (thermalQ >= 3 && capQ > 300) { newQ = Math.max(220, capQ - 160); reasonQ = "thermal"; }
+                            else if (usedQ > maxQ * 4 / 5 && capQ > 300) { newQ = Math.max(220, capQ - 140); reasonQ = "memory"; }
+                            else if (fpsAvg < 34f) { newQ = Math.max(220, capQ - 120); reasonQ = "fps_low"; }
+                            else if (fpsAvg < 42f) { newQ = Math.max(220, capQ - 80); reasonQ = "fps_soft"; }
+                            else if (fpsAvg > 56f && thermalQ < 2 && usedQ < maxQ * 3 / 4) { newQ = Math.min(1400, capQ + 55); reasonQ = "fps_high"; }
+                            if (reasonQ != null && newQ != capQ) {
+                                Telemetry.lastQAdjTs = qNow;
+                                if (game != null) game.qualityCap = newQ;
+                                if (demoGame != null) demoGame.qualityCap = newQ;
+                                try {
+                                    org.json.JSONObject qm = new org.json.JSONObject();
+                                    qm.put("reason", reasonQ);
+                                    qm.put("from", capQ);
+                                    qm.put("to", newQ);
+                                    qm.put("fps", fpsAvg);
+                                    qm.put("thermal", thermalQ);
+                                    qm.put("mem", usedQ);
+                                    Telemetry.event("quality", qm);
+                                } catch (Throwable ignored) {}
+                            }
                         }
                     }
                 }
@@ -4823,6 +4916,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.2")) return "«Репортёр»";
         if (v.startsWith("1.6.6.1")) return "\u00AB\u041E\u043D\u043B\u0430\u0439\u043D\u00BB";
         if (v.startsWith("1.6.6")) return "\u00AB\u0420\u0435\u043c\u043e\u043d\u0442\u00BB";
         if (v.startsWith("1.6.5")) return "\u00AB\u0420\u0430\u0446\u0438\u044F\u00BB";
@@ -4906,15 +5000,15 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     void showUpdateDialog(String ver, String notes, String url) {
-        LinearLayout body = dialogBody("\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435!", "\u0422\u0432\u043E\u044F \u0432\u0435\u0440\u0441\u0438\u044F: " + versionName() + "  ·  \u043D\u043E\u0432\u0430\u044F: " + ver);
+        LinearLayout body = dialogBody("\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435!", "\u0422\u0432\u043E\u044F \u0432\u0435\u0440\u0441\u0438\u044F: " + versionLabel() + "  ·  \u043D\u043E\u0432\u0430\u044F: " + ver);
         LinearLayout vrow = new LinearLayout(this);
         vrow.setOrientation(LinearLayout.HORIZONTAL);
         vrow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView oldv = tx("   " + versionName() + "   ", 12.5f, SUB, true);
+        TextView oldv = tx("   " + versionLabel() + "   ", 12.5f, SUB, true);
         oldv.setBackground(solidTex(0x2AFFFFFF, dp(999)));
         vrow.addView(oldv);
         vrow.addView(tx("   \u2192   ", 17f, GOLD, true));
-        TextView newv = tx("   " + ver + "   ", 13.5f, 0xFF1B1226, true);
+        TextView newv = tx("   V" + ver + "   ", 13.5f, 0xFF1B1226, true);
         newv.setBackground(solidTex(GOLD, dp(999)));
         vrow.addView(newv);
         LinearLayout.LayoutParams vrlp = new LinearLayout.LayoutParams(
@@ -4922,6 +5016,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         vrlp.topMargin = dp(12);
         body.addView(vrow, vrlp);
         String nw = whatIsNew(versionName(), ver);
+        if (nw.isEmpty()) nw = "• Мелкие улучшения и исправления";
         if (!nw.isEmpty()) {
             TextView nwh = tx("\u0427\u0422\u041E \u041D\u041E\u0412\u041E\u0413\u041E", 12, ACCENT, true);
             LinearLayout.LayoutParams nlpl = new LinearLayout.LayoutParams(
@@ -4942,21 +5037,24 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             ntlp.topMargin = dp(10);
             body.addView(nt, ntlp);
         }
-        TextView go = tx("  \u2B07 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435  ", 14, 0xFF1B1226, true);
+        LinearLayout hrow = new LinearLayout(this);
+        hrow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView go = tx("  ⬇ Установить обновление  ", 14, 0xFF1B1226, true);
         go.setGravity(Gravity.CENTER);
         go.setBackground(solidTex(GOLD, dp(16)));
         go.setPadding(dp(18), dp(12), dp(18), dp(12));
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         glp.topMargin = dp(18);
-        body.addView(go, glp);
-        TextView later = tx("\u041F\u043E\u0437\u0436\u0435", 12.5f, SUB, true);
+        hrow.addView(go, glp);
+        TextView later = tx("  Позже  ", 12.5f, SUB, true);
         later.setGravity(Gravity.CENTER);
-        later.setPadding(dp(14), dp(9), dp(14), dp(9));
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        llp.topMargin = dp(6);
-        body.addView(later, llp);
+        later.setBackground(solidTex(0x22FFFFFF, dp(16)));
+        later.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.42f);
+        llp.topMargin = dp(18);
+        llp.leftMargin = dp(8);
+        hrow.addView(later, llp);
+        body.addView(hrow);
         final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         later.setOnClickListener(v -> { audio.play("click"); d.dismiss(); });
