@@ -73,6 +73,7 @@ public class Game {
         public String name = "";
         public float x, z;
         public int wave, color;
+        public long id;
     }
     public volatile java.util.List<Ally> allies = new java.util.ArrayList<>();
     public float aimX = 0, aimZ = 0; // правый стик — прицел

@@ -21,6 +21,7 @@ public class Net {
     public static final String DB_JWT = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTYzMjU5MjcsImlkIjoiMDFhMjNkNWQtM2MwMS03NDc0LTg3M2YtNGFmY2JiNWNmMmY5Iiwia2lkIjoiTmc5d1JjUnVrd212NTdCR2tDY0NkWEhnRDhZRWtxOXlCckxUTGJfcmNiTSIsInJpZCI6IjQ0NjA2NWY3LTEwOWEtNGFjNy1hYWJiLWI3ZGYwYzc1NzA0MyJ9.LqSbGrHlWY-FdLt-94WrYsiQ4LLGdylfq-vVG1J16O2JdLYT5TBd_xjzPBVsR_QSpQT6Y5aCbTbqp1Sw1P3gBw";
 
     static long myId = 0;
+    public static volatile boolean iAmTester = false;
     static String myNick = "Игрок";
     static int myColor = 0;
     static SharedPreferences prefs;

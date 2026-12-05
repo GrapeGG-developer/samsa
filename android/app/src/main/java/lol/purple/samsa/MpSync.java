@@ -24,8 +24,9 @@ public class MpSync {
                             String[] p = s.substring(2).split("\\|");
                             if (p.length < 6) return;
                             long id = Long.parseLong(p[5]);
-                            if (id == Net.myId) return;
+                            if (Net.myId != 0 && id == Net.myId) return;
                             Game.Ally a = new Game.Ally();
+                            a.id = id;
                             a.name = p[0];
                             a.x = Float.parseFloat(p[1]);
                             a.z = Float.parseFloat(p[2]);
@@ -34,7 +35,7 @@ public class MpSync {
                             boolean found = false;
                             synchronized (seen) {
                                 for (Game.Ally t : seen) {
-                                    if (t.name.equals(a.name)) {
+                                    if (t.id == a.id && a.id != 0 || (a.id == 0 && t.name.equals(a.name))) {
                                         t.x = a.x; t.z = a.z; t.wave = a.wave;
                                         found = true;
                                         break;

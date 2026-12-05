@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
                                 long to = Long.parseLong(cc.optString("to_id", "0"));
                                 long from = Long.parseLong(cc.optString("from_id", "0"));
                                 long cid = Long.parseLong(cc.optString("id", "0"));
-                                if (prefs.channel().equals("stable") && state.equals("ringing") && to == Net.myId) {
+                                if (!betaAccess() && state.equals("ringing") && to == Net.myId) {
                                     CallManager.declineCall(cid);
                                     continue;
                                 }
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
                     });
                 } catch (Exception ignored) {}
             }).start();
-            overlay.postDelayed(this, 8000);
+            overlay.postDelayed(this, 4000);
         }
     };
 
@@ -585,7 +585,7 @@ public class MainActivity extends Activity {
             c.addView(fb, fblp);
         }
 
-        if (isGrapeAcct() || prefs.dev() || prefs.channel().equals("tester") || prefs.channel().equals("pilot")) {
+        if (betaAccess()) {
             TextView tchip = tx(" \u0422\u0415\u0421\u0422\u0415\u0420-\u0421\u0411\u041E\u0420\u041A\u0410 ", 10.5f, 0xFF1B1226, true);
             tchip.setBackground(solidTex(GOLD, dp(10)));
             tchip.setGravity(Gravity.CENTER);
@@ -682,7 +682,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mblp.leftMargin = dp(18); mblp.rightMargin = dp(18); mblp.topMargin = dp(4); mblp.bottomMargin = dp(6);
         scrMap.addView(modeBtn, mblp);
-        if (!prefs.channel().equals("stable")) {
+        if (betaAccess()) {
             TextView mpBtn = shopBtn(" \uD83D\uDC65 \u0421\u043E\u0432\u043C\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430 (\u0431\u0435\u0442\u0430) ", 0x33FFFFFF, TXT, v -> {
                 audio.play("click");
                 mpJoinDialog();
@@ -1580,7 +1580,7 @@ public class MainActivity extends Activity {
         }
 
         c.addView(sectionLabel("\uD83D\uDD04 ОБНОВЛЕНИЯ"));
-                if (isGrapeAcct() || prefs.dev() || prefs.channel().equals("tester") || prefs.channel().equals("pilot")) {
+                if (betaAccess()) {
             c.addView(sectionLabel("\uD83E\uDDEA \u0422\u0415\u0421\u0422\u0415\u0420\u0421\u041A\u0418\u0415 \u0418\u041D\u0421\u0422\u0420\u0423\u041C\u0415\u041D\u0422\u042B"));
             c.addView(toggleRow("FPS-\u0441\u0447\u0451\u0442\u0447\u0438\u043A", showFps, v -> showFps = v));
             c.addView(toggleRow(" \u0427\u0438\u0441\u0442\u044B\u0439 HUD (\u0434\u043B\u044F \u0432\u0438\u0434\u0435\u043E)", gameView != null && gameView.renderer.cleanHud3D, v -> {
@@ -1636,6 +1636,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     // ---------- магазин: оружие, скины оружия, донат ----------
 
     void refreshShop() {
+        refreshCoinsLabels();
         shopList.removeAllViews();
         boolean dev = prefs.dev();
         List<String> ownW = prefs.ownedWeapons();
@@ -2143,7 +2144,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hlp.leftMargin = dp(8);
         callRow.addView(hangB, hlp);
-        if (prefs.channel().equals("stable")) callRow.setVisibility(View.GONE);
+        if (!betaAccess()) callRow.setVisibility(View.GONE);
         scrChat.addView(callRow);
         chatList = new LinearLayout(this);
         chatList.setOrientation(LinearLayout.VERTICAL);
@@ -4289,6 +4290,11 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         return sb.toString().trim();
     }
 
+    boolean betaAccess() {
+        return isGrapeAcct() || Net.iAmTester || myRole >= 1 || prefs.dev()
+                || prefs.channel().equals("tester") || prefs.channel().equals("pilot");
+    }
+
     boolean isGrapeAcct() {
         return Net.myNick != null && Net.myNick.equalsIgnoreCase("Grape");
     }
@@ -4301,7 +4307,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             org.json.JSONArray testers = Net.listTesters();
             boolean tester = isGrapeAcct();
             for (int i = 0; i < testers.length(); i++) {
-                if (testers.getJSONObject(i).optString("user_id", "").equals(String.valueOf(Net.myId))) tester = true;
+                if (testers.getJSONObject(i).optString("user_id", "").equals(String.valueOf(Net.myId))) { tester = true; Net.iAmTester = true; }
             }
             for (int i = 0; i < rel.length(); i++) {
                 org.json.JSONObject r = rel.getJSONObject(i);
