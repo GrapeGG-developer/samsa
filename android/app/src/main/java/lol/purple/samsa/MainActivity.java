@@ -278,9 +278,11 @@ public class MainActivity extends Activity {
         applyFullscreen();
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         audio = new Audio(this);
+        if (game != null) game.audio = audio;
         audio.setVolumes(prefs.volSfx() / 100f, prefs.volMus() / 100f);
         audio.enabled = prefs.sound();
         game = new Game();
+        game.audio = audio;
         game.weapon = prefs.weapon();
         game.wskin = prefs.wskin();
         game.qualityCap = prefs.quality() == 1 ? 500 : 180;
@@ -398,6 +400,7 @@ public class MainActivity extends Activity {
 
         buildScreens();
         showMenu();
+        if (!prefs.eulaAccepted()) showEula();
         checkUpdates(true);
         if (!versionName().equals(prefs.lastSeenVer())) {
             try {
@@ -486,7 +489,7 @@ public class MainActivity extends Activity {
         target.setAlpha(0f);
         target.setTranslationY(dp(18));
         if (target == scrLevel) target.setRotationX(12f);
-        target.animate().alpha(1f).translationY(0f).rotationX(0f).setDuration(260).start();
+        target.animate().alpha(1f).translationY(0f).rotationX(0f).setDuration(161).start();
         // стаггер-анимация элементов меню и паузы
         try {
             if ((target == scrMenu || target == scrPause) && target.getChildCount() > 0) {
@@ -495,7 +498,7 @@ public class MainActivity extends Activity {
                     View ch = col.getChildAt(ci2);
                     ch.setAlpha(0f);
                     ch.setTranslationY(dp(22));
-                    ch.animate().alpha(1f).translationY(0f).setStartDelay(40 + ci2 * 55L).setDuration(280).start();
+                    ch.animate().alpha(1f).translationY(0f).setStartDelay(40 + ci2 * 55L).setDuration(173).start();
                 }
             }
         } catch (Exception ignored) {}
@@ -583,7 +586,7 @@ public class MainActivity extends Activity {
         LinearLayout verRow = new LinearLayout(this);
         verRow.setOrientation(LinearLayout.HORIZONTAL);
         verRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView vBig = tx(versionLabel() + "  \u00B7  " + codename() + "  \u00B7  " + channelLabel(), 13f, TXT, true);
+        TextView vBig = tx(versionLabel(), 13f, TXT, true);
         vBig.setShadowLayer(12, 0, 0, 0x66FFB347);
         verRow.addView(vBig);
         vBig.setOnClickListener(v -> onVersionTap());
@@ -591,7 +594,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vlp.bottomMargin = dp(2);
-        c.addView(verRow, 0, vlp);
+        c.addView(verRow, 2, vlp);
 
         TextView meta = tx("лучшая волна: " + prefs.bestWave(), 11.5f, SUB, false);
         meta.setGravity(Gravity.CENTER);
@@ -600,7 +603,15 @@ public class MainActivity extends Activity {
         mlp.bottomMargin = dp(8);
         c.addView(meta, mlp);
 
-        menuCoins = tx(coinText("@c  С-коины: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems()), 13.5f, GOLD, true);
+        TextView aiTip = tx(aiTipOfTheDay(), 11.5f, SUB, false);
+        aiTip.setGravity(Gravity.CENTER);
+        aiTip.setPadding(dp(12), dp(4), dp(12), dp(4));
+        LinearLayout.LayoutParams ailp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ailp.bottomMargin = dp(6);
+        c.addView(aiTip, ailp);
+
+        menuCoins = tx(coinText("@c  Самса: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems()), 13.5f, GOLD, true);
         menuCoins.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -692,7 +703,7 @@ public class MainActivity extends Activity {
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         c.addView(rowTop, rlp);
 
-        TextView playBtn = tx(iconIco("icon_play.png", "В Б О Й"), 19f, 0xFFFFFFFF, true);
+        TextView playBtn = tx(iconIco("icon_play.png", "В БОЙ"), 19f, 0xFFFFFFFF, true);
         playBtn.setGravity(Gravity.CENTER);
         GradientDrawable pgb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{0xFFFFB347, 0xFFFF8A3D});
@@ -714,7 +725,7 @@ public class MainActivity extends Activity {
         c.addView(playBtn, plp);
         try {
             android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofFloat(1f, 1.045f);
-            pulse.setDuration(900);
+            pulse.setDuration(558);
             pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
             pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
             pulse.addUpdateListener(a2 -> {
@@ -982,13 +993,13 @@ public class MainActivity extends Activity {
         if (logoTaps >= 7) {
             logoTaps = 0;
             audio.play("win");
-            logo.animate().rotationBy(720f).scaleX(1.4f).scaleY(1.4f).setDuration(750)
-                    .withEndAction(() -> logo.animate().rotation(0f).scaleX(1f).scaleY(1f).setDuration(300).start()).start();
+            logo.animate().rotationBy(720f).scaleX(1.4f).scaleY(1.4f).setDuration(465)
+                    .withEndAction(() -> logo.animate().rotation(0f).scaleX(1f).scaleY(1f).setDuration(186).start()).start();
             if (!prefs.egg("logo")) {
                 prefs.setEgg("logo");
                 prefs.setCoins(prefs.coins() + 100);
                 refreshCoinsLabels();
-                showBanner("\uD83C\uDF89 \u041F\u0410\u0421\u0425\u0410\u041B\u041A\u0410! \u0420\u0430\u0434\u0443\u0436\u043D\u0430\u044F \u0441\u0430\u043C\u0441\u0430 \u043F\u0440\u0438\u043D\u0435\u0441\u043B\u0430 +100 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432!");
+                showBanner("\uD83C\uDF89 \u041F\u0410\u0421\u0425\u0410\u041B\u041A\u0410! \u0420\u0430\u0434\u0443\u0436\u043D\u0430\u044F \u0441\u0430\u043C\u0441\u0430 \u043F\u0440\u0438\u043D\u0435\u0441\u043B\u0430 +100 Самса!");
             } else {
                 showBanner("\uD83C\uDF89 \u0420\u0430\u0434\u0443\u0436\u043D\u0430\u044F \u0441\u0430\u043C\u0441\u0430 \u0441\u043D\u043E\u0432\u0430 \u0442\u0430\u043D\u0446\u0443\u0435\u0442!");
             }
@@ -1017,7 +1028,7 @@ public class MainActivity extends Activity {
                 refreshShop();
                 refreshCoinsLabels();
                 audio.play("coin");
-                showBanner("\uD83C\uDF89 \u041F\u0430\u0441\u0445\u0430\u043B\u043A\u0430: +50 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432!");
+                showBanner("\uD83C\uDF89 \u041F\u0430\u0441\u0445\u0430\u043B\u043A\u0430: +50 Самса!");
             } else {
                 toast("\u0411\u0430\u043D\u043A \u043A\u0443\u043D\u0436\u0443\u0442\u0430 \u043F\u043E\u043C\u043D\u0438\u0442 \u0442\u0435\u0431\u044F!");
             }
@@ -1280,10 +1291,10 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             slp.bottomMargin = dp(10);
             lay.addView(sub, slp);
-            lay.addView(tx("\u0421-\u043A\u043E\u0438\u043D\u044B: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems() + "   ·   \u2605 \u043E\u043F\u044B\u0442: " + game.xp, 12.5f, ACCENT, true));
+            lay.addView(tx("Самса: " + prefs.coins() + "   ·   \u25C6 " + prefs.gems() + "   ·   \u2605 \u043E\u043F\u044B\u0442: " + game.xp, 12.5f, ACCENT, true));
 
             for (final String[] o : off) {
-                LinearLayout card = dialogCard(o[2], o[3], o[0].equals("xp") ? o[4] + " \u043E\u043F\u044B\u0442\u0430" : o[4] + " \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
+                LinearLayout card = dialogCard(o[2], o[3], o[0].equals("xp") ? o[4] + " \u043E\u043F\u044B\u0442\u0430" : o[4] + " Самса");
                 String ik = "star";
                 if (o[0].equals("weapon")) ik = "sword";
                 else if (o[0].equals("hp")) ik = "heart";
@@ -1405,7 +1416,7 @@ public class MainActivity extends Activity {
         balLp.bottomMargin = dp(10);
         TextView balIcon = tx(coinText("@c"), 18f, GOLD, true);
         shopTop.addView(balIcon);
-        shopCoins = tx("  Баланс: " + prefs.coins() + " С-коинов", 15.5f, GOLD, true);
+        shopCoins = tx("  Баланс: " + prefs.coins() + " Самса", 15.5f, GOLD, true);
         shopTop.addView(shopCoins, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView balTag = tx("\u2726 магазин", 11f, 0xFFB9A8D9, true);
         shopTop.addView(balTag);
@@ -1535,21 +1546,31 @@ public class MainActivity extends Activity {
         scrSettings.addView(sv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        c.addView(toggleRow("\u23F0 Звук", prefs.sound(), v -> {
+        c.addView(toggleRow(iconIco("icon_bell.png", "Звук"), prefs.sound(), v -> {
             prefs.setSound(v);
             audio.enabled = v;
         }));
-        c.addView(toggleRow("\u26A1 Вибрация", prefs.vibra(), v -> prefs.setVibra(v)));
-        c.addView(toggleRow("\u2728 Мощная графика", prefs.quality() == 1, v -> {
-            prefs.setQuality(v ? 1 : 0);
-            game.qualityCap = v ? 500 : 180;
+        c.addView(toggleRow(iconIco("icon_bolt.png", "Вибрация"), prefs.vibra(), v -> prefs.setVibra(v)));
+        c.addView(toggleRow(iconIco("icon_gear.png", "Музыка"), prefs.musicOn(), v -> {
+            prefs.setMusicOn(v);
+            if (!v) audio.music(""); else audio.music("menu");
         }));
-        c.addView(sectionLabel("📡 ДИАГНОСТИКА И ДАННЫЕ"));
-        c.addView(toggleRow("🎬 Запись экрана (оптимизация)", Telemetry.enabled(this), v -> {
-            Telemetry.setEnabled(this, v);
-            toast(v ? "Запись и скриншоты включены" : "Запись выключена");
+        c.addView(actionRow(iconIco("icon_joystick.png", "Чувствительность джойстика: " + prefs.joySens() + "%"), v -> {
+            audio.play("click");
+            Integer[] steps = {70, 85, 100, 115, 130};
+            int idx = java.util.Arrays.asList(steps).indexOf(prefs.joySens());
+            int nxt = steps[(idx + 1) % steps.length];
+            prefs.setJoySens(nxt);
+            JoystickView.sensMul = nxt / 100f;
+            rebuildSettings();
         }));
-        c.addView(actionRow("📊 Диагностика и отчёт", v -> {
+        c.addView(actionRow(iconIco("icon_shield.png", "Сложность: " + (prefs.diff() == 0 ? "Лёгкая" : prefs.diff() == 2 ? "Тяжёлая" : "Обычная")), v -> {
+            audio.play("click");
+            prefs.setDiff((prefs.diff() + 1) % 3);
+            rebuildSettings();
+        }));
+        c.addView(toggleRow(iconIco("icon_chart.png", "Показывать FPS"), showFps, v -> showFps = v));
+        c.addView(actionRow(iconIco("icon_chart.png", "Диагностика и отчёт"), v -> {
             audio.play("click");
             openDiagnostics();
         }));
@@ -1559,7 +1580,7 @@ public class MainActivity extends Activity {
         c.addView(volRow("Громкость музыки", prefs.volMus(), false));
 
         c.addView(sectionLabel("\uD83D\uDC64 ПРОФИЛЬ"));
-        c.addView(actionRow("\uD83D\uDC64 Мой профиль", v -> {
+        c.addView(actionRow(iconIco("icon_users.png", "Мой профиль"), v -> {
             audio.play("click");
             try {
                 openProfile(Net.myId, Net.myNick == null ? "Игрок" : Net.myNick, 3);
@@ -1657,7 +1678,7 @@ public class MainActivity extends Activity {
         // Админ-панель — ТОЛЬКО для аккаунта Grape
         if (myRole == 2 || (Net.myNick != null && Net.myNick.equalsIgnoreCase("Grape"))) {
             c.addView(sectionLabel("\uD83D\uDEE1 \u0410\u0414\u041C\u0418\u041D"));
-            c.addView(actionRow(" \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u044C", v -> {
+            c.addView(actionRow(iconIco("icon_shield.png", "Админ-панель"), v -> {
                 audio.play("level");
                 refreshAdmin();
                 showOnly(scrAdmin);
@@ -1667,30 +1688,30 @@ public class MainActivity extends Activity {
         c.addView(sectionLabel("\uD83D\uDD04 ОБНОВЛЕНИЯ"));
                 if (betaAccess()) {
             c.addView(sectionLabel("\uD83E\uDDEA \u0422\u0415\u0421\u0422\u0415\u0420\u0421\u041A\u0418\u0415 \u0418\u041D\u0421\u0422\u0420\u0423\u041C\u0415\u041D\u0422\u042B"));
-            c.addView(toggleRow("FPS-\u0441\u0447\u0451\u0442\u0447\u0438\u043A", showFps, v -> showFps = v));
-            c.addView(toggleRow(" \u0427\u0438\u0441\u0442\u044B\u0439 HUD (\u0434\u043B\u044F \u0432\u0438\u0434\u0435\u043E)", gameView != null && gameView.renderer.cleanHud3D, v -> {
+            c.addView(toggleRow(iconIco("icon_chart.png", "FPS-счётчик"), showFps, v -> showFps = v));
+            c.addView(toggleRow(iconIco("icon_wrench.png", "Чистый HUD (для видео)"), gameView != null && gameView.renderer.cleanHud3D, v -> {
                 if (gameView != null) gameView.renderer.cleanHud3D = v;
             }));
-            c.addView(actionRow("\uD83C\uDF81 +1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432 (\u0442\u0435\u0441\u0442)", v -> {
+            c.addView(actionRow(iconIco("icon_gift.png", "+1000 Самса (тест)"), v -> {
                 prefs.setCoins(prefs.coins() + 1000);
                 refreshCoinsLabels();
-                toast("+1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432 (\u0442\u0435\u0441\u0442)");
+                toast("+1000 Самса (\u0442\u0435\u0441\u0442)");
             }));
-            c.addView(actionRow("❤ Полное здоровье", v -> {
+            c.addView(actionRow(iconIco("icon_heart.png", "Полное здоровье"), v -> {
                 game.hp = game.hpMax;
                 toast("HP \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E");
             }));
-            c.addView(actionRow("⚡ Пропустить волну", v -> {
+            c.addView(actionRow(iconIco("icon_bolt.png", "Пропустить волну"), v -> {
                 game.samsas.clear();
                 game.spawned = game.waveQuota;
                 toast(" \u0412\u043E\u043B\u043D\u0430 \u0431\u0443\u0434\u0435\u0442 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u0430");
             }));
         }
-c.addView(actionRow("✨ Что нового в версии", v -> {
+c.addView(actionRow(iconIco("icon_star.png", "Что нового в версии"), v -> {
             audio.play("click");
             showWhatsNew();
         }));
-        c.addView(actionRow(" \u0424\u0438\u0434\u0431\u0435\u043A \u0440\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A\u0430\u043C", v -> {
+        c.addView(actionRow(iconIco("icon_mic.png", "Фидбек разработчикам"), v -> {
             audio.play("click");
             feedbackComposeDialog();
         }));
@@ -1701,8 +1722,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 recreate();
             }));
         }
-        c.addView(actionRow("\u2191 \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F", v -> checkUpdates(false)));
-        c.addView(actionRow("\u267B Сбросить прогресс", v -> {
+        c.addView(actionRow(iconIco("icon_flag.png", "Проверить обновления"), v -> checkUpdates(false)));
+        c.addView(actionRow(iconIco("icon_star.png", "Версия игры: " + versionFull()), v -> onVersionTap()));
+        c.addView(actionRow(iconIco("icon_trash.png", "Сбросить прогресс"), v -> {
             prefs.reset();
             game.weapon = "fork";
             game.wskin = "classic";
@@ -1729,7 +1751,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
         shopList.addView(sectionLabel("АУРЫ  ·  3D-цепочки с эффектами вокруг героя"));
         for (final String[] s : GLOWS) {
-            LinearLayout card = shopCardI("glow-" + s[0], s[1], s[2], dev || prefs.ownedGlows().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " С-коинов"));
+            LinearLayout card = shopCardI("glow-" + s[0], s[1], s[2], dev || prefs.ownedGlows().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " Самса"));
             boolean isOwned = dev || prefs.ownedGlows().contains(s[0]) || s[3].equals("0");
             if (prefs.glow().equals(s[0])) {
                 card.addView(shopBtn("Выбран", 0x33FFFFFF, SUB, null));
@@ -1760,7 +1782,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
         shopList.addView(sectionLabel("ЦВЕТА ИГРЫ  ·  джойстики и оттенок карты"));
         for (final String[] s : THEMES) {
-            LinearLayout card = shopCardI("theme-" + s[0], s[1], s[2], dev || prefs.ownedThemes().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " С-коинов"));
+            LinearLayout card = shopCardI("theme-" + s[0], s[1], s[2], dev || prefs.ownedThemes().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " Самса"));
             boolean isOwned = dev || prefs.ownedThemes().contains(s[0]) || s[3].equals("0");
             if (prefs.theme().equals(s[0])) {
                 card.addView(shopBtn("Выбран", 0x33FFFFFF, SUB, null));
@@ -1835,9 +1857,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
         shopList.addView(sectionLabel("ДОНАТ"));
         String[][] DONATE = {
-                {"Пакет 1000 С-коинов", "Быстрый старт", "99\u20BD"},
-                {"Пакет 5000 С-коинов", "Золотой запас", "299\u20BD"},
-                {"Пакет 15000 С-коинов", "Гора кунжута", "599\u20BD"},
+                {"Пакет 1000 Самса", "Быстрый старт", "99\u20BD"},
+                {"Пакет 5000 Самса", "Золотой запас", "299\u20BD"},
+                {"Пакет 15000 Самса", "Гора кунжута", "599\u20BD"},
         };
         for (final String[] d : DONATE) {
             LinearLayout card = shopCardI("coin", d[0], d[1], d[2]);
@@ -1977,8 +1999,18 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         addRow.addView(addB, abp);
         friendsList.addView(addRow);
         // === топ ===
-        TextView lbBtn = shopBtn("\uD83C\uDFC6  \u0422\u043E\u043F \u0438\u0433\u0440\u043E\u043A\u043E\u0432", GOLD, 0xFF1B1226, v -> openLeaderboard());
+        TextView lbBtn = shopBtn(iconIco("icon_crown.png", " Топ игроков"), GOLD, 0xFF1B1226, v -> openLeaderboard());
         friendsList.addView(lbBtn);
+        TextView inviteBtn = shopBtn(iconIco("icon_gift.png", " Позвать друзей"), ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            try {
+                android.content.Intent sh = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                sh.setType("text/plain");
+                sh.putExtra(android.content.Intent.EXTRA_TEXT, "Играем в Samsa Smash! Скачай: https://github.com/GrapeGG-developer/samsa/releases/download/files/Samsa-v1.6.6.6.0-release.apk");
+                startActivity(android.content.Intent.createChooser(sh, "Поделиться"));
+            } catch (Exception ignored) {}
+        });
+        friendsList.addView(inviteBtn);
         if (rows.length() == 0) {
             TextView empty = tx("Пока нет друзей — добавь по коду!", 13, SUB, false);
             empty.setGravity(Gravity.CENTER);
@@ -2009,7 +2041,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 st.setPadding(0, dp(3), 0, 0);
                 mid.addView(st);
                 card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                TextView chatB = shopBtn("  \u2709  ", ACCENT, 0xFF1B1226, v -> {
+                TextView chatB = shopBtn(iconIco("icon_mic.png", ""), ACCENT, 0xFF1B1226, v -> {
                     audio.play("click");
                     openChat(pid, nick0);
                 });
@@ -2017,7 +2049,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 cbp.rightMargin = dp(6);
                 card.addView(chatB, cbp);
-                TextView giftB = shopBtn("\uD83E\uDD1E", GREEN, 0xFF1B1226, v -> sendGift(pid, nick));
+                TextView giftB = shopBtn(iconIco("icon_gift.png", ""), GREEN, 0xFF1B1226, v -> sendGift(pid, nick));
                 LinearLayout.LayoutParams gbp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 gbp.rightMargin = dp(6);
@@ -2027,7 +2059,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                     openProfile(pid, nick, color);
                 });
                 card.addView(open);
-                TextView rm = shopBtn("  \u2715  ", 0x22FFFFFF, SUB, v -> {
+                TextView rm = shopBtn("✕", 0x22FFFFFF, SUB, v -> {
                     audio.play("click");
                     new Thread(() -> {
                         try { Net.removeFriend(pid); } catch (Exception ignored) {}
@@ -2060,6 +2092,38 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         profileNick = nick;
         profileColor = color;
         scrProfile.removeAllViews();
+        if (pid != Net.myId) {
+            LinearLayout irow = card();
+            irow.setOrientation(LinearLayout.HORIZONTAL);
+            irow.setGravity(Gravity.CENTER_VERTICAL);
+            irow.addView(tx("Взаимодействия:", 12.5f, SUB, false));
+            TextView likeB = shopBtn(iconIco("icon_heart.png", " Лайк"), 0x33FF6B9A, 0xFFFF6B9A, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try {
+                        Net.execute("CREATE TABLE IF NOT EXISTS likes (id INTEGER PRIMARY KEY, ts INTEGER, from_id INTEGER, to_id INTEGER, kind TEXT)");
+                        Net.execute("INSERT INTO likes (ts, from_id, to_id, kind) VALUES (" + System.currentTimeMillis() + ", " + Net.myId + ", " + pid + ", 'like')");
+                    } catch (Exception ignored) {}
+                }).start();
+                toast("Лайк отправлен!");
+            });
+            irow.addView(likeB, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView pokeB = shopBtn(iconIco("icon_bolt.png", " Тык"), 0x33FFB347, 0xFFFFB347, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try {
+                        Net.execute("CREATE TABLE IF NOT EXISTS likes (id INTEGER PRIMARY KEY, ts INTEGER, from_id INTEGER, to_id INTEGER, kind TEXT)");
+                        Net.execute("INSERT INTO likes (ts, from_id, to_id, kind) VALUES (" + System.currentTimeMillis() + ", " + Net.myId + ", " + pid + ", 'poke')");
+                    } catch (Exception ignored) {}
+                }).start();
+                toast("Тык отправлен!");
+            });
+            irow.addView(pokeB, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams irlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            irlp.bottomMargin = dp(8);
+            scrProfile.addView(irow, irlp);
+        }
         // === ВЫБОР АВАТАРКИ (только свой профиль) ===
         try {
             boolean ownProfile = (pid == Net.myId)
@@ -2500,7 +2564,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         }).start();
     }
 
-    // ---------- покупка С-коинов ----------
+    // ---------- покупка Самса ----------
 
     void grantCoins(final long uid, final int coins, final String note) {
         new Thread(() -> {
@@ -2639,11 +2703,11 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     void sendGift(final long pid, final String nick) {
         audio.play("click");
         if (pid == Net.myId) { toast("\u042D\u0442\u043E \u0442\u044B!"); return; }
-        if (prefs.coins() < 100) { audio.play("hurt"); toast("\u041D\u0443\u0436\u043D\u043E 100 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432 \u0434\u043B\u044F \u043F\u043E\u0434\u0430\u0440\u043A\u0430"); return; }
+        if (prefs.coins() < 100) { audio.play("hurt"); toast("\u041D\u0443\u0436\u043D\u043E 100 Самса \u0434\u043B\u044F \u043F\u043E\u0434\u0430\u0440\u043A\u0430"); return; }
         prefs.setCoins(prefs.coins() - 100);
         refreshCoinsLabels();
         audio.play("coin");
-        toast("\u041F\u043E\u0434\u0430\u0440\u043E\u043A \u0434\u043B\u044F " + nick + ": 100 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432!");
+        toast("\u041F\u043E\u0434\u0430\u0440\u043E\u043A \u0434\u043B\u044F " + nick + ": 100 Самса!");
         new Thread(() -> {
             try {
                 Net.execute("INSERT INTO gifts (from_id, to_id, kind, claimed) VALUES (?, ?, 'coins:100', 0)", Net.myId, pid);
@@ -2752,7 +2816,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                                 final int gcn = Integer.parseInt(kind.substring(6));
                                 prefs.setCoins(prefs.coins() + gcn);
                                 runOnUiThread(() -> {
-                                    toast("\u041F\u043E\u0434\u0430\u0440\u043E\u043A! +" + gcn + " \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
+                                    toast("\u041F\u043E\u0434\u0430\u0440\u043E\u043A! +" + gcn + " Самса");
                                     refreshCoinsLabels();
                                 });
                             } else {
@@ -2784,6 +2848,8 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     void startGame() {
+        game.diffMult = prefs.diff() == 0 ? 1.28f : prefs.diff() == 2 ? 0.76f : 1f;
+        JoystickView.sensMul = prefs.joySens() / 100f;
         startGame(game.mapId);
     }
 
@@ -2848,7 +2914,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             levelCards.addView(card);
             card.setAlpha(0f);
             card.setTranslationY(dp(22));
-            card.animate().alpha(1f).translationY(0f).setStartDelay((levelCards.getChildCount() - 1) * 80L).setDuration(260).start();
+            card.animate().alpha(1f).translationY(0f).setStartDelay((levelCards.getChildCount() - 1) * 80L).setDuration(161).start();
         }
         showOnly(scrLevel);
     }
@@ -2897,8 +2963,8 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         waveBanner.setAlpha(0f);
         waveBanner.setTranslationY(dp(18));
         waveBanner.setRotationX(85);
-        waveBanner.animate().alpha(1f).translationY(0f).rotationX(0f).setDuration(340).withEndAction(() ->
-                waveBanner.animate().alpha(0f).rotationX(-60f).setStartDelay(700).setDuration(320).start()).start();
+        waveBanner.animate().alpha(1f).translationY(0f).rotationX(0f).setDuration(210).withEndAction(() ->
+                waveBanner.animate().alpha(0f).rotationX(-60f).setStartDelay(700).setDuration(198).start()).start();
     }
 
     final Runnable hudTick = new Runnable() {
@@ -2928,18 +2994,18 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                     hudCoins.setText(cs2);
                     hudCoins.setScaleX(1.22f);
                     hudCoins.setScaleY(1.22f);
-                    hudCoins.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+                    hudCoins.animate().scaleX(1f).scaleY(1f).setDuration(111).start();
                 }
                 hudHp.setText(Math.round(game.hp) + "/" + Math.round(game.hpMax) + (showFps ? "  \u00B7  " + Math.round(fpsAvg) + " fps" : ""));
                 if (lastHpShown > 0 && game.hp < lastHpShown && damageVignette != null
                         && System.currentTimeMillis() - lastVigilAt > 420) {
                     lastVigilAt = System.currentTimeMillis();
                     damageVignette.setAlpha(0.6f);
-                    damageVignette.animate().alpha(0f).setDuration(380).start();
+                    damageVignette.animate().alpha(0f).setDuration(235).start();
                 }
                 if (game.hp < lastHpShown && lastHpShown > 0) {
                     hpFill.setAlpha(0.45f);
-                    hpFill.animate().alpha(1f).setDuration(170).start();
+                    hpFill.animate().alpha(1f).setDuration(105).start();
                 }
                 lastHpShown = game.hp;
                 float hpFrac = game.hpMax > 0 ? game.hp / game.hpMax : 0;
@@ -4219,7 +4285,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 mid.setOrientation(LinearLayout.VERTICAL);
                 mid.addView(tx(nick + (role.equals("admin") ? "  \u2605 админ" : role.equals("tester") ? "  \u2605 тестер" : ""), 14.5f, TXT, true));
                 TextView info = tx("версия: " + (o.optString("app_version", "—").isEmpty() ? "—" : o.optString("app_version", "—"))
-                        + "  ·  С-коины: " + o.optString("coins", "0")
+                        + "  ·  Самса: " + o.optString("coins", "0")
                         + "  ·  волны: " + o.optString("waves", "0"), 11.5f, SUB, false);
                 info.setPadding(0, dp(3), 0, 0);
                 mid.addView(info);
@@ -4245,7 +4311,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 final String nick = "Grape".equalsIgnoreCase(nick0) ? nick0 + "  \u2605 \u0420\u0430\u0437\u0440\u0430\u0431\u043E\u0442\u0447\u0438\u043A" : nick0;
             final boolean blk = o.optString("blocked", "0").equals("1");
             final boolean isTester = o.optString("role", "").equals("tester");
-            LinearLayout body = dialogBody(nick, "версия: " + o.optString("app_version", "—") + "  ·  С-коины: " + o.optString("coins", "0"));
+            LinearLayout body = dialogBody(nick, "версия: " + o.optString("app_version", "—") + "  ·  Самса: " + o.optString("coins", "0"));
             body.addView(menuBtn(blk ? "\u2714 Разблокировать" : "\u26D4 Заблокировать доступ", blk ? GREEN : 0x33FF6B7A, blk ? 0xFF1B1226 : TXT, v -> {
                 audio.play("click");
                 new Thread(() -> {
@@ -4261,12 +4327,12 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 audio.play("click");
                 renameDialog(pid, nick);
             }));
-            body.addView(menuBtn("\uD83D\uDCB0 \u0412\u044B\u0434\u0430\u0442\u044C 1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432", 0x22FFFFFF, TXT, v -> {
+            body.addView(menuBtn("\uD83D\uDCB0 \u0412\u044B\u0434\u0430\u0442\u044C 1000 Самса", 0x22FFFFFF, TXT, v -> {
                 audio.play("click");
                 new Thread(() -> {
                     try { Net.execute("UPDATE players SET coins = CAST(coins AS INTEGER) + 1000 WHERE id = ?", pid); } catch (Exception ignored) {}
                 }).start();
-                toast(nick + ": +1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432");
+                toast(nick + ": +1000 Самса");
             }));
             body.addView(menuBtn("\uD83D\uDCCA \u041E\u0431\u043D\u0443\u043B\u0438\u0442\u044C \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0443", 0x22FFFFFF, TXT, v -> {
                 audio.play("click");
@@ -4321,7 +4387,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     void setBalanceDialog(final long pid, String nick) {
-        LinearLayout body = dialogBody("Баланс · " + nick, "Сколько С-коинов выдать? (0 — обнулить)");
+        LinearLayout body = dialogBody("Баланс · " + nick, "Сколько Самса выдать? (0 — обнулить)");
         final EditText input = new EditText(this);
         input.setHint("например: 500");
         input.setHintTextColor(0x55FFFFFF);
@@ -4366,7 +4432,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             new Thread(() -> {
                 try { Net.execute("UPDATE players SET coins = ?, coins_lock = 1 WHERE id = ?", fv, pid); } catch (Exception ignored) {}
             }).start();
-            toast(nick + ": баланс = " + fv + " С-коинов");
+            toast(nick + ": баланс = " + fv + " Самса");
             d.dismiss();
         });
         showDlg(d);
@@ -4519,21 +4585,21 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     void refreshCoinsLabels() {
         int c = prefs.coins();
         if (menuCoins != null) {
-            CharSequence s = coinText("@c  С-коины: " + c);
+            CharSequence s = coinText("@c  Самса: " + c);
             if (!s.equals(menuCoins.getText().toString())) {
                 menuCoins.setText(s);
                 menuCoins.setScaleX(1.16f);
                 menuCoins.setScaleY(1.16f);
-                menuCoins.animate().scaleX(1f).scaleY(1f).setDuration(170).start();
+                menuCoins.animate().scaleX(1f).scaleY(1f).setDuration(105).start();
             }
         }
         if (shopCoins != null) {
-            String s = "\u25C6  Баланс: " + c + " С-коинов";
+            String s = "\u25C6  Баланс: " + c + " Самса";
             if (!s.equals(shopCoins.getText().toString())) {
                 shopCoins.setText(s);
                 shopCoins.setScaleX(1.12f);
                 shopCoins.setScaleY(1.12f);
-                shopCoins.animate().scaleX(1f).scaleY(1f).setDuration(170).start();
+                shopCoins.animate().scaleX(1f).scaleY(1f).setDuration(105).start();
             }
         }
     }
@@ -4554,6 +4620,14 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.6.0", "V1.6.6.6.0-Build 49 «Сочный»: версия под логотипом без -Build, полная версия в настройках"},
+            {"1.6.6.6.0", "Нормальные шкалы здоровья у врагов — статичные, без плашек"},
+            {"1.6.6.6.0", "Кнопки сочнее, иконки вместо эмодзи, анимации быстрее"},
+            {"1.6.6.6.0", "Настройки: музыка, чувствительность джойстика, сложность, FPS"},
+            {"1.6.6.6.0", "Пользовательское соглашение при первом запуске (автозапись)"},
+            {"1.6.6.6.0", "Диалоги с размытием фона в реальном времени"},
+            {"1.6.6.6.0", "SFX: спавн, килл, волна; +6 треков; валюта теперь Самса"},
+            {"1.6.6.6.0", "Лайки и тыки, «Позвать друзей», совет дня от AI, джойстики не залипают"},
             {"1.6.6.5.0", "V1.6.6.5.0-Build 48 «Уборка»: GrapeScript Center убран из игры по запросу"},
             {"1.6.6.5.0", "Чистый интерфейс: только игра"},
             {"1.6.6.4.0", "V1.6.6.4.0-Build 47 «Авто»: запись и оптимизация теперь полностью автоматические"},
@@ -4707,7 +4781,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             {"1.1.0.1", "Самса — настоящий румяный треугольный пирожок с кунжутом, цельный и без лишних частей"},
             {"1.1.0.0", "Персонаж — настоящая 3D-модель волшебника: колпак, плащ, пояс, цельная и не рассыпается"},
             {"1.1.0.0", "Самса переработана: плотный румяный пирожок с загнутыми уголками, без лишних частей"},
-            {"1.1.0.0", "Баланс С-коинов больше не дёргается и показан крупной плашкой в магазине"},
+            {"1.1.0.0", "Баланс Самса больше не дёргается и показан крупной плашкой в магазине"},
             {"1.1.0.0", "Новый живой glass-интерфейс: тёмные стеклянные панели, анимации фона и кнопок"},
             {"1.0.3.0", "Персонаж — волшебник: синий колпак, светящиеся глаза, плащ и пояс с пряжкой"},
             {"1.0.3.0", "Самса как настоящая: румяная, приплюснутая, с загнутыми уголками теста"},
@@ -4724,7 +4798,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             {"1.0.1.0", "Аватары без растяжения, больше иконок, без мигания UI"},
             {"1.0.0.0", "Красивая загрузка обновлений: прогресс, проценты и показ ошибок"},
             {"1.0.0.0", "Окно «Что нового» при обновлении"},
-            {"1.0.0.0", "Красивая версия 1.0.0.0 (Build ...) и С-коины в меню и магазине"},
+            {"1.0.0.0", "Красивая версия 1.0.0.0 (Build ...) и Самса в меню и магазине"},
             {"1.0.0.0", "Описания оружия: урон, скорострельность, взрывы"},
             {"1.0.0.0", "Ползунки громкости: музыка и SFX"},
             {"1.0.0.0", "Индикаторы соединения: GitHub ✓/✗ и Сеть ✓/✗"},
@@ -4829,7 +4903,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                             updatePill.setVisibility(View.VISIBLE);
                             updatePill.setAlpha(0.8f);
                             android.animation.ObjectAnimator pa = android.animation.ObjectAnimator.ofFloat(updatePill, "alpha", 0.8f, 1f);
-                            pa.setDuration(750);
+                            pa.setDuration(465);
                             pa.setRepeatCount(android.animation.ValueAnimator.INFINITE);
                             pa.setRepeatMode(android.animation.ValueAnimator.REVERSE);
                             pa.start();
@@ -4872,7 +4946,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                                 updatePill.setVisibility(View.VISIBLE);
                             updatePill.setAlpha(0.8f);
                             android.animation.ObjectAnimator pa = android.animation.ObjectAnimator.ofFloat(updatePill, "alpha", 0.8f, 1f);
-                            pa.setDuration(750);
+                            pa.setDuration(465);
                             pa.setRepeatCount(android.animation.ValueAnimator.INFINITE);
                             pa.setRepeatMode(android.animation.ValueAnimator.REVERSE);
                             pa.start();
@@ -4923,6 +4997,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.6")) return "«Сочный»";
         if (v.startsWith("1.6.6.5")) return "«Уборка»";
         if (v.startsWith("1.6.6.4")) return "«Авто»";
         if (v.startsWith("1.6.6.3")) return "«Центр»";
@@ -5354,6 +5429,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         });
         h.addView(back);
         TextView t = tx(title, 19, TXT, true);
+        t.setLetterSpacing(0.04f);
+        t.setTypeface(fontBold, android.graphics.Typeface.ITALIC);
+        t.setShadowLayer(8, 0, dp(1), 0x66000000);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.leftMargin = dp(14);
@@ -5463,12 +5541,115 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     AlertDialog lastDlg;
 
+    static final String[] AI_TIPS = {
+        "Совет: добивай самс сериями — за серию дают больше Самса.",
+        "Золотые самсы медленнее, но дают двойной счёт — не отпускай их.",
+        "Элитная волна каждый 5-й номер — запасись здоровьем заранее.",
+        "Держи дистанцию: ближний бой самс опаснее пуль.",
+        "Прокачка скорострельности сильнее всего влияет на счёт.",
+        "Монеты летят к тебе — не стой на месте, собирай на бегу.",
+        "Босса легче водить по кругу — у него медленный разворот.",
+        "Сложность Тяжёлая даёт больше счёта — попробуй рекорд.",
+        "Правый джойстик стреляет туда, куда тянешь — целись в голову.",
+        "Волна быстрее заканчивается, если не прятаться за стенами.",
+        "Игра улучшается каждую неделю — проверяй обновления.",
+        "Пауза сохраняет прогресс — можно вернуться к забегу позже.",
+        "Разные карты = разные тактики: на песке меньше укрытий.",
+        "Ложка бьёт быстрее на ближней дистанции — смело врывайся.",
+        "Собирай монеты до конца волны — после волны они сгорают.",
+        "Миниганн раскрывается с 8-й волны — береги патроны.",
+        "Запись боя помогает чинить баги — оставь её включённой.",
+        "Друзьям можно дарить подарки — это поднимает настроение.",
+        "Каждый день игра подкидывает новый совет.",
+        "Криты чаще выпадают по движущимся целям.",
+        "Сброс прогресса — шанс побить свой рекорд с нуля.",
+        "Лучший способ изучить игру — пройти 10 волн подряд.",
+        "Уровень растёт от волн — соревнуйся с друзьями.",
+        "Тяжёлый бой? Смени оружие в магазине.",
+        "Чем больше волн, тем больше Самса — простая экономика.",
+        "Включи вибрацию — тактильные удары делают бой сочнее.",
+        "Музыка для боя отдельная — настраивается в настройках.",
+        "Килл-серия без урона повышает множитель счёта.",
+        "Играй с друзьями по коду — вместе веселее вдвое.",
+        "Лайкай профили друзей — пусть знают, что ты их видишь.",
+    };
+
+    String aiTipOfTheDay() {
+        int d = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR);
+        return "🤖 " + AI_TIPS[Math.floorMod(d, AI_TIPS.length)];
+    }
+
+    void showEula() {
+        LinearLayout body = dialogBody("Пользовательское соглашение",
+                "Samsa Smash — игра про самс.\n\nИграя, ты соглашаешься: игра автоматически записывает обезличенную телеметрию, скриншоты и короткие фрагменты боя — это помогает чинить ошибки и улучшать игру.\n\nДанные не содержат личной информации и хранятся у разработчика. Покупки — по правилам магазина.\n\nНажимая кнопку ниже, ты принимаешь соглашение и разрешаешь автоматическую запись.");
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.R.style.Theme_Translucent_NoTitleBar);
+        b.setView(scrollWrap(body));
+        b.setCancelable(false);
+        final android.app.AlertDialog d = b.create();
+        LinearLayout ok = gradBtn("Принимаю и играю", 0xFFFFB347, 0xFFFF8A3D, 0xFF1B1226, v -> {
+            audio.play("click");
+            prefs.setEulaAccepted(true);
+            d.dismiss();
+        });
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        olp.topMargin = dp(14);
+        body.addView(ok, olp);
+        showDlg(d);
+    }
+
     void showDlg(android.app.Dialog d) {
         try {
             if (lastDlg != null && lastDlg.isShowing() && lastDlg != d) lastDlg.dismiss();
         } catch (Exception ignored) {}
         if (d instanceof AlertDialog) lastDlg = (AlertDialog) d;
         d.show();
+        blurify(d);
+    }
+
+    void rebuildSettings() {
+        scrSettings.removeAllViews();
+        buildSettings();
+    }
+
+    android.graphics.Bitmap blurSnap() {
+        try {
+            android.view.View dv = getWindow().getDecorView();
+            int w = dv.getWidth(), h = dv.getHeight();
+            if (w <= 0 || h <= 0) return null;
+            android.graphics.Bitmap sb = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(sb);
+            dv.draw(cv);
+            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(sb, Math.max(2, w / 14), Math.max(2, h / 14), true);
+            return android.graphics.Bitmap.createScaledBitmap(small, w, h, true);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    void blurify(final android.app.Dialog d) {
+        try {
+            final android.view.Window w = d.getWindow();
+            if (w == null) return;
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            w.setDimAmount(0f);
+            final android.os.Handler h = new android.os.Handler(getMainLooper());
+            final Runnable tick = new Runnable() {
+                @Override public void run() {
+                    if (!d.isShowing()) return;
+                    try {
+                        android.graphics.Bitmap b = blurSnap();
+                        if (b != null) {
+                            android.graphics.drawable.BitmapDrawable bd = new android.graphics.drawable.BitmapDrawable(getResources(), b);
+                            bd.setFilterBitmap(true);
+                            w.setBackgroundDrawable(bd);
+                        }
+                    } catch (Exception ignored) {}
+                    h.postDelayed(this, 240);
+                }
+            };
+            h.post(tick);
+        } catch (Exception ignored) {}
     }
 
     View scrollWrap(View content) {
@@ -5512,7 +5693,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         return body;
     }
 
-    LinearLayout toggleRow(String title, boolean on, final ToggleCb cb) {
+    LinearLayout toggleRow(CharSequence title, boolean on, final ToggleCb cb) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -5537,7 +5718,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     interface ToggleCb { void run(boolean v); }
 
-    LinearLayout actionRow(String title, View.OnClickListener clk) {
+    LinearLayout actionRow(CharSequence title, View.OnClickListener clk) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -5595,6 +5776,8 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         lp.topMargin = dp(4);
         lp.bottomMargin = dp(4);
         t.setLayoutParams(lp);
+                t.setLetterSpacing(0.03f);
+        t.setTypeface(fontBold, android.graphics.Typeface.ITALIC);
         return t;
     }
 
@@ -5710,9 +5893,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     static void pressFx(View v) {
         v.setOnTouchListener((view, ev) -> {
             if (ev.getAction() == MotionEvent.ACTION_DOWN)
-                view.animate().scaleX(.95f).scaleY(.95f).setDuration(90).start();
+                view.animate().scaleX(.95f).scaleY(.95f).setDuration(70).start();
             else if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL)
-                view.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+                view.animate().scaleX(1f).scaleY(1f).setDuration(93).start();
             return false;
         });
     }
@@ -5740,7 +5923,11 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     String versionLabel() {
-        return "V" + versionName() + "-Build " + buildNumber();
+        return "V" + versionName();
+    }
+
+    String versionFull() {
+        return "V" + versionName() + "-Build " + buildNumber() + " " + codename() + "  ·  " + channelLabel();
     }
 
     String versionName() {

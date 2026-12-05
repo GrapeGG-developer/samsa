@@ -34,7 +34,7 @@ public class Audio {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
         pool = new SoundPool.Builder().setMaxStreams(8).setAudioAttributes(aa).build();
-        String[] names = {"shoot", "shoot2", "shoot3", "shoot4", "hit", "boom", "coin", "hurt", "levelup", "levelup2", "levelup3", "levelup4", "upgrade", "click", "death"};
+        String[] names = {"shoot", "shoot2", "shoot3", "shoot4", "hit", "boom", "coin", "hurt", "levelup", "levelup2", "levelup3", "levelup4", "upgrade", "click", "death", "spawn", "kill", "wave"};
         for (String n : names) {
             try {
                 AssetFileDescriptor fd = ctx.getAssets().openFd("audio/" + n + ".wav");
@@ -76,12 +76,14 @@ public class Audio {
             U + "Inspired.mp3", U + "Babylon.mp3", U + "Decisions.mp3",
             U + "Ossuary%206%20-%20Air.mp3", U + "Impact%20Lento.mp3",
             U + "Take%20a%20Chance.mp3", U + "Cut%20and%20Run.mp3",
+            U + "Cipher.mp3", U + "Mistake%20the%20Getaway.mp3", U + "Bright%20Wish.mp3",
     };
     // бой — энергичное
     static final String[] RADIO_BATTLE = {
             U + "Voltaic.mp3", U + "Electrodoodle.mp3", U + "Killers.mp3",
             U + "Volatile%20Reaction.mp3", U + "Ready%20Aim%20Fire.mp3",
             U + "Hitman.mp3", U + "Disco%20con%20Tutti.mp3",
+            U + "EDM%20Detection%20Mode.mp3", U + "Digital%20Lemonade.mp3", U + "Blip%20Stream.mp3",
     };
     // победа — яркий короткий подъём
     static final String[] RADIO_WIN = { U + "Exhilarate.mp3" };

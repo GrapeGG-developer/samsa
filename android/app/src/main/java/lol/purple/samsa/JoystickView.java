@@ -17,6 +17,7 @@ public class JoystickView extends View {
     int lId = -1, rId = -1;
     boolean lAct = false, rAct = false;
     float smInX, smInZ, smAimX, smAimZ;
+    public static float sensMul = 1f; // чувствительность из настроек
     long lastTouch = 0;
 
     Paint pRing, pBase, pThumb, pGlow, pIcon;
@@ -52,7 +53,16 @@ public class JoystickView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (!active()) return false;
+        if (!active()) {
+            if (lId != -1 || rId != -1 || lAct || rAct) {
+                lId = rId = -1; lAct = rAct = false;
+                if (game != null) {
+                    game.inX = 0; game.inZ = 0; game.aimX = 0; game.aimZ = 0;
+                }
+                invalidate();
+            }
+            return false;
+        }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
@@ -138,6 +148,8 @@ public class JoystickView extends View {
             tAimX = (rtx - rcx) / max;
             tAimZ = (rty - rcy) / max;
         }
+        tInX *= sensMul; tInZ *= sensMul;
+        tAimX *= sensMul; tAimZ *= sensMul;
         // мягкий дедзон
         float dz = 0.12f;
         float mI = (float) Math.sqrt(tInX * tInX + tInZ * tInZ);

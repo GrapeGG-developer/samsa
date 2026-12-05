@@ -244,6 +244,22 @@ public class Prefs {
 
     public void setMerchantBought() { sp.edit().putBoolean("mbought", true).apply(); }
 
+    public boolean eulaAccepted() { return sp.getBoolean("eula", false); }
+
+    public void setEulaAccepted(boolean v) { sp.edit().putBoolean("eula", v).apply(); }
+
+    public boolean musicOn() { return sp.getBoolean("muson", true); }
+
+    public void setMusicOn(boolean v) { sp.edit().putBoolean("muson", v).apply(); }
+
+    public int joySens() { return sp.getInt("joysens", 100); }
+
+    public void setJoySens(int v) { sp.edit().putInt("joysens", v).apply(); }
+
+    public int diff() { return sp.getInt("diff", 1); }
+
+    public void setDiff(int v) { sp.edit().putInt("diff", v).apply(); }
+
     public void reset() { sp.edit().clear().apply(); }
 
     static String join(List<String> l) {

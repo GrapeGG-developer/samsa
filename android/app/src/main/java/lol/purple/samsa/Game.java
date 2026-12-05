@@ -78,6 +78,9 @@ public class Game {
     public volatile java.util.List<Ally> allies = new java.util.ArrayList<>();
     public float aimX = 0, aimZ = 0; // правый стик — прицел
     public Random rnd = new Random();
+    public volatile Audio audio;
+    public float diffMult = 1f; // сложность: <1 легче, >1 сложнее
+    void sfx(String n) { Audio a = audio; if (a != null) a.play(n); }
     public Listener listener;
     public int qualityCap = 420;
 
@@ -313,13 +316,15 @@ public class Game {
         // волны: убил всех врагов — волна пройдена; дальше перерыв с торговцем
         if (waveActive) {
             spawnT -= dt;
-            float interval = Math.max(0.18f, (1.0f - wave * 0.055f) * spawnMult);
+            float interval = Math.max(0.18f, (1.0f - wave * 0.055f) * spawnMult * diffMult);
             if (spawnT <= 0 && spawned < waveQuota) {
                 spawnT = interval;
                 int n = 1;
                 if (wave >= 3 && rnd.nextFloat() < 0.5f) n++;
                 if (wave >= 7) n++;
+                if (wave % 5 == 0) n++; // элитная волна — больше самс
                 for (int k = 0; k < n && spawned < waveQuota; k++) {
+                    sfx("spawn");
                     spawn();
                     spawned++;
                 }
@@ -336,6 +341,7 @@ public class Game {
             if (waveT > breakLen()) {
                 waveT = 0;
                 wave++;
+                sfx("wave");
                 setMap((wave - 1) % 7);
                 if (merchant != null && merchant.used) merchant = null;
                 waveQuota = gameMode == 1 ? (8 + wave * 3) : (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
@@ -413,6 +419,7 @@ public class Game {
                     if (dd2 < sm.rad + 1.5f) {
                         float dmgIn = Math.max(0f, (7 + wave * 0.75f) * (1 - armor));
                         hp -= dmgIn;
+                        if (dmgIn > 0) sfx("hurt");
                         shake = 0.55f;
                         burst((px + sm.x) / 2, 1.25f, (pz + sm.z) / 2, 7, 1f, 0.55f, 0.25f);
                         if (listener != null) {
@@ -431,7 +438,8 @@ public class Game {
                                     hp = hpMax;
                                 } else {
                                     hp = 0;
-                                    dead = true;
+                                    sfx("death");
+        dead = true;
                                     running = false;
                                     if (listener != null) listener.onDeath();
                                     return;
@@ -643,6 +651,7 @@ public class Game {
     }
 
     void killSamsa(int idx, Samsa sm) {
+        sfx("kill");
         samsas.remove(idx);
         kills++;
         burst(sm.x, 0.8f, sm.z, 20, 0.93f, 0.62f, 0.25f);

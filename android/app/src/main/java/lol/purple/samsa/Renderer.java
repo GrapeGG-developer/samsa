@@ -481,24 +481,31 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
         }
 
-        // шкала здоровья врага: толстая, стабильная, видна всегда, цвет = HP
+        // статичная шкала здоровья: фиксированный размер на экране, поверх всего, без плашек
         if (s.hp > 0 && !cleanHud3D) {
             float frac = Math.max(0f, Math.min(1f, s.hp / s.hpMax));
-            float topY = s.rad * 2.15f + 0.45f;
-            float barW = s.boss ? 2.8f : 1.6f;
-            float barH = s.boss ? 0.17f : 0.12f;
-            float barAng = (float) Math.atan2(ex - bx, ez - bz);
-            float ca = (float) Math.cos(barAng), sa = (float) Math.sin(barAng);
-            float[] bg = trs(bx, topY, bz, barAng, 1);
-            scale(bg, barW + 0.14f, barH + 0.08f, 0.28f);
-            drawMesh(vaoCube, cubeN, vp, bg, 0.05f, 0.04f, 0.08f, 0.9f, 0, 0, ex, ey, ez);
-            if (frac > 0.012f) {
-                float fdx = -barW * (1 - frac) / 2;
-                float[] fl = trs(bx + fdx * ca, topY + 0.015f, bz - fdx * sa, barAng, 1);
-                scale(fl, Math.max(0.05f, barW * frac), barH, 0.24f);
-                float hr = 0.32f + 0.98f * (1 - frac), hg = 0.26f + 0.88f * frac;
-                drawMesh(vaoCube, cubeN, vp, fl, hr, hg, 0.16f, 0.95f, 0, 0, ex, ey, ez);
+            float topY = s.rad * 2.3f + 0.55f;
+            float ddx = ex - bx, ddy = ey - topY, ddz = ez - bz;
+            float dist = (float) Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+            if (dist < 0.01f) dist = 0.01f;
+            float u = dist * 0.0040f;
+            float yaw = (float) Math.atan2(ddx, ddz);
+            float pitch = (float) Math.atan2(ddy, (float) Math.sqrt(ddx * ddx + ddz * ddz));
+            GLES30.glEnable(GLES30.GL_BLEND);
+            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
+            GLES30.glDepthMask(false);
+            float barW = (s.boss ? 5.4f : 3.3f) * u;
+            float barH = (s.boss ? 0.62f : 0.46f) * u;
+            drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, -pitch, yaw, barW, barH, 0.015f), 0.06f, 0.05f, 0.10f, 1.7f, 0, 0, ex, ey, ez);
+            if (frac > 0.01f) {
+                float fillW = barW * frac;
+                float shift = (fillW - barW) * 0.5f;
+                float rx = (float) Math.cos(yaw), rz = -(float) Math.sin(yaw);
+                float hr = 0.30f + 1.05f * (1 - frac), hg = 0.28f + 0.92f * frac;
+                drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY, bz + rz * shift, -pitch, yaw, fillW, barH * 0.62f, 0.015f), hr, hg, 0.16f, 1.9f, 0, 0, ex, ey, ez);
             }
+            GLES30.glDepthMask(true);
+            GLES30.glDisable(GLES30.GL_BLEND);
         }
 
     }
@@ -656,12 +663,12 @@ public class Renderer implements GLSurfaceView.Renderer {
 
         // ===== СТИКМЕН: простой, чистый, с красивым лицом =====
         float f2x = (float) Math.sin(ang), f2z = (float) Math.cos(ang);
-        float bob = Math.abs(walk) * 0.05f;
-        float sway = (float) Math.sin(game.bobPhase * 1.7f) * 0.05f * walkAmp;
+        float bob = Math.abs(walk) * 0.11f;
+        float sway = (float) Math.sin(game.bobPhase * 1.7f) * 0.09f * walkAmp;
         if (mageParts == null) mageParts = loadSam("mage");
         if (mageParts != null) {
             // готовая 3D-модель волшебника (KayKit Mage, CC0), цельная, не рассыпается
-            float[] m = compose(game.px, 0.14f + bob, game.pz, walk * 0.12f + sway, ang, 2.55f, 2.55f, 2.55f);
+            float[] m = compose(game.px, 0.42f + bob, game.pz, walk * 0.18f + sway, ang, 2.55f, 2.55f, 2.55f);
             drawParts(mageParts, vp, m, 1f, 1f, 1f, 0.05f, ex, ey, ez);
         } else {
             // запасной вид, если модель не загрузилась
