@@ -177,7 +177,7 @@ public class MainActivity extends Activity {
             dlp.leftMargin = dp(8);
             row.addView(dec, dlp);
             body.addView(row);
-            currentCallDlg = new AlertDialog.Builder(this).setView(body).create();
+            currentCallDlg = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
             currentCallDlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             currentCallDlg.show();
             audio.play("level");
@@ -1298,9 +1298,9 @@ public class MainActivity extends Activity {
             }
 
             lay.addView(shopBtn("\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u043B\u0430\u0432\u043A\u0443", 0x22FFFFFF, TXT, v -> closeMerchant()));
-            merchDialog = new AlertDialog.Builder(this).setView(lay).create();
+            merchDialog = new AlertDialog.Builder(this).setView(scrollWrap(lay)).create();
             merchDialog.setOnDismissListener(dialog -> closeMerchant());
-            merchDialog.show();
+            showDlg(merchDialog);
             if (merchDialog.getWindow() != null) {
                 merchDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             }
@@ -1423,9 +1423,9 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlp.topMargin = dp(10);
         body.addView(row, rlp);
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        d.show();
+        showDlg(d);
     }
 
     void feedbackComposeDialog() {
@@ -1460,9 +1460,9 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.topMargin = dp(10);
         body.addView(send, slp);
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        d.show();
+        showDlg(d);
     }
 
     void buildSettings() {
@@ -1830,9 +1830,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     void showBuyError() {
         LinearLayout body = dialogBody("Покупка недоступна", "Оплата временно недоступна. Попробуй позже — или поддержи игру через «Поддержать» ❤");
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        d.show();
+        showDlg(d);
         audio.play("hurt");
     }
 
@@ -2120,9 +2120,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             lp.topMargin = dp(8);
             body.addView(b, lp);
         }
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        d.show();
+        showDlg(d);
     }
 
     void joinMp(long pid, String nick) {
@@ -2487,9 +2487,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             if (dd[0] != null) dd[0].dismiss();
         }));
-        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0] = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dd[0].show();
+        showDlg(dd[0]);
     }
 
     void purchasesAdmin() {
@@ -2500,9 +2500,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         body.addView(list);
         final TextView loading = tx("\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044e\u2026", 12, SUB, false);
         list.addView(loading);
-        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0] = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dd[0].show();
+        showDlg(dd[0]);
         new Thread(() -> {
             try {
                 final org.json.JSONArray rows = Net.query("SELECT id, user_id, nick, pack, coins, amount, code, ts FROM purchases WHERE status = 'pending' ORDER BY id ASC LIMIT 30");
@@ -3145,13 +3145,13 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = dp(14);
         body.addView(close, clp);
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         close.setOnClickListener(v -> {
             audio.play("click");
             d.dismiss();
         });
-        d.show();
+        showDlg(d);
     }
 
     LinearLayout statBar(String label, float frac, int color) {
@@ -3356,9 +3356,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             if (dd[0] != null) dd[0].dismiss();
         }));
-        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0] = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dd[0].show();
+        showDlg(dd[0]);
     }
 
     void loadSlotDialog() {
@@ -3397,9 +3397,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             if (dd[0] != null) dd[0].dismiss();
         }));
-        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0] = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dd[0].show();
+        showDlg(dd[0]);
     }
     void renameDialog(final long pid, final String oldNick) {
         final EditText input = new EditText(this);
@@ -3426,9 +3426,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             if (dd[0] != null) dd[0].dismiss();
         }));
-        dd[0] = new AlertDialog.Builder(this).setView(wrap).create();
+        dd[0] = new AlertDialog.Builder(this).setView(scrollWrap(wrap)).create();
         dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dd[0].show();
+        showDlg(dd[0]);
     }
 
     void maybeDailyReward() {
@@ -3457,10 +3457,10 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 refreshCoinsLabels();
                 if (dd[0] != null) dd[0].dismiss();
             }));
-            AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+            AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
             d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             dd[0] = d;
-            d.show();
+            showDlg(d);
         } catch (Exception ignored) {}
     }
 
@@ -3500,13 +3500,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 });
             }
         }).start();
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        for (int i = 0; i < body.getChildCount(); i++) {
-            View ch = body.getChildAt(i);
-            if (ch instanceof LinearLayout) ch.setOnClickListener(v -> d.dismiss());
-        }
-        d.show();
+        showDlg(d);
     }
 
     void adminControlDialog() {
@@ -3532,10 +3528,10 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 }).start();
                 if (hd[0] != null) hd[0].dismiss();
             }));
-            AlertDialog d2 = new AlertDialog.Builder(this).setView(b2).create();
+            AlertDialog d2 = new AlertDialog.Builder(this).setView(scrollWrap(b2)).create();
             d2.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             hd[0] = d2;
-            d2.show();
+            showDlg(d2);
         }));
         body.addView(menuBtn(" \u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043C", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
@@ -3546,13 +3542,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         body.addView(menuBtn(" \u0421\u043F\u0430\u0432\u043D: \u0431\u044B\u0441\u0442\u0440\u0435\u0435 (x1.4)", 0x22FFFFFF, TXT, v -> setConfig("spawn_mult", "1.4")));
         body.addView(menuBtn(" \u0422\u0435\u0445\u0440\u0430\u0431\u043E\u0442\u044B: \u0432\u043A\u043B", 0x22FFFFFF, TXT, v -> setConfig("maintenance", "1")));
         body.addView(menuBtn(" \u0422\u0435\u0445\u0440\u0430\u0431\u043E\u0442\u044B: \u0432\u044B\u043A\u043B", 0x22FFFFFF, TXT, v -> setConfig("maintenance", "0")));
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        for (int i = 0; i < body.getChildCount(); i++) {
-            View ch = body.getChildAt(i);
-            if (ch instanceof LinearLayout) ch.setOnClickListener(v -> d.dismiss());
-        }
-        d.show();
+        showDlg(d);
     }
 
     void pushUpdateAll() {
@@ -3593,10 +3585,10 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 body.addView(menuBtn("\u041F\u043E\u043D\u044F\u0442\u043D\u043E", GOLD, 0xFF1B1226, v -> {
                     if (hd[0] != null) hd[0].dismiss();
                 }));
-                AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+                AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
                 d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
                 hd[0] = d;
-                d.show();
+                showDlg(d);
                 return;
             }
             LinearLayout card = card();
@@ -3687,7 +3679,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         body.addView(menuBtn("\u041E\u0442\u043C\u0435\u043D\u0430", 0x22FFFFFF, TXT, v -> {
             if (bd2[0] != null) bd2[0].dismiss();
         }));
-        AlertDialog.Builder ab2 = new AlertDialog.Builder(this).setView(body);
+        AlertDialog.Builder ab2 = new AlertDialog.Builder(this).setView(scrollWrap(body));
         AlertDialog d2 = ab2.create();
         d2.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         bd2[0] = d2;
@@ -3697,7 +3689,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ch.setOnClickListener(v -> d2.dismiss());
             }
         }
-        d2.show();
+        showDlg(d2);
     }
 
     void broadcastDialog() {
@@ -3726,9 +3718,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             if (dd[0] != null) dd[0].dismiss();
         }));
-        dd[0] = new AlertDialog.Builder(this).setView(wrap).create();
+        dd[0] = new AlertDialog.Builder(this).setView(scrollWrap(wrap)).create();
         dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dd[0].show();
+        showDlg(dd[0]);
     }
 
     String relChannelLabel(String ch) {
@@ -3759,14 +3751,14 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         clp.topMargin = dp(10);
         body.addView(create, clp);
         adminChannelsDialogRefresh(list);
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         TextView close = shopBtn(" \u0417\u0430\u043A\u0440\u044B\u0442\u044C ", 0x22FFFFFF, TXT, v -> d.dismiss());
         LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         xlp.topMargin = dp(10);
         body.addView(close, xlp);
-        d.show();
+        showDlg(d);
     }
 
     void adminChannelsDialogRefresh(final LinearLayout list) {
@@ -3803,31 +3795,36 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                             row.addView(nt);
                             String tgt = o.optString("target_id", "0").equals("0") ? "" : "  \u00B7  \u0446\u0435\u043B\u044C: " + o.optString("target_id");
                             row.addView(tx("id " + rid + "  \u00B7  " + o.optString("created_at", "—") + tgt, 10, SUB, false));
-                            LinearLayout bts = new LinearLayout(this);
-                            bts.setOrientation(LinearLayout.HORIZONTAL);
-                            bts.setPadding(0, dp(8), 0, 0);
+                            java.util.ArrayList<android.view.View> btns = new java.util.ArrayList<>();
                             if (ch.equals("pilot") && isGrapeAcct()) {
-                                bts.addView(shopBtn(" \u2192 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F ", GOLD, 0xFF1B1226, v -> promote(rid, "tester", list)));
-                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F ", GREEN, 0xFF1B1226, v -> promote(rid, "stable", list)));
-                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431. (\u043C\u043D\u0435) ", 0x33FFFFFF, TXT, v -> promoteTarget(rid, list)));
+                                btns.add(shopBtn(" \u2192 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043a\u0430\u044f ", GOLD, 0xFF1B1226, v -> promote(rid, "tester", list)));
+                                btns.add(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043b\u044c\u043d\u0430\u044f ", GREEN, 0xFF1B1226, v -> promote(rid, "stable", list)));
+                                btns.add(shopBtn(" \u2192 \u0421\u0442\u0430\u0431. (\u043c\u043d\u0435) ", 0x33FFFFFF, TXT, v -> promoteTarget(rid, list)));
                             } else if (ch.equals("tester")) {
-                                bts.addView(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043B\u044C\u043D\u0430\u044F ", GREEN, 0xFF1B1226, v -> promote(rid, "stable", list)));
+                                btns.add(shopBtn(" \u2192 \u0421\u0442\u0430\u0431\u0438\u043b\u044c\u043d\u0430\u044f ", GREEN, 0xFF1B1226, v -> promote(rid, "stable", list)));
                                 if (isGrapeAcct()) {
-                                    bts.addView(shopBtn(" \u2190 \u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C \u0432 \u043F\u0438\u043B\u043E\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
+                                    btns.add(shopBtn(" \u2190 \u041e\u0442\u043e\u0437\u0432\u0430\u0442\u044c \u0432 \u043f\u0438\u043b\u043e\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
                                 }
                             } else if (ch.equals("stable") && isGrapeAcct()) {
-                                bts.addView(shopBtn(" \u2190 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F ", 0x33FFC94A, 0xFFFFC94A, v -> promote(rid, "tester", list)));
-                                bts.addView(shopBtn(" \u2190 \u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C \u0432 \u043F\u0438\u043B\u043E\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
+                                btns.add(shopBtn(" \u2190 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043a\u0430\u044f ", 0x33FFC94A, 0xFFFFC94A, v -> promote(rid, "tester", list)));
+                                btns.add(shopBtn(" \u2190 \u041e\u0442\u043e\u0437\u0432\u0430\u0442\u044c \u0432 \u043f\u0438\u043b\u043e\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
                             }
                             if (isGrapeAcct()) {
                                 if (ch.equals("revoked")) {
-                                    bts.addView(shopBtn(" \u2190 \u0412 \u043F\u0438\u043B\u043E\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
-                                    bts.addView(shopBtn(" \uD83D\uDDD1 \u0423\u0434\u0430\u043B\u0438\u0442\u044C ", 0x33FF4D5E, 0xFFFF6B7A, v -> deleteRel(rid, list)));
+                                    btns.add(shopBtn(" \u2190 \u0412 \u043f\u0438\u043b\u043e\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
+                                    btns.add(shopBtn(" \uD83D\uDDD1 \u0423\u0434\u0430\u043b\u0438\u0442\u044c ", 0x33FF4D5E, 0xFFFF6B7A, v -> deleteRel(rid, list)));
                                 } else {
-                                    bts.addView(shopBtn(" \u2715 \u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C ", 0x33FF4D5E, 0xFFFF6B7A, v -> promote(rid, "revoked", list)));
+                                    btns.add(shopBtn(" \u2715 \u041e\u0442\u043e\u0437\u0432\u0430\u0442\u044c ", 0x33FF4D5E, 0xFFFF6B7A, v -> promote(rid, "revoked", list)));
                                 }
                             }
-                            if (bts.getChildCount() > 0) row.addView(bts);
+                            for (int bi = 0; bi < btns.size(); bi += 2) {
+                                LinearLayout brow = new LinearLayout(this);
+                                brow.setOrientation(LinearLayout.HORIZONTAL);
+                                brow.setPadding(0, dp(4), 0, 0);
+                                brow.addView(btns.get(bi), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                                if (bi + 1 < btns.size()) brow.addView(btns.get(bi + 1), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                                row.addView(brow);
+                            }
                             list.addView(row);
                         } catch (Exception ignored) {}
                     }
@@ -3910,14 +3907,14 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 runOnUiThread(() -> { list.removeAllViews(); list.addView(tx(" \u041D\u0435\u0442 \u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u044F", 12, 0xFFFF6B7A, false)); });
             }
         }).start();
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         TextView close = shopBtn(" \u0417\u0430\u043A\u0440\u044B\u0442\u044C ", 0x22FFFFFF, TXT, v -> d.dismiss());
         LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         xlp.topMargin = dp(10);
         body.addView(close, xlp);
-        d.show();
+        showDlg(d);
     }
 
     void adminTestersDialog() {
@@ -3952,14 +3949,14 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         arp.topMargin = dp(10);
         body.addView(addRow, arp);
         adminTestersDialogRefresh(list);
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         TextView close = shopBtn(" \u0417\u0430\u043A\u0440\u044B\u0442\u044C ", 0x22FFFFFF, TXT, v -> d.dismiss());
         LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         xlp.topMargin = dp(10);
         body.addView(close, xlp);
-        d.show();
+        showDlg(d);
     }
 
     void adminTestersDialogRefresh(final LinearLayout list) {
@@ -4056,13 +4053,18 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         LinearLayout.LayoutParams glp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         glp2.leftMargin = dp(18); glp2.rightMargin = dp(18); glp2.topMargin = dp(8);
-        scrAdmin.addView(glob, glp2);
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout adminWrap = new LinearLayout(this);
+        adminWrap.setOrientation(LinearLayout.VERTICAL);
+        adminWrap.addView(glob, glp2);
         adminList = new LinearLayout(this);
         adminList.setOrientation(LinearLayout.VERTICAL);
         adminList.setPadding(dp(18), dp(8), dp(18), dp(40));
-        sv.addView(adminList);
+        adminWrap.addView(adminList, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(adminWrap, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         scrAdmin.addView(sv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
@@ -4216,13 +4218,13 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 sendUpdateDialog(pid, nick);
             }));
             body.addView(menuBtn("Закрыть", 0x22FFFFFF, SUB, v -> audio.play("click")));
-            final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+            final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
             d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
             for (int i = 2; i < body.getChildCount(); i++) {
                 View ch = body.getChildAt(i);
                 if (ch instanceof LinearLayout) ch.setOnClickListener(v -> d.dismiss());
             }
-            d.show();
+            showDlg(d);
         } catch (Exception ignored) {}
     }
 
@@ -4262,7 +4264,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         okl.topMargin = dp(14);
         body.addView(ok, okl);
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         ok.setOnClickListener(v -> {
             audio.play("coin");
@@ -4275,7 +4277,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             toast(nick + ": баланс = " + fv + " С-коинов");
             d.dismiss();
         });
-        d.show();
+        showDlg(d);
     }
 
     void sendUpdateDialog(final long pid, String nick) {
@@ -4289,9 +4291,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             }).start();
             toast(nick + ": рассылка отменена");
         }));
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        d.show();
+        showDlg(d);
         new Thread(() -> {
             try {
                 final org.json.JSONArray vs = Net.listVersions();
@@ -4460,6 +4462,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.0.43", "\u0411\u043e\u043b\u044c\u0448\u0430\u044f \u0447\u0438\u043d\u043a\u0430 \u0438\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430: \u0432\u0441\u0451 \u043b\u0438\u0441\u0442\u0430\u0435\u0442\u0441\u044f, \u043a\u043d\u043e\u043f\u043a\u0438 \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u043f\u0440\u043e\u043f\u0430\u0434\u0430\u044e\u0442"},
+            {"1.6.6.0.43", "\u0410\u0434\u043c\u0438\u043d\u043a\u0430 \u0438 \u043a\u0430\u043d\u0430\u043b\u044b \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u0438\u0439 \u043f\u0440\u043e\u043a\u0440\u0443\u0447\u0438\u0432\u0430\u044e\u0442\u0441\u044f; \u043a\u043d\u043e\u043f\u043a\u0438 \u2014 \u0440\u044f\u0434\u0430\u043c\u0438 \u043f\u043e \u0434\u0432\u0435"},
+            {"1.6.6.0.43", "\u041e\u0434\u043d\u043e \u043e\u043a\u043d\u043e \u043d\u0430 \u044d\u043a\u0440\u0430\u043d\u0435 \u2014 \u0434\u0438\u0430\u043b\u043e\u0433\u0438 \u0431\u043e\u043b\u044c\u0448\u0435 \u043d\u0435 \u043d\u0430\u043a\u043b\u0430\u0434\u044b\u0432\u0430\u044e\u0442\u0441\u044f"},
             {"1.6.5.0.42", "\u0413\u043e\u043b\u043e\u0441\u043e\u0432\u044b\u0435 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u044f \u0432 \u0447\u0430\u0442\u0435, \u043f\u043e\u043a\u0443\u043f\u043a\u0430 \u0421-\u043a\u043e\u0438\u043d\u043e\u0432 \u0437\u0430 \u0440\u0443\u0431\u043b\u0438"},
             {"1.6.5.0.42", "\u0413\u043e\u043b\u043e\u0441\u043e\u0432\u044b\u0435: \u0437\u0430\u0436\u043c\u0438 \u043c\u0438\u043a\u0440\u043e\u0444\u043e\u043d \u0438 \u0433\u043e\u0432\u043e\u0440\u0438 \u2014 \u0434\u043e 30 \u0441\u0435\u043a\u0443\u043d\u0434"},
             {"1.6.5.0.42", "\u041f\u043e\u043a\u0443\u043f\u043a\u0430 \u0421-\u043a\u043e\u0438\u043d\u043e\u0432 \u0437\u0430 \u0440\u0443\u0431\u043b\u0438: 1000/5000/15000 \u0447\u0435\u0440\u0435\u0437 CloudTips"},
@@ -4803,6 +4808,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6")) return "\u00AB\u0420\u0435\u043c\u043e\u043d\u0442\u00BB";
         if (v.startsWith("1.6.5")) return "\u00AB\u0420\u0430\u0446\u0438\u044F\u00BB";
         if (v.startsWith("1.6")) return "\u00AB\u0412\u044B\u0436\u0438\u0432\u0430\u043D\u0438\u0435\u00BB";
         if (v.startsWith("1.5")) return "\u00AB\u0414\u0440\u0443\u0436\u0431\u0430\u00BB";
@@ -4874,13 +4880,13 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         okl.topMargin = dp(16);
         body.addView(ok, okl);
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         ok.setOnClickListener(v -> {
             audio.play("click");
             d.dismiss();
         });
-        d.show();
+        showDlg(d);
         prefs.setLastSeenVer(versionName());
     }
 
@@ -4936,7 +4942,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         llp.topMargin = dp(6);
         body.addView(later, llp);
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         later.setOnClickListener(v -> { audio.play("click"); d.dismiss(); });
         go.setOnClickListener(v -> {
@@ -4944,7 +4950,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             d.dismiss();
             downloadAndInstall(url, ver);
         });
-        d.show();
+        showDlg(d);
     }
 
     void showUpToDate() {
@@ -4981,13 +4987,13 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         okl.topMargin = dp(16);
         body.addView(ok, okl);
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         ok.setOnClickListener(v -> {
             audio.play("click");
             d.dismiss();
         });
-        d.show();
+        showDlg(d);
     }
 
     void showUpdateError(String msg) {
@@ -5015,14 +5021,14 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         retry.setPadding(dp(18), dp(10), dp(18), dp(10));
         row.addView(retry);
         body.addView(row);
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         close.setOnClickListener(v -> d.dismiss());
         retry.setOnClickListener(v -> {
             d.dismiss();
             checkUpdates(false);
         });
-        d.show();
+        showDlg(d);
     }
 
     void downloadAndInstall(final String url, final String ver) {
@@ -5056,14 +5062,14 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = dp(14);
         body.addView(cancel, clp);
-        final AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         d.setCancelable(false);
         cancel.setOnClickListener(v -> {
             cancelled[0] = true;
             d.dismiss();
         });
-        d.show();
+        showDlg(d);
         new Thread(() -> {
             try {
                 File dir = new File(getExternalFilesDir(null), "updates");
@@ -5201,14 +5207,14 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         retry.setPadding(dp(18), dp(10), dp(18), dp(10));
         row.addView(retry);
         body.addView(row);
-        AlertDialog d = new AlertDialog.Builder(this).setView(body).create();
+        AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         close.setOnClickListener(v -> d.dismiss());
         retry.setOnClickListener(v -> {
             d.dismiss();
             downloadAndInstall(url, ver);
         });
-        d.show();
+        showDlg(d);
     }
 
     // ---------- UI-хелперы (Air-стиль, Glyde Sans) ----------
@@ -5330,6 +5336,24 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         lp.bottomMargin = dp(10);
         l.setLayoutParams(lp);
         return l;
+    }
+
+    AlertDialog lastDlg;
+
+    void showDlg(android.app.Dialog d) {
+        try {
+            if (lastDlg != null && lastDlg.isShowing() && lastDlg != d) lastDlg.dismiss();
+        } catch (Exception ignored) {}
+        if (d instanceof AlertDialog) lastDlg = (AlertDialog) d;
+        d.show();
+    }
+
+    View scrollWrap(View content) {
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(content, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return sv;
     }
 
     LinearLayout dialogBody(String title, String msg) {

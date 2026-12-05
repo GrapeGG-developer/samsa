@@ -141,12 +141,12 @@ try:
 except Exception as e:
     check("testers.listExists (err: %s)" % e, False)
 
-# ---------- 5. релиз build 37 виден в pilot ----------
+# ---------- 5. релиз build 37 существует (канал может меняться админом) ----------
 try:
     rows = turso("SELECT channel, build FROM releases WHERE build = 37 ORDER BY id DESC LIMIT 1")
-    check("release37.pilot", len(rows) == 1 and rows[0][0] == "pilot")
+    check("release37.exists", len(rows) == 1 and rows[0][0] in ("pilot", "tester", "stable", "revoked"))
 except Exception as e:
-    check("release37.pilot (err: %s)" % e, False)
+    check("release37.exists (err: %s)" % e, False)
 
 # ---------- 6. голосовые сообщения: схема + большой roundtrip ----------
 try:
