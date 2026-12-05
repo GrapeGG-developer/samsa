@@ -148,5 +148,42 @@ try:
 except Exception as e:
     check("release37.pilot (err: %s)" % e, False)
 
+# ---------- 6. голосовые сообщения: схема + большой roundtrip ----------
+try:
+    turso("SELECT id FROM voice_msgs LIMIT 1")
+    check("voice.schema", True)
+except Exception as e:
+    check("voice.schema (err: %s)" % e, False)
+
+try:
+    audio64 = "A" * 640000
+    turso("INSERT INTO voice_msgs (from_id, to_id, audio, dur, ts, read_at) VALUES (999999, 999998, '%s', 30.0, %d, 0)" % (audio64, int(time.time() * 1000)))
+    rows = turso("SELECT length(audio), dur FROM voice_msgs WHERE from_id = 999999")
+    ok = len(rows) == 1 and int(rows[0][0]) == 640000 and float(rows[0][1]) == 30.0
+    check("voice.bigRoundtrip", ok)
+    turso("DELETE FROM voice_msgs WHERE from_id = 999999")
+    rows = turso("SELECT id FROM voice_msgs WHERE from_id = 999999")
+    check("voice.cleanup", len(rows) == 0)
+except Exception as e:
+    check("voice.roundtrip (err: %s)" % e, False)
+
+# ---------- 7. покупка С-коинов: заявка -> выдача ----------
+try:
+    turso("SELECT id FROM purchases LIMIT 1")
+    check("purchases.schema", True)
+except Exception as e:
+    check("purchases.schema (err: %s)" % e, False)
+
+try:
+    turso("INSERT INTO purchases (user_id, nick, pack, coins, amount, code, status, ts) VALUES (999999, 'Тест', 'Пакет 1000', 1000, 99, 'SC-TEST', 'pending', %d)" % int(time.time() * 1000))
+    rows = turso("SELECT status, coins, amount FROM purchases WHERE code = 'SC-TEST'")
+    ok = len(rows) == 1 and rows[0][0] == "pending" and int(rows[0][1]) == 1000 and int(rows[0][2]) == 99
+    turso("UPDATE purchases SET status = 'done' WHERE code = 'SC-TEST'")
+    rows2 = turso("SELECT status FROM purchases WHERE code = 'SC-TEST'")
+    check("purchases.flow", ok and rows2[0][0] == "done")
+    turso("DELETE FROM purchases WHERE code = 'SC-TEST'")
+except Exception as e:
+    check("purchases.flow (err: %s)" % e, False)
+
 print("==== SERVER %d/%d OK" % (OK, OK + FAIL))
 sys.exit(1 if FAIL else 0)

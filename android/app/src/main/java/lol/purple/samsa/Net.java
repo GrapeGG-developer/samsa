@@ -288,7 +288,8 @@ public class Net {
     }
 
     public static void pushClientState(int coins, String version) throws Exception {
-        execute("UPDATE players SET coins = ?, app_version = ? WHERE id = ?", coins, version, myId);
+        execute("UPDATE players SET app_version = ? WHERE id = ?", version, myId);
+        execute("UPDATE players SET coins = ? WHERE id = ? AND (coins_lock = 0 OR coins_lock IS NULL)", coins, myId);
     }
 
     public static void pushStats(int level, long playtime, int waves, int kills) throws Exception {
@@ -410,12 +411,22 @@ public class Net {
 
     // ===== Чат: непрочитанные + отметки прочтения =====
     public static org.json.JSONArray unreadSummary() throws Exception {
-        return query("SELECT m.from_id AS from_id, p.nickname AS nickname, COUNT(*) AS n FROM messages m LEFT JOIN players p ON p.id = m.from_id WHERE m.to_id = ? AND (m.read_at = 0 OR m.read_at IS NULL) GROUP BY m.from_id", myId);
+        return query("SELECT from_id, nickname, SUM(n) AS n FROM (SELECT m.from_id AS from_id, p.nickname AS nickname, COUNT(*) AS n FROM messages m LEFT JOIN players p ON p.id = m.from_id WHERE m.to_id = ? AND (m.read_at = 0 OR m.read_at IS NULL) GROUP BY m.from_id UNION ALL SELECT v.from_id AS from_id, p.nickname AS nickname, COUNT(*) AS n FROM voice_msgs v LEFT JOIN players p ON p.id = v.from_id WHERE v.to_id = ? AND (v.read_at = 0 OR v.read_at IS NULL) GROUP BY v.from_id) GROUP BY from_id", myId, myId);
     }
 
     public static void markRead(long fromId) throws Exception {
         execute("UPDATE messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND (read_at = 0 OR read_at IS NULL)",
                 System.currentTimeMillis(), fromId, myId);
+    }
+
+    public static void markReadVoice(long fromId) throws Exception {
+        execute("UPDATE voice_msgs SET read_at = ? WHERE from_id = ? AND to_id = ? AND (read_at = 0 OR read_at IS NULL)",
+                System.currentTimeMillis(), fromId, myId);
+    }
+
+    public static org.json.JSONArray listVoiceAll(long partner) throws Exception {
+        return query("SELECT id, from_id, audio, dur, ts, read_at FROM voice_msgs WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY id ASC LIMIT 100",
+                myId, partner, partner, myId);
     }
 
     public static org.json.JSONArray listMessages(long partner, long afterId) throws Exception {

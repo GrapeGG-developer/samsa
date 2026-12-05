@@ -28,6 +28,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -62,6 +63,24 @@ public class MainActivity extends Activity {
     int profileColor = 0;
     int mpTick = 0;
     Runnable chatPoll;
+    volatile boolean voiceRec = false;
+    volatile boolean voiceCancel = false;
+    Thread voiceRecThread;
+    ByteArrayOutputStream voiceRecBuf;
+    long voiceRecStart;
+    TextView voiceRecPill;
+    android.media.AudioRecord voiceRecDevice;
+    static android.media.AudioTrack voicePlayTrack;
+    final Runnable voicePillTick = new Runnable() {
+        @Override public void run() {
+            if (!voiceRec || voiceRecPill == null) return;
+            long sec = (System.currentTimeMillis() - voiceRecStart) / 1000;
+            voiceRecPill.setText((voiceCancel ? "\u21A9 \u041e\u0442\u043c\u0435\u043d\u044f\u044e \u00b7 " : "\uD83D\uDD34 \u0417\u0430\u043f\u0438\u0441\u044c ")
+                    + (sec / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", sec % 60)
+                    + (voiceCancel ? " \u2014 \u0432\u0435\u0440\u043d\u0438 \u0432\u043f\u0440\u0430\u0432\u043e" : " \u2014 \u043e\u0442\u043f\u0443\u0441\u0442\u0438, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c"));
+            overlay.postDelayed(this, 500);
+        }
+    };
     LinearLayout scrAdmin, adminList, scrBlock, scrPause;
     volatile int myRole = 0;
     volatile boolean adminBuffs = true;
@@ -1756,7 +1775,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         };
         for (final String[] d : DONATE) {
             LinearLayout card = shopCardI("coin", d[0], d[1], d[2]);
-            card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> showBuyError()));
+            card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> buyCoinsDialog(d[0], d[0].contains("15000") ? 15000 : d[0].contains("5000") ? 5000 : 1000, d[0].contains("15000") ? 599 : d[0].contains("5000") ? 299 : 99)));
         }
 
         TextView note = tx("Монеты зарабатываются в бою. поддержать игру можно через кнопку «Поддержать» ❤", 11.5f, SUB, false);
@@ -2160,6 +2179,29 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
         inputRow.setGravity(Gravity.CENTER_VERTICAL);
         inputRow.setPadding(dp(14), dp(8), dp(14), dp(14));
+        final TextView mic = tx(" \uD83C\uDFA4 ", 16, TXT, true);
+        mic.setGravity(Gravity.CENTER);
+        mic.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(50), dp(50));
+        mlp.rightMargin = dp(8);
+        inputRow.addView(mic, mlp);
+        mic.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View v, MotionEvent ev) {
+                if (ev.getAction() == MotionEvent.ACTION_DOWN) {
+                    startVoiceRec();
+                    return true;
+                }
+                if (ev.getAction() == MotionEvent.ACTION_MOVE) {
+                    if (voiceRec) voiceCancel = ev.getX() < -dp(60);
+                    return true;
+                }
+                if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL) {
+                    stopVoiceRec(ev.getAction() == MotionEvent.ACTION_CANCEL);
+                    return true;
+                }
+                return false;
+            }
+        });
         chatInput = new EditText(this);
         chatInput.setHint("сообщение\u2026");
         chatInput.setHintTextColor(0x55FFFFFF);
@@ -2212,14 +2254,31 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
         new Thread(() -> {
             try {
                 Net.markRead(partner);
+                try { Net.markReadVoice(partner); } catch (Exception ignored) {}
                 final org.json.JSONArray rows = Net.listMessagesAll(partner);
+                final org.json.JSONArray vrows = Net.listVoiceAll(partner);
+                final java.util.ArrayList<org.json.JSONObject> items = new java.util.ArrayList<>();
+                for (int vi = 0; vi < rows.length(); vi++) {
+                    try { org.json.JSONObject o = rows.getJSONObject(vi); o.put("kind", "text"); items.add(o); } catch (Exception ignored) {}
+                }
+                for (int vi = 0; vi < vrows.length(); vi++) {
+                    try { org.json.JSONObject o = vrows.getJSONObject(vi); o.put("kind", "voice"); items.add(o); } catch (Exception ignored) {}
+                }
+                java.util.Collections.sort(items, new java.util.Comparator<org.json.JSONObject>() {
+                    @Override public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                        long ta = 0, tb = 0;
+                        try { ta = Long.parseLong(a.optString("ts", "0")); } catch (Exception ignored) {}
+                        try { tb = Long.parseLong(b.optString("ts", "0")); } catch (Exception ignored) {}
+                        return Long.compare(ta, tb);
+                    }
+                });
                 runOnUiThread(() -> {
                     if (chatList == null || chatPartnerId != partner) return;
                     chatList.removeAllViews();
                     java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT);
-                    for (int i = 0; i < rows.length(); i++) {
+                    for (int i = 0; i < items.size(); i++) {
                         try {
-                            org.json.JSONObject o = rows.getJSONObject(i);
+                            org.json.JSONObject o = items.get(i);
                             boolean mine = o.optString("from_id", "").equals(String.valueOf(Net.myId));
                             LinearLayout cell = new LinearLayout(this);
                             cell.setOrientation(LinearLayout.VERTICAL);
@@ -2227,7 +2286,19 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                             clp.topMargin = dp(5);
                             clp.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;
-                            TextView bubble = tx(o.optString("text", ""), 13.5f, mine ? 0xFF1B1226 : TXT, false);
+                            final TextView bubble;
+                            if (o.optString("kind", "text").equals("voice")) {
+                                final double vdur = o.optDouble("dur", 0);
+                                String vmm = ((int) vdur / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", (int) vdur % 60);
+                                bubble = tx(" \u25B6  \u0413\u043e\u043b\u043e\u0441\u043e\u0432\u043e\u0435 \u00b7 " + vmm, 13.5f, mine ? 0xFF1B1226 : TXT, true);
+                                final String audioB64 = o.optString("audio", "");
+                                bubble.setOnClickListener(v -> {
+                                    audio.play("click");
+                                    playVoice(audioB64, bubble);
+                                });
+                            } else {
+                                bubble = tx(o.optString("text", ""), 13.5f, mine ? 0xFF1B1226 : TXT, false);
+                            }
                             bubble.setBackground(pillTex(mine ? ACCENT : 0x22FFFFFF, dp(16)));
                             bubble.setPadding(dp(14), dp(9), dp(14), dp(9));
                             cell.addView(bubble);
@@ -2245,6 +2316,255 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                     try { ScrollView sv = (ScrollView) (chatList.getParent()); if (sv != null) sv.post(() -> sv.fullScroll(View.FOCUS_DOWN)); } catch (Exception ignored) {}
                 });
             } catch (Exception ignored) {}
+        }).start();
+    }
+
+    // ---------- голосовые сообщения ----------
+
+    void startVoiceRec() {
+        if (voiceRec) return;
+        if (CallManager.active) { toast("\u0412\u043e \u0432\u0440\u0435\u043c\u044f \u0437\u0432\u043e\u043d\u043a\u0430 \u0433\u043e\u043b\u043e\u0441\u043e\u0432\u044b\u0435 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b"); return; }
+        try {
+            int min = android.media.AudioRecord.getMinBufferSize(8000,
+                    android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+            voiceRecDevice = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.MIC, 8000,
+                    android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT,
+                    Math.max(min, 8192));
+            voiceRecBuf = new ByteArrayOutputStream();
+            voiceRecStart = System.currentTimeMillis();
+            voiceRec = true;
+            voiceCancel = false;
+            audio.play("click");
+            voiceRecDevice.startRecording();
+            showVoicePill();
+            voiceRecThread = new Thread(() -> {
+                byte[] b = new byte[4000];
+                while (voiceRec) {
+                    try {
+                        int n = voiceRecDevice.read(b, 0, b.length);
+                        if (n > 0) voiceRecBuf.write(b, 0, n);
+                        if (System.currentTimeMillis() - voiceRecStart > 30000) {
+                            runOnUiThread(() -> stopVoiceRec(false));
+                            break;
+                        }
+                    } catch (Exception e) { break; }
+                }
+            });
+            voiceRecThread.start();
+        } catch (Exception e) {
+            voiceRec = false;
+            toast("\u041c\u0438\u043a\u0440\u043e\u0444\u043e\u043d \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u0435\u043d");
+        }
+    }
+
+    void stopVoiceRec(boolean cancelled) {
+        if (!voiceRec) return;
+        voiceRec = false;
+        try { voiceRecDevice.stop(); voiceRecDevice.release(); } catch (Exception ignored) {}
+        hideVoicePill();
+        final boolean drop = cancelled || voiceCancel;
+        voiceCancel = false;
+        final byte[] pcm = voiceRecBuf == null ? null : voiceRecBuf.toByteArray();
+        final long durMs = System.currentTimeMillis() - voiceRecStart;
+        if (drop) { toast("\u0417\u0430\u043f\u0438\u0441\u044c \u043e\u0442\u043c\u0435\u043d\u0435\u043d\u0430"); return; }
+        if (pcm == null || durMs < 600) { audio.play("hurt"); toast("\u0421\u043b\u0438\u0448\u043a\u043e\u043c \u043a\u043e\u0440\u043e\u0442\u043a\u043e"); return; }
+        final long fpid = chatPartnerId;
+        audio.play("click");
+        new Thread(() -> {
+            try {
+                String b64 = android.util.Base64.encodeToString(pcm, android.util.Base64.NO_WRAP);
+                Net.execute("INSERT INTO voice_msgs (from_id, to_id, audio, dur, ts, read_at) VALUES (?, ?, ?, ?, ?, 0)",
+                        Net.myId, fpid, b64, durMs / 1000.0, System.currentTimeMillis());
+                runOnUiThread(() -> { if (scrChat.getVisibility() == View.VISIBLE) loadChat(); });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("\u041d\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u043b\u043e\u0441\u044c \u2014 \u043d\u0435\u0442 \u0441\u0435\u0442\u0438"));
+            }
+        }).start();
+    }
+
+    void showVoicePill() {
+        hideVoicePill();
+        voiceRecPill = tx(" \uD83D\uDD34 \u0417\u0430\u043f\u0438\u0441\u044c 0:00 \u2014 \u043e\u0442\u043f\u0443\u0441\u0442\u0438, \u0447\u0442\u043e\u0431\u044b \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c", 12.5f, TXT, true);
+        voiceRecPill.setBackground(solidTex(0xE62A1B3D, dp(18)));
+        voiceRecPill.setPadding(dp(18), dp(10), dp(18), dp(10));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(86);
+        overlay.addView(voiceRecPill, lp);
+        overlay.post(voicePillTick);
+    }
+
+    void hideVoicePill() {
+        overlay.removeCallbacks(voicePillTick);
+        if (voiceRecPill != null) { overlay.removeView(voiceRecPill); voiceRecPill = null; }
+    }
+
+    void playVoice(final String b64, final TextView btn) {
+        if (voicePlayTrack != null) {
+            try { android.media.AudioTrack t = voicePlayTrack; voicePlayTrack = null; t.stop(); t.release(); } catch (Exception ignored) {}
+            btn.setText(" \u25B6  \u0413\u043e\u043b\u043e\u0441\u043e\u0432\u043e\u0435");
+            return;
+        }
+        final byte[] pcm;
+        try { pcm = android.util.Base64.decode(b64, android.util.Base64.NO_WRAP); } catch (Exception e) { return; }
+        if (pcm == null || pcm.length == 0) return;
+        btn.setText(" \u25B6  \u0418\u0433\u0440\u0430\u0435\u0442\u2026");
+        new Thread(() -> {
+            try {
+                int min = android.media.AudioTrack.getMinBufferSize(8000,
+                        android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+                android.media.AudioTrack t = new android.media.AudioTrack.Builder()
+                        .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        .setAudioFormat(new android.media.AudioFormat.Builder()
+                                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(8000)
+                                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                        .setBufferSizeInBytes(Math.max(min, 8192))
+                        .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+                voicePlayTrack = t;
+                t.play();
+                t.write(pcm, 0, pcm.length);
+                while (voicePlayTrack == t && t.getPlaybackHeadPosition() < pcm.length / 2) Thread.sleep(60);
+                if (voicePlayTrack == t) { voicePlayTrack = null; t.stop(); t.release(); }
+            } catch (Exception ignored) {}
+            runOnUiThread(() -> btn.setText(" \u25B6  \u0413\u043e\u043b\u043e\u0441\u043e\u0432\u043e\u0435"));
+        }).start();
+    }
+
+    // ---------- покупка С-коинов ----------
+
+    void grantCoins(final long uid, final int coins, final String note) {
+        new Thread(() -> {
+            try {
+                Net.execute("UPDATE players SET coins = COALESCE(coins, 0) + ?, coins_lock = 1 WHERE id = ?", coins, uid);
+                Net.execute("INSERT INTO messages (from_id, to_id, text, ts) VALUES (0, ?, ?, ?)",
+                        uid, "\u2705 \u041d\u0430\u0447\u0438\u0441\u043b\u0435\u043d\u043e " + coins + " \u0421-\u043a\u043e\u0438\u043d\u043e\u0432 (" + note + ")", System.currentTimeMillis());
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
+    void buyCoinsDialog(final String pack, final int coins, final int amountRub) {
+        final String code = "SC-" + Integer.toString(new java.util.Random().nextInt(0xFFFFF) + 0x100000, 36).toUpperCase();
+        final AlertDialog[] dd = new AlertDialog[1];
+        LinearLayout body = dialogBody(" \uD83D\uDCB0 " + pack, "\u041e\u043f\u043b\u0430\u0442\u0430 " + amountRub + "\u20BD \u2014 \u043c\u043e\u043d\u0435\u0442\u044b \u043f\u0440\u0438\u0434\u0443\u0442 \u0441\u0440\u0430\u0437\u0443 \u043f\u043e\u0441\u043b\u0435 \u043e\u043f\u043b\u0430\u0442\u044b");
+        TextView codeT = tx(" \u041a\u043e\u0434 \u043e\u043f\u043b\u0430\u0442\u044b:  " + code, 17, GOLD, true);
+        codeT.setGravity(Gravity.CENTER);
+        codeT.setPadding(0, dp(10), 0, dp(6));
+        body.addView(codeT);
+        TextView how = tx("1. \u041d\u0430\u0436\u043c\u0438 \u00ab\u041e\u043f\u043b\u0430\u0442\u0438\u0442\u044c\u00bb \u0438 \u0432\u0432\u0435\u0434\u0438 " + amountRub + "\u20BD\n2. \u0412 \u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\u0438\u0438 \u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u043d\u043e \u0443\u043a\u0430\u0436\u0438 \u043a\u043e\u0434: " + code + "\n3. \u041e\u043f\u043b\u0430\u0442\u0438 \u043a\u0430\u0440\u0442\u043e\u0439 \u0438 \u043d\u0430\u0436\u043c\u0438 \u00ab\u042f \u043e\u043f\u043b\u0430\u0442\u0438\u043b\u00bb", 12.5f, SUB, false);
+        how.setLineSpacing(dp(4), 1f);
+        how.setPadding(dp(6), dp(2), dp(6), dp(10));
+        body.addView(how);
+        body.addView(menuBtn(" \uD83D\uDCB3  \u041e\u043f\u043b\u0430\u0442\u0438\u0442\u044c " + amountRub + "\u20BD", GOLD, 0xFF1B1226, v -> {
+            audio.play("click");
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://pay.cloudtips.ru/p/c9e9cb6d")));
+            } catch (Exception ignored) {}
+        }));
+        body.addView(menuBtn(" \u2705  \u042f \u043e\u043f\u043b\u0430\u0442\u0438\u043b \u2014 \u043e\u0442\u043f\u0440\u0430\u0432\u0438\u0442\u044c \u0437\u0430\u044f\u0432\u043a\u0443", ACCENT, 0xFF1B1226, v -> {
+            audio.play("coin");
+            new Thread(() -> {
+                try {
+                    Net.execute("INSERT INTO purchases (user_id, nick, pack, coins, amount, code, status, ts) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)",
+                            Net.myId, Net.myNick, pack, coins, amountRub, code, System.currentTimeMillis());
+                } catch (Exception ignored) {}
+            }).start();
+            toast(" \u0417\u0430\u044f\u0432\u043a\u0430 " + code + " \u043e\u0442\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0430! \u041c\u043e\u043d\u0435\u0442\u044b \u043f\u0440\u0438\u0434\u0443\u0442 \u043f\u043e\u0441\u043b\u0435 \u043e\u043f\u043b\u0430\u0442\u044b");
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        if (isGrapeAcct()) {
+            body.addView(menuBtn(" \uD83C\uDF81  \u0412\u044b\u0434\u0430\u0442\u044c \u0441\u0435\u0431\u0435 (\u0442\u0435\u0441\u0442)", 0x22FFFFFF, SUB, v -> {
+                audio.play("coin");
+                grantCoins(Net.myId, coins, "\u0442\u0435\u0441\u0442");
+                toast("+" + coins + " \u0421-\u043a\u043e\u0438\u043d\u043e\u0432 \u2014 \u043f\u0440\u0438\u0434\u0443\u0442 \u0432 \u0442\u0435\u0447\u0435\u043d\u0438\u0435 15 \u0441\u0435\u043a");
+                if (dd[0] != null) dd[0].dismiss();
+            }));
+        }
+        body.addView(menuBtn("\u041e\u0442\u043c\u0435\u043d\u0430", 0x22FFFFFF, SUB, v -> {
+            audio.play("click");
+            if (dd[0] != null) dd[0].dismiss();
+        }));
+        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dd[0].show();
+    }
+
+    void purchasesAdmin() {
+        final AlertDialog[] dd = new AlertDialog[1];
+        LinearLayout body = dialogBody(" \uD83D\uDCB3 \u0417\u0430\u044f\u0432\u043a\u0438 \u043d\u0430 \u0421-\u043a\u043e\u0438\u043d\u044b", "\u041f\u0440\u043e\u0432\u0435\u0440\u044c \u043e\u043f\u043b\u0430\u0442\u0443 \u0438 \u0432\u044b\u0434\u0430\u0439 \u043c\u043e\u043d\u0435\u0442\u044b");
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        final TextView loading = tx("\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044e\u2026", 12, SUB, false);
+        list.addView(loading);
+        dd[0] = new AlertDialog.Builder(this).setView(body).create();
+        dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dd[0].show();
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.query("SELECT id, user_id, nick, pack, coins, amount, code, ts FROM purchases WHERE status = 'pending' ORDER BY id ASC LIMIT 30");
+                runOnUiThread(() -> {
+                    list.removeView(loading);
+                    if (rows.length() == 0) {
+                        TextView none = tx(" \u0417\u0430\u044f\u0432\u043e\u043a \u043d\u0435\u0442", 12.5f, SUB, false);
+                        none.setGravity(Gravity.CENTER);
+                        list.addView(none);
+                        return;
+                    }
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            final org.json.JSONObject o = rows.getJSONObject(i);
+                            LinearLayout row = new LinearLayout(this);
+                            row.setOrientation(LinearLayout.VERTICAL);
+                            row.setPadding(0, dp(8), 0, dp(4));
+                            row.addView(tx(o.optString("nick", "?") + " \u00b7 " + o.optString("pack", "?"), 13, TXT, true));
+                            row.addView(tx("\u043a\u043e\u0434 " + o.optString("code", "?") + " \u00b7 " + o.optString("amount", "?") + "\u20BD \u00b7 id" + o.optString("id", "?"), 11, SUB, false));
+                            LinearLayout bb = new LinearLayout(this);
+                            bb.setOrientation(LinearLayout.HORIZONTAL);
+                            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                            blp.topMargin = dp(6);
+                            bb.addView(menuBtn(" \u0412\u044b\u0434\u0430\u0442\u044c " + o.optString("coins", "?"), GOLD, 0xFF1B1226, v -> {
+                                audio.play("coin");
+                                final long uid = Long.parseLong(o.optString("user_id", "0"));
+                                final int cn = Integer.parseInt(o.optString("coins", "0"));
+                                final long pid = Long.parseLong(o.optString("id", "0"));
+                                grantCoins(uid, cn, "\u043e\u043f\u043b\u0430\u0442\u0430 " + o.optString("code", ""));
+                                new Thread(() -> {
+                                    try { Net.execute("UPDATE purchases SET status = 'done', processed_at = ? WHERE id = ?", System.currentTimeMillis(), pid); } catch (Exception ignored) {}
+                                }).start();
+                                toast(" \u041d\u0430\u0447\u0438\u0441\u043b\u0435\u043d\u043e " + cn + " \u2192 " + o.optString("nick", "?"));
+                                list.removeView(row);
+                            }), blp);
+                            bb.addView(menuBtn("\uD83D\uDDD1 \u041e\u0442\u043a\u043b\u043e\u043d\u0438\u0442\u044c", 0x22FFFFFF, SUB, v -> {
+                                audio.play("click");
+                                final long uid = Long.parseLong(o.optString("user_id", "0"));
+                                final long pid = Long.parseLong(o.optString("id", "0"));
+                                new Thread(() -> {
+                                    try {
+                                        Net.execute("UPDATE purchases SET status = 'rejected', processed_at = ? WHERE id = ?", System.currentTimeMillis(), pid);
+                                        Net.execute("INSERT INTO messages (from_id, to_id, text, ts) VALUES (0, ?, ?, ?)",
+                                                uid, "\u274C \u0417\u0430\u044f\u0432\u043a\u0430 " + o.optString("code", "") + " \u043e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u0430 \u2014 \u043e\u043f\u043b\u0430\u0442\u0430 \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u0430", System.currentTimeMillis());
+                                    } catch (Exception ignored) {}
+                                }).start();
+                                toast(" \u0417\u0430\u044f\u0432\u043a\u0430 \u043e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u0430");
+                                list.removeView(row);
+                            }));
+                            row.addView(bb);
+                            list.addView(row);
+                        } catch (Exception ignored) {}
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    list.removeView(loading);
+                    TextView err = tx(" \u041e\u0448\u0438\u0431\u043a\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043a\u0438 \u0437\u0430\u044f\u0432\u043e\u043a", 12, 0xFFFF6B7A, false);
+                    list.addView(err);
+                });
+            }
         }).start();
     }
 
@@ -3713,6 +4033,10 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             adminTestersDialog();
         }));
+        glob.addView(menuBtn("\uD83D\uDCB3 \u0417\u0430\u044f\u0432\u043a\u0438 \u043d\u0430 \u0421-\u043a\u043e\u0438\u043d\u044b", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            purchasesAdmin();
+        }));
         glob.addView(menuBtn("\uD83D\uDD04 \u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u0435\u0441\u0441\u0438\u0438", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
             new Thread(() -> {
@@ -4074,7 +4398,10 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
                 final int nc = Integer.parseInt(o.optString("coins", "0"));
                 prefs.setCoins(nc);
                 Net.execute("UPDATE players SET coins_lock = 0 WHERE id = ?", Net.myId);
-                runOnUiThread(this::refreshCoinsLabels);
+                runOnUiThread(() -> {
+                    refreshCoinsLabels();
+                    toast(" \u041d\u0430\u0447\u0438\u0441\u043b\u0435\u043d\u0438\u0435! \u0411\u0430\u043b\u0430\u043d\u0441: " + nc + " \u0421-\u043a\u043e\u0438\u043d\u043e\u0432");
+                });
             }
             if (o.optString("wipe_flag", "0").equals("1")) {
                 Net.execute("UPDATE players SET wipe_flag = 0 WHERE id = ?", Net.myId);
@@ -4133,6 +4460,9 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.5.0.42", "\u0413\u043e\u043b\u043e\u0441\u043e\u0432\u044b\u0435 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u044f \u0432 \u0447\u0430\u0442\u0435, \u043f\u043e\u043a\u0443\u043f\u043a\u0430 \u0421-\u043a\u043e\u0438\u043d\u043e\u0432 \u0437\u0430 \u0440\u0443\u0431\u043b\u0438"},
+            {"1.6.5.0.42", "\u0413\u043e\u043b\u043e\u0441\u043e\u0432\u044b\u0435: \u0437\u0430\u0436\u043c\u0438 \u043c\u0438\u043a\u0440\u043e\u0444\u043e\u043d \u0438 \u0433\u043e\u0432\u043e\u0440\u0438 \u2014 \u0434\u043e 30 \u0441\u0435\u043a\u0443\u043d\u0434"},
+            {"1.6.5.0.42", "\u041f\u043e\u043a\u0443\u043f\u043a\u0430 \u0421-\u043a\u043e\u0438\u043d\u043e\u0432 \u0437\u0430 \u0440\u0443\u0431\u043b\u0438: 1000/5000/15000 \u0447\u0435\u0440\u0435\u0437 CloudTips"},
             {"1.4.0.0.34", "Samsa Smash 1.4.0.0.34 — большой ребилд!"},
             {"1.4.0.0.34", "Игра перевёрнута в альбомный режим, fullscreen под вырезом"},
             {"1.4.0.0.34", "Название Samsa Smash, разработка GrapeScript"},
@@ -4473,6 +4803,7 @@ c.addView(actionRow("✨ Что нового в версии", v -> {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.5")) return "\u00AB\u0420\u0430\u0446\u0438\u044F\u00BB";
         if (v.startsWith("1.6")) return "\u00AB\u0412\u044B\u0436\u0438\u0432\u0430\u043D\u0438\u0435\u00BB";
         if (v.startsWith("1.5")) return "\u00AB\u0414\u0440\u0443\u0436\u0431\u0430\u00BB";
         if (v.startsWith("1.4")) return "\u00AB\u041F\u0438\u0440\u043E\u0436\u043E\u043A\u00BB";
