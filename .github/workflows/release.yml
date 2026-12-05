@@ -67,28 +67,41 @@ jobs:
           TURSO_JWT: ${{ secrets.TURSO_JWT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
+          set +e
+          REPO="${{ github.repository }}"
+          API="https://api.github.com/repos/$REPO"
+          AUTH="Authorization: Bearer $GH_TOKEN"
           cd android/app/build/outputs/apk
           # 1) постоянный релиз «files» — главное зеркало для приложения
-          RID=$(gh api "repos/${{ github.repository }}/releases/tags/files" -q .id 2>/dev/null || \
-            gh api -X POST "repos/${{ github.repository }}/releases" -f tag_name=files -f name="files" -f body="Samsa Smash — здесь всегда последние APK и контрольные суммы (зеркало)" -q .id)
+          RID=$(curl -sf -H "$AUTH" -H "User-Agent: samsa-ci" "$API/releases/tags/files" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))" 2>/dev/null)
+          if [ -z "$RID" ]; then
+            echo "нет релиза files — создаю"
+            RID=$(curl -sf -X POST -H "$AUTH" -H "User-Agent: samsa-ci" -H "Content-Type: application/json" \
+              -d '{"tag_name":"files","name":"files","body":"Samsa Smash — здесь всегда последние APK и контрольные суммы (зеркало)"}' \
+              "$API/releases" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))" 2>/dev/null)
+          fi
+          echo "files RID=$RID"
           for n in "Samsa-v${VER}-release.apk" "Samsa-v${VER}-debug.apk" "Samsa-v${VER}-release.apk.sha256" "Samsa-v${VER}-debug.apk.sha256"; do
-            AID=$(gh api "repos/${{ github.repository }}/releases/$RID/assets" --jq ".[] | select(.name==\"$n\") | .id" | head -1)
-            if [ -n "$AID" ]; then gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$AID" || true; fi
-            gh api -X POST -H "Content-Type: application/octet-stream" \
-              "uploads.github.com/repos/${{ github.repository }}/releases/$RID/assets?name=$n" --input "$n" > /dev/null
-            echo "files ← $n"
+            if [ -z "$RID" ]; then echo "пропуск $n (нет RID)"; continue; fi
+            AID=$(curl -sf -H "$AUTH" -H "User-Agent: samsa-ci" "$API/releases/$RID/assets" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          print(next((a['id'] for a in d if a['name']=='$n'),''))" 2>/dev/null)
+            if [ -n "$AID" ]; then curl -sf -X DELETE -H "$AUTH" -H "User-Agent: samsa-ci" "$API/releases/assets/$AID"; echo "старый $n удалён"; fi
+            UP=$(curl -s -X POST -H "$AUTH" -H "User-Agent: samsa-ci" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$n" "https://uploads.github.com/repos/$REPO/releases/$RID/assets?name=$n")
+            echo "$UP" | python3 -c "import json,sys;d=json.load(sys.stdin);print('files ←', d.get('name') or d.get('message'))"
           done
           # 2) внешнее зеркало HuggingFace (если задан HF_TOKEN)
           MIRRORS=""
+          cd ../../../..
           if [ -n "$HF_TOKEN" ]; then
-            cd ../../../..
             if python3 tools/hf_upload.py "android/app/build/outputs/apk/Samsa-v${VER}-release.apk" "Samsa-v${VER}-release.apk"; then
               MIRRORS="https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/Samsa-v${VER}-release.apk"
             fi
-            cd android/app/build/outputs/apk
           fi
           # 3) Turso: правильный URL + зеркала, чтобы приложение качало с фейловером
-          cd ../../../..
           python3 tools/turso_ci.py "$VER" "$BUILD" \
-            "https://github.com/${{ github.repository }}/releases/download/files/Samsa-v${VER}-release.apk" \
-            "$MIRRORS" || true
+            "https://github.com/$REPO/releases/download/files/Samsa-v${VER}-release.apk" \
+            "$MIRRORS"
+          echo "publish step done"
