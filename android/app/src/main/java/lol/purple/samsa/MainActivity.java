@@ -463,7 +463,58 @@ public class MainActivity extends Activity {
         return s;
     }
 
+    String curScrName = "menu";
+    final java.util.ArrayList<String> navHist = new java.util.ArrayList<>();
+    boolean navSuppress = false;
+
+    String scrNameOf(LinearLayout v) {
+        if (v == scrMap) return "map";
+        if (v == scrShop) return "shop";
+        if (v == scrFriends) return "friends";
+        if (v == scrSettings) return "settings";
+        if (v == scrProfile) return "profile";
+        if (v == scrChat) return "chat";
+        if (v == scrAdmin) return "admin";
+        if (v == scrHud) return "hud";
+        if (v == scrPause) return "pause";
+        if (v == scrLevel) return "level";
+        if (v == scrDeath) return "death";
+        if (v == scrBlock) return "block";
+        return "menu";
+    }
+
+    boolean isMenuScr(String n) {
+        return n.equals("menu") || n.equals("map") || n.equals("shop") || n.equals("friends")
+                || n.equals("settings") || n.equals("profile") || n.equals("chat") || n.equals("admin");
+    }
+
+    LinearLayout screenByName(String n) {
+        switch (n) {
+            case "map": return scrMap;
+            case "shop": return scrShop;
+            case "friends": return scrFriends;
+            case "settings": return scrSettings;
+            case "profile": return scrProfile;
+            case "chat": return scrChat;
+            case "admin": return scrAdmin;
+            default: return scrMenu;
+        }
+    }
+
     void showOnly(LinearLayout target) {
+        try {
+            String nx = scrNameOf(target);
+            boolean wasMenu = isMenuScr(curScrName);
+            if (!navSuppress && isMenuScr(nx) && wasMenu && !nx.equals(curScrName) && !nx.equals("menu")) {
+                if (!navHist.isEmpty() && navHist.get(navHist.size() - 1).equals(curScrName)) {
+                    // уже записано
+                } else {
+                    navHist.add(curScrName);
+                }
+            }
+            if (nx.equals("menu")) navHist.clear();
+            curScrName = nx;
+        } catch (Exception ignored) {}
         try {
             android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             if (imm != null && getCurrentFocus() != null) imm.hideSoftInputFromWindow(getCurrentFocus().getWindowToken(), 0);
@@ -865,7 +916,7 @@ public class MainActivity extends Activity {
         hpCard.setPadding(dp(12), dp(8), dp(12), dp(8));
         hpCard.addView(tx("\u2764", 13, 0xFFFF6B7A, true));
         FrameLayout hpBar = new FrameLayout(this);
-        hpBar.setBackground(pillTex(0x8C2A1D3F, dp(999)));
+        hpBar.setBackground(pillTex(0x8C2A1D3F, 0x55FFFFFF));
         hpFill = new View(this);
         android.graphics.drawable.GradientDrawable hpGrad = new android.graphics.drawable.GradientDrawable();
         hpGrad.setColors(new int[]{0xFFFF8A93, 0xFFFF4D5E});
@@ -873,8 +924,8 @@ public class MainActivity extends Activity {
         hpFill.setBackground(hpGrad);
         hpFill.setPivotX(0);
         hpFill.setScaleX(0.02f);
-        hpBar.addView(hpFill, new FrameLayout.LayoutParams(dp(150), dp(12)));
-        hpCard.addView(hpBar, new LinearLayout.LayoutParams(dp(156), dp(12)));
+        hpBar.addView(hpFill, new FrameLayout.LayoutParams(dp(158), dp(16)));
+        hpCard.addView(hpBar, new LinearLayout.LayoutParams(dp(164), dp(16)));
         hudHp = tx(" 100/100", 11.5f, SUB, true);
         hpCard.addView(hudHp);
         scrHud.addView(hpCard, new LinearLayout.LayoutParams(
@@ -1006,6 +1057,72 @@ public class MainActivity extends Activity {
         } else if (logoTaps >= 4) {
             toast("\u0425\u043C... \u0438\u043A\u043E\u043D\u043A\u0430 \u0447\u0442\u043E-\u0442\u043E \u0437\u0430\u043C\u044B\u0441\u043B\u0438\u043B\u0430...");
         }
+    }
+
+    @Override public void onBackPressed() {
+        try {
+            if (curScrName.equals("hud") || curScrName.equals("level")) {
+                game.paused = true;
+                audio.play("click");
+                showOnly(scrPause);
+                return;
+            }
+            if (curScrName.equals("pause")) {
+                game.paused = false;
+                audio.play("click");
+                showOnly(scrHud);
+                return;
+            }
+            if (curScrName.equals("block")) return;
+            if (!navHist.isEmpty()) {
+                String prev = navHist.remove(navHist.size() - 1);
+                navSuppress = true;
+                showOnly(screenByName(prev));
+                navSuppress = false;
+                return;
+            }
+            if (!curScrName.equals("menu")) {
+                showMenu();
+                return;
+            }
+            confirmDialog("\u0412\u044B\u0439\u0442\u0438 \u0438\u0437 \u0438\u0433\u0440\u044B?", "\u041F\u0440\u043E\u0433\u0440\u0435\u0441\u0441 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u2014 \u043C\u043E\u0436\u043D\u043E \u0432\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u0432 \u043B\u044E\u0431\u043E\u0439 \u043C\u043E\u043C\u0435\u043D\u0442.", "\u0412\u044B\u0439\u0442\u0438", new Runnable() {
+                @Override public void run() {
+                    finish();
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    void confirmDialog(String title, String msg, final String yesLabel, final Runnable onYes) {
+        LinearLayout body = dialogBody(title, msg);
+        LinearLayout hrow = new LinearLayout(this);
+        hrow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView yes = tx("  " + yesLabel + "  ", 13, 0xFF1B1226, true);
+        yes.setGravity(Gravity.CENTER);
+        yes.setBackground(solidTex(0xFFFF5C5C, dp(15)));
+        yes.setPadding(dp(18), dp(11), dp(18), dp(11));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        glp.topMargin = dp(18);
+        hrow.addView(yes, glp);
+        TextView no = tx("  \u041E\u0441\u0442\u0430\u0442\u044C\u0441\u044F  ", 12.5f, SUB, true);
+        no.setGravity(Gravity.CENTER);
+        no.setBackground(pillTex(0x22FFFFFF, 0x33FFFFFF));
+        no.setPadding(dp(14), dp(11), dp(14), dp(11));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.55f);
+        llp.topMargin = dp(18);
+        llp.leftMargin = dp(8);
+        hrow.addView(no, llp);
+        body.addView(hrow);
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        blurify(d);
+        no.setOnClickListener(v -> { audio.play("click"); d.dismiss(); });
+        yes.setOnClickListener(v -> {
+            audio.play("click");
+            d.dismiss();
+            if (onYes != null) onYes.run();
+        });
+        showDlg(d);
     }
 
     void onVersionTap() {
@@ -1569,7 +1686,7 @@ public class MainActivity extends Activity {
             prefs.setDiff((prefs.diff() + 1) % 3);
             rebuildSettings();
         }));
-        c.addView(toggleRow(iconIco("icon_chart.png", "Показывать FPS"), showFps, v -> showFps = v));
+        c.addView(toggleRow(iconIco("icon_chart.png", "FPS-счётчик"), showFps, v -> showFps = v));
         c.addView(actionRow(iconIco("icon_chart.png", "Диагностика и отчёт"), v -> {
             audio.play("click");
             openDiagnostics();
@@ -1633,8 +1750,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         avLp.topMargin = dp(10);
-        avLp.bottomMargin = dp(6);
         c.addView(avRow, avLp);
+        TextView avHint = tx("Аватарка — просто нажми на кружок", 11.5f, SUB, false);
+        avHint.setPadding(dp(2), dp(2), 0, dp(6));
+        c.addView(avHint);
 
         TextView saveProf = shopBtn("\uD83D\uDCBE Сохранить профиль", GREEN, 0xFF1B1226, v -> {
             audio.play("click");
@@ -1685,29 +1804,12 @@ public class MainActivity extends Activity {
             }));
         }
 
-        c.addView(sectionLabel("\uD83D\uDD04 ОБНОВЛЕНИЯ"));
-                if (betaAccess()) {
-            c.addView(sectionLabel("\uD83E\uDDEA \u0422\u0415\u0421\u0422\u0415\u0420\u0421\u041A\u0418\u0415 \u0418\u041D\u0421\u0422\u0420\u0423\u041C\u0415\u041D\u0422\u042B"));
-            c.addView(toggleRow(iconIco("icon_chart.png", "FPS-счётчик"), showFps, v -> showFps = v));
-            c.addView(toggleRow(iconIco("icon_wrench.png", "Чистый HUD (для видео)"), gameView != null && gameView.renderer.cleanHud3D, v -> {
-                if (gameView != null) gameView.renderer.cleanHud3D = v;
-            }));
-            c.addView(actionRow(iconIco("icon_gift.png", "+1000 Самса (тест)"), v -> {
-                prefs.setCoins(prefs.coins() + 1000);
-                refreshCoinsLabels();
-                toast("+1000 Самса (\u0442\u0435\u0441\u0442)");
-            }));
-            c.addView(actionRow(iconIco("icon_heart.png", "Полное здоровье"), v -> {
-                game.hp = game.hpMax;
-                toast("HP \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E");
-            }));
-            c.addView(actionRow(iconIco("icon_bolt.png", "Пропустить волну"), v -> {
-                game.samsas.clear();
-                game.spawned = game.waveQuota;
-                toast(" \u0412\u043E\u043B\u043D\u0430 \u0431\u0443\u0434\u0435\u0442 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u0430");
-            }));
-        }
-c.addView(actionRow(iconIco("icon_star.png", "Что нового в версии"), v -> {
+        c.addView(sectionLabel("  ОБНОВЛЕНИЯ"));
+        c.addView(actionRow(iconIco("icon_flag.png", "Проверить обновления"), v -> {
+            audio.play("click");
+            checkUpdates(false);
+        }));
+        c.addView(actionRow(iconIco("icon_star.png", "Что нового в версии"), v -> {
             audio.play("click");
             showWhatsNew();
         }));
@@ -1715,22 +1817,45 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
             audio.play("click");
             feedbackComposeDialog();
         }));
-        if (prefs.channel().equals("pilot")) {
-            c.addView(actionRow((prefs.landscape() ? "\u2705 " : "\u26AA ") + "\u0410\u043B\u044C\u0431\u043E\u043C\u043D\u044B\u0439 \u0440\u0435\u0436\u0438\u043C (\u0431\u0435\u0442\u0430)", v -> {
-                audio.play("click");
-                prefs.setLandscape(!prefs.landscape());
-                recreate();
-            }));
-        }
-        c.addView(actionRow(iconIco("icon_flag.png", "Проверить обновления"), v -> checkUpdates(false)));
-        c.addView(actionRow(iconIco("icon_star.png", "Версия игры: " + versionFull()), v -> onVersionTap()));
+        c.addView(actionRow(iconIco("icon_gear.png", "Полная версия: " + versionFull()), v -> onVersionTap()));
         c.addView(actionRow(iconIco("icon_trash.png", "Сбросить прогресс"), v -> {
-            prefs.reset();
-            game.weapon = "fork";
-            game.wskin = "classic";
-            toast("Прогресс сброшен");
-            showMenu();
+            confirmDialog("Сбросить прогресс?", "Монеты, оружие и волны обнулятся. Это необратимо.", "Сбросить", new Runnable() {
+                @Override public void run() {
+                    prefs.reset();
+                    game.weapon = "fork";
+                    game.wskin = "classic";
+                    toast("Прогресс сброшен");
+                    showMenu();
+                }
+            });
         }));
+        if (betaAccess()) {
+            c.addView(sectionLabel("  ТЕСТЕРСКИЕ ИНСТРУМЕНТЫ"));
+            c.addView(toggleRow(iconIco("icon_wrench.png", "Чистый HUD (для видео)"), gameView != null && gameView.renderer.cleanHud3D, v -> {
+                if (gameView != null) gameView.renderer.cleanHud3D = v;
+            }));
+            c.addView(actionRow(iconIco("icon_gift.png", "+1000 Самса (тест)"), v -> {
+                prefs.setCoins(prefs.coins() + 1000);
+                refreshCoinsLabels();
+                toast("+1000 Самса (тест)");
+            }));
+            c.addView(actionRow(iconIco("icon_heart.png", "Полное здоровье"), v -> {
+                game.hp = game.hpMax;
+                toast("HP восстановлено");
+            }));
+            c.addView(actionRow(iconIco("icon_bolt.png", "Пропустить волну"), v -> {
+                game.samsas.clear();
+                game.spawned = game.waveQuota;
+                toast("  Волна будет пропущена");
+            }));
+            if (prefs.channel().equals("pilot")) {
+                c.addView(actionRow(iconIco("icon_shield.png", (prefs.landscape() ? "✅ " : "⚪ ") + "Альбомный режим (бета)"), v -> {
+                    audio.play("click");
+                    prefs.setLandscape(!prefs.landscape());
+                    recreate();
+                }));
+            }
+        }
         c.addView(sectionLabel("\u2139\uFE0F О ПРИЛОЖЕНИИ"));
         TextView about = tx("Samsa Smash " + versionLabel() + "\nGrapeScript: https://grapegg-developer.github.io/GRAPESCRIPT/\nИсходники: https://github.com/GrapeGG-developer/samsa\n© 2026 GrapeScript", 13, SUB, false);
         about.setLineSpacing(dp(5), 1f);
@@ -1907,7 +2032,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
     TextView shopBtn(CharSequence text, int fill, int textColor, View.OnClickListener clk) {
         TextView b = tx(text, 12, textColor, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(solidTex(fill, dp(15)));
+        b.setBackground(pillTex(fill, 0x44FFFFFF));
         b.setPadding(dp(15), dp(8), dp(15), dp(8));
         if (clk != null) {
             b.setOnClickListener(clk);
@@ -2027,51 +2152,68 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                 long seen = Long.parseLong(o.optString("last_seen", "0"));
                 boolean online = now - seen < 90000;
                 LinearLayout card = card();
+                card.setOrientation(LinearLayout.VERTICAL);
                 friendsList.addView(card);
-                card.setGravity(Gravity.CENTER_VERTICAL);
-                TextView av = avatarView(nick, color, dp(44));
-                LinearLayout.LayoutParams avl = new LinearLayout.LayoutParams(dp(44), dp(44));
+                LinearLayout topRow = new LinearLayout(this);
+                topRow.setOrientation(LinearLayout.HORIZONTAL);
+                topRow.setGravity(Gravity.CENTER_VERTICAL);
+                TextView av = avatarView(nick, color, dp(46));
+                LinearLayout.LayoutParams avl = new LinearLayout.LayoutParams(dp(46), dp(46));
                 avl.rightMargin = dp(12);
-                card.addView(av, avl);
+                topRow.addView(av, avl);
                 LinearLayout mid = new LinearLayout(this);
                 mid.setOrientation(LinearLayout.VERTICAL);
                 mid.addView(tx(nick, 15, TXT, true));
-                TextView st = tx((online ? "\u043E\u043D\u043B\u0430\u0439\u043D" : "\u0431\u044B\u043B(\u0430) \u043D\u0435\u0434\u0430\u0432\u043D\u043E") + "  \u00B7  \u0432\u043E\u043B\u043D\u0430 " + o.optString("waves", "0"),
+                String when = online ? "онлайн" : "был(а) " + agoText(now - seen);
+                TextView st = tx(when + "  \u00B7  волна " + o.optString("waves", "0") + "  \u00B7  побед " + o.optString("wins", "0"),
                         11.5f, online ? GREEN : SUB, false);
                 st.setPadding(0, dp(3), 0, 0);
                 mid.addView(st);
-                card.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                TextView chatB = shopBtn(iconIco("icon_mic.png", ""), ACCENT, 0xFF1B1226, v -> {
+                topRow.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView rm = shopBtn("\u2715", 0x22FFFFFF, SUB, v -> {
+                    audio.play("click");
+                    confirmDialog("Удалить друга?", nick0 + " пропадёт из списка. Можно добавить снова по коду.", "Удалить", new Runnable() {
+                        @Override public void run() {
+                            new Thread(() -> {
+                                try { Net.removeFriend(pid); } catch (Exception ignored) {}
+                                runOnUiThread(() -> refreshFriends());
+                            }).start();
+                        }
+                    });
+                });
+                topRow.addView(rm);
+                card.addView(topRow);
+                LinearLayout btns = new LinearLayout(this);
+                btns.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                blp.rightMargin = dp(7);
+                TextView chatB = shopBtn(iconIco("icon_mic.png", " Чат"), 0x2AFF7AD9, 0xFFFF7AD9, v -> {
                     audio.play("click");
                     openChat(pid, nick0);
                 });
-                LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                cbp.rightMargin = dp(6);
-                card.addView(chatB, cbp);
-                TextView giftB = shopBtn(iconIco("icon_gift.png", ""), GREEN, 0xFF1B1226, v -> sendGift(pid, nick));
-                LinearLayout.LayoutParams gbp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                gbp.rightMargin = dp(6);
-                card.addView(giftB, gbp);
-                TextView open = shopBtn("\u041F\u0440\u043E\u0444\u0438\u043B\u044C", 0x33FFFFFF, TXT, v -> {
+                btns.addView(chatB, blp);
+                TextView giftB = shopBtn(iconIco("icon_gift.png", " Подарок"), 0x2AFFC24B, 0xFFFFC24B, v -> sendGift(pid, nick));
+                btns.addView(giftB, blp);
+                TextView open = shopBtn(iconIco("icon_players.png", " Профиль"), 0x2A6FB7FF, 0xFF9FC4FF, v -> {
                     audio.play("click");
                     openProfile(pid, nick, color);
                 });
-                card.addView(open);
-                TextView rm = shopBtn("✕", 0x22FFFFFF, SUB, v -> {
-                    audio.play("click");
-                    new Thread(() -> {
-                        try { Net.removeFriend(pid); } catch (Exception ignored) {}
-                        runOnUiThread(() -> refreshFriends());
-                    }).start();
-                });
-                LinearLayout.LayoutParams rmp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                rmp.leftMargin = dp(6);
-                card.addView(rm, rmp);
+                btns.addView(open, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                LinearLayout.LayoutParams btnsLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                btnsLp.topMargin = dp(10);
+                card.addView(btns, btnsLp);
             } catch (Exception ignored) {}
         }
+    }
+
+    String agoText(long ms) {
+        long m = ms / 60000;
+        if (m < 1) return "только что";
+        if (m < 60) return m + " мин назад";
+        long h = m / 60;
+        if (h < 24) return h + " ч назад";
+        return (h / 24) + " дн назад";
     }
 
     TextView avatarView(String nick, int color, int size) {
@@ -2092,6 +2234,16 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         profileNick = nick;
         profileColor = color;
         scrProfile.removeAllViews();
+        if (pid == Net.myId) {
+            TextView editB = shopBtn(iconIco("icon_wrench.png", " Сменить аватарку и ник"), 0x2AFFA94D, 0xFFFFC24B, v -> {
+                audio.play("click");
+                showOnly(scrSettings);
+            });
+            LinearLayout.LayoutParams ebp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ebp.bottomMargin = dp(12);
+            scrProfile.addView(editB, ebp);
+        }
         if (pid != Net.myId) {
             LinearLayout irow = card();
             irow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2877,6 +3029,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
     }
 
     void showMenu() {
+        startPerfGuard();
         maybeDailyReward();
         game.paused = true;
         game.running = false;
@@ -4620,6 +4773,12 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.9.0", "V1.6.6.9.0-Build 52 «Лоск»: настоящее размытие, удобный интерфейс, живая музыка"},
+            {"1.6.6.9.0", "Размытие по-настоящему гладкое; при просадках FPS графика чуть снижается сама"},
+            {"1.6.6.9.0", "Настройки без дублей, цветные иконки, границы у кнопок, аватарка — явно и понятно"},
+            {"1.6.6.9.0", "Музыка больше не пропадает и играет без интернета; новые треки и новые звуки кнопок"},
+            {"1.6.6.9.0", "Кнопка «назад» возвращает в предыдущее меню; HP-бары читаемее; меню друзей удобнее"},
+            {"1.6.6.9.0", "Диалог обновлений: версия как в меню, без ложных «обновлений на ту же версию»"},
             {"1.6.6.8.0", "V1.6.6.8.0-Build 51 «Маяк»: внешнее зеркало HuggingFace подключено и работает"},
             {"1.6.6.8.0", "Если GitHub недоступен — обновление качается с зеркала автоматически"},
             {"1.6.6.7.0", "V1.6.6.7.0-Build 50 «Надёжный»: обновления скачиваются через зеркала с автопереключением"},
@@ -4832,8 +4991,10 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
     /** true = показано обновление из каналов, обычную проверку не делаем */
     boolean checkChannelReleases(boolean silent) {
         boolean hold = false;
+        boolean relOk = false;
         try {
             org.json.JSONArray rel = Net.fetchReleases();
+            relOk = true;
             org.json.JSONArray testers = Net.listTesters();
             boolean tester = isGrapeAcct();
             for (int i = 0; i < testers.length(); i++) {
@@ -4854,6 +5015,14 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                 if (!ok) { hold = true; continue; }
                 final String fUrl = r.optString("url", ""), fVer = r.optString("version", build + "");
                 String nt = r.optString("notes", "");
+                if (nt.isEmpty() || nt.startsWith("Улучшения")) {
+                    StringBuilder sbn = new StringBuilder();
+                    for (String[] cc : CHANGES) {
+                        if (cc[0].equals(fVer)) sbn.append("\u2022 ").append(cc[1]).append("\n");
+                    }
+                    nt = sbn.toString().trim();
+                }
+                nt = cleanNotes(nt);
                 if (nt.isEmpty()) nt = "Улучшения и исправления";
                 final String fNotes = nt;
                 prefs.setChannel(ch);
@@ -4868,6 +5037,10 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                 return true;
             }
         } catch (Exception ignored) {}
+        if (relOk && !hold) {
+            if (!silent) runOnUiThread(this::showUpToDate);
+            return true;
+        }
         return hold;
     }
 
@@ -4885,8 +5058,10 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                 String body = readAll(c);
                 if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
                 JSONObject o = new JSONObject(body);
-                String latest = o.getString("tag_name").replaceFirst("^v", "").trim();
-                String notes = o.optString("body", "");
+                String tag = o.getString("tag_name").replaceFirst("^v", "").trim();
+                String latest = baseVer(tag);
+                int latestBuild = buildFromVer(tag);
+                String notes = cleanNotes(o.optString("body", ""));
                 String apkUrl = null, apkUrlAny = null;
                 JSONArray assets = o.getJSONArray("assets");
                 for (int i = 0; i < assets.length(); i++) {
@@ -4900,7 +5075,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
                 if (apkUrl == null) apkUrl = apkUrlAny;
                 netOk = true;
                 runOnUiThread(() -> setBadge(netBadge, true));
-                if (cmpVer(latest, versionName()) > 0 && apkUrl != null) {
+                if (isReallyNew(latest, latestBuild) && apkUrl != null) {
                     final String fUrl = apkUrl, fVer = latest, fNotes = notes;
                     runOnUiThread(() -> {
                         updUrl = fUrl; updVer = fVer; updNotes = fNotes; updMirrors = "";
@@ -4922,15 +5097,15 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
             } catch (Exception e) {
                 try {
                     HttpURLConnection c2 = (HttpURLConnection) new URL(
-                            "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/latest.txt").openConnection();
+                            "https://huggingface.co/datasets/fdsdfsfds/samsa/resolve/main/latest.txt").openConnection();
                     c2.setConnectTimeout(8000);
                     c2.setReadTimeout(8000);
                     String line = readAll(c2).trim();
                     String[] parts = line.split("\\|", 3);
                     if (parts.length == 1) parts = line.split("\\s+", 2);
-                    String latest = parts[0].replaceFirst("^v", "").trim();
+                    String latest = baseVer(parts[0]);
                     String apkUrl = parts.length > 1 && parts[1].startsWith("http") ? parts[1].trim()
-                            : "https://huggingface.co/datasets/GrapeGG-developer/samsa/resolve/main/Samsa-v" + latest + "-release.apk";
+                            : "https://huggingface.co/datasets/fdsdfsfds/samsa/resolve/main/Samsa-v" + latest + "-release.apk";
                     String notesHf = parts.length > 2 ? parts[2].trim() : "";
                     if (notesHf.isEmpty()) {
                         StringBuilder sb2 = new StringBuilder();
@@ -5003,6 +5178,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.9")) return "«Лоск»";
         if (v.startsWith("1.6.6.8")) return "«Маяк»";
         if (v.startsWith("1.6.6.7")) return "«Надёжный»";
         if (v.startsWith("1.6.6.6")) return "«Сочный»";
@@ -5092,8 +5268,52 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         prefs.setLastSeenVer(versionName());
     }
 
+    String cleanNotes(String s) {
+        if (s == null) return "";
+        StringBuilder out = new StringBuilder();
+        for (String ln : s.split("\n")) {
+            String t = ln.trim();
+            if (t.isEmpty()) continue;
+            if (t.contains("Full Changelog") || t.contains("compare/") || t.contains("**")) continue;
+            out.append(t).append("\n");
+        }
+        return out.toString().trim();
+    }
+
+    static String baseVer(String v) {
+        if (v == null) return "";
+        v = v.replaceFirst("^v", "").trim();
+        String[] p = v.split("\\.");
+        if (p.length >= 5) {
+            StringBuilder sb = new StringBuilder(p[0]);
+            for (int i = 1; i < p.length - 1; i++) sb.append(".").append(p[i]);
+            return sb.toString();
+        }
+        return v;
+    }
+
+    static int buildFromVer(String v) {
+        if (v == null) return 0;
+        v = v.replaceFirst("^v", "").trim();
+        String[] p = v.split("\\.");
+        if (p.length >= 5) {
+            try {
+                return Integer.parseInt(p[p.length - 1].replaceAll("[^0-9]", ""));
+            } catch (Exception ignored) {}
+        }
+        return 0;
+    }
+
+    boolean isReallyNew(String base, int bld) {
+        int c = cmpVer(base, versionName());
+        if (c > 0) return true;
+        return c == 0 && bld > buildNumber();
+    }
+
     void showUpdateDialog(String ver, String notes, String url) {
-        LinearLayout body = dialogBody("\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435!", "\u0422\u0432\u043E\u044F \u0432\u0435\u0440\u0441\u0438\u044F: " + versionLabel() + "  ·  \u043D\u043E\u0432\u0430\u044F: " + ver);
+        notes = cleanNotes(notes);
+        final String vshow = baseVer(ver);
+        LinearLayout body = dialogBody("Доступно обновление!", "Твоя версия: " + versionLabel() + "  ·  новая: V" + vshow);
         LinearLayout vrow = new LinearLayout(this);
         vrow.setOrientation(LinearLayout.HORIZONTAL);
         vrow.setGravity(Gravity.CENTER_VERTICAL);
@@ -5101,14 +5321,14 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         oldv.setBackground(solidTex(0x2AFFFFFF, dp(999)));
         vrow.addView(oldv);
         vrow.addView(tx("   \u2192   ", 17f, GOLD, true));
-        TextView newv = tx("   V" + ver + "   ", 13.5f, 0xFF1B1226, true);
+        TextView newv = tx("   V" + vshow + "   ", 13.5f, 0xFF1B1226, true);
         newv.setBackground(solidTex(GOLD, dp(999)));
         vrow.addView(newv);
         LinearLayout.LayoutParams vrlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vrlp.topMargin = dp(12);
         body.addView(vrow, vrlp);
-        String nw = whatIsNew(versionName(), ver);
+        String nw = whatIsNew(versionName(), vshow);
         if (nw.isEmpty()) nw = "• Мелкие улучшения и исправления";
         if (!nw.isEmpty()) {
             TextView nwh = tx("\u0427\u0422\u041E \u041D\u041E\u0412\u041E\u0413\u041E", 12, ACCENT, true);
@@ -5141,7 +5361,7 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         hrow.addView(go, glp);
         TextView later = tx("  Позже  ", 12.5f, SUB, true);
         later.setGravity(Gravity.CENTER);
-        later.setBackground(solidTex(0x22FFFFFF, dp(16)));
+        later.setBackground(pillTex(0x22FFFFFF, 0x33FFFFFF));
         later.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.42f);
         llp.topMargin = dp(18);
@@ -5689,6 +5909,8 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         buildSettings();
     }
 
+    static volatile int perfBlurDiv = 2; // адаптивная графика: 2 = полное качество размытия
+
     android.graphics.Bitmap blurSnap() {
         try {
             android.view.View dv = getWindow().getDecorView();
@@ -5697,11 +5919,120 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
             android.graphics.Bitmap sb = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas cv = new android.graphics.Canvas(sb);
             dv.draw(cv);
-            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(sb, Math.max(2, w / 14), Math.max(2, h / 14), true);
-            return android.graphics.Bitmap.createScaledBitmap(small, w, h, true);
+            int div = Math.max(2, perfBlurDiv);
+            int bw = Math.max(16, w / div), bh = Math.max(16, h / div);
+            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(sb, bw, bh, true);
+            sb.recycle();
+            int[] px = new int[bw * bh];
+            small.getPixels(px, 0, bw, 0, 0, bw, bh);
+            int[] tmp = new int[bw * bh];
+            int r = Math.max(3, Math.min(bw, bh) / 16);
+            for (int pass = 0; pass < 3; pass++) {
+                for (int y = 0; y < bh; y++) {
+                    int row = y * bw;
+                    int sa = 0, sr = 0, sg = 0, sbb = 0, cnt = 0;
+                    for (int k = -r; k <= r; k++) {
+                        int xx = Math.min(bw - 1, Math.max(0, k));
+                        int c = px[row + xx];
+                        sa += (c >>> 24); sr += ((c >> 16) & 255); sg += ((c >> 8) & 255); sbb += (c & 255); cnt++;
+                    }
+                    for (int x = 0; x < bw; x++) {
+                        tmp[row + x] = ((sa / cnt) << 24) | ((sr / cnt) << 16) | ((sg / cnt) << 8) | (sbb / cnt);
+                        int cAdd = px[row + Math.min(bw - 1, x + r + 1)];
+                        int cSub = px[row + Math.max(0, x - r)];
+                        sa += (cAdd >>> 24) - (cSub >>> 24);
+                        sr += ((cAdd >> 16) & 255) - ((cSub >> 16) & 255);
+                        sg += ((cAdd >> 8) & 255) - ((cSub >> 8) & 255);
+                        sbb += (cAdd & 255) - (cSub & 255);
+                    }
+                }
+                for (int x = 0; x < bw; x++) {
+                    int sa = 0, sr = 0, sg = 0, sbb = 0, cnt = 0;
+                    for (int k = -r; k <= r; k++) {
+                        int yy = Math.min(bh - 1, Math.max(0, k));
+                        int c = tmp[yy * bw + x];
+                        sa += (c >>> 24); sr += ((c >> 16) & 255); sg += ((c >> 8) & 255); sbb += (c & 255); cnt++;
+                    }
+                    for (int y = 0; y < bh; y++) {
+                        px[y * bw + x] = ((sa / cnt) << 24) | ((sr / cnt) << 16) | ((sg / cnt) << 8) | (sbb / cnt);
+                        int cAdd = tmp[Math.min(bh - 1, y + r + 1) * bw + x];
+                        int cSub = tmp[Math.max(0, y - r) * bw + x];
+                        sa += (cAdd >>> 24) - (cSub >>> 24);
+                        sr += ((cAdd >> 16) & 255) - ((cSub >> 16) & 255);
+                        sg += ((cAdd >> 8) & 255) - ((cSub >> 8) & 255);
+                        sbb += (cAdd & 255) - (cSub & 255);
+                    }
+                }
+            }
+            small.setPixels(px, 0, bw, 0, 0, bw, bh);
+            android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+            cm.setSaturation(1.22f);
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas oc = new android.graphics.Canvas(out);
+            android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+            p.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+            oc.drawBitmap(small, null, new android.graphics.Rect(0, 0, w, h), p);
+            small.recycle();
+            return out;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // === Адаптивная графика: FPS-монитор в реальном времени, при просадках чуть снижает качество ===
+    int perfTier = 0;
+    int perfLowStreak = 0, perfHighStreak = 0;
+    boolean perfGuardStarted = false;
+    int lastPerfFps = 60;
+
+    void startPerfGuard() {
+        if (perfGuardStarted) return;
+        perfGuardStarted = true;
+        android.os.Handler h = new android.os.Handler(getMainLooper());
+        final Runnable r = new Runnable() {
+            int lastFrames = 0;
+            long lastT = System.currentTimeMillis();
+            @Override public void run() {
+                try {
+                    if (!isFinishing()) {
+                        long t = System.currentTimeMillis();
+                        int f = (gameView != null && gameView.renderer != null) ? gameView.renderer.frameCount : 0;
+                        int fps = (int) Math.round((f - lastFrames) * 1000.0 / Math.max(1, t - lastT));
+                        lastFrames = f;
+                        lastT = t;
+                        if (game != null && game.running && !game.paused && curScrName.equals("hud")) {
+                            lastPerfFps = fps;
+                            if (fps < 42) {
+                                perfLowStreak++;
+                                perfHighStreak = 0;
+                            } else if (fps > 55) {
+                                perfHighStreak++;
+                                perfLowStreak = 0;
+                            } else {
+                                perfLowStreak = 0;
+                                perfHighStreak = 0;
+                            }
+                            if (perfLowStreak >= 2 && perfTier < 2) {
+                                perfTier++;
+                                applyPerfTier();
+                            } else if (perfHighStreak >= 8 && perfTier > 0) {
+                                perfTier--;
+                                applyPerfTier();
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+                h.postDelayed(this, 1000);
+            }
+        };
+        h.postDelayed(r, 1500);
+    }
+
+    void applyPerfTier() {
+        perfBlurDiv = perfTier == 0 ? 2 : perfTier == 1 ? 3 : 5;
+        try {
+            if (gameView != null && gameView.renderer != null) gameView.renderer.perfTier = perfTier;
+        } catch (Exception ignored) {}
     }
 
     void blurify(final android.app.Dialog d) {
@@ -5774,18 +6105,19 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(4), dp(11), dp(4), dp(11));
+        row.setPadding(dp(15), dp(11), dp(15), dp(11));
+        row.setBackground(pillTex(0x14FFFFFF, 0x33FFFFFF));
         TextView t = tx(title, 14.5f, TXT, false);
         row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final TextView sw = tx(on ? "ВКЛ" : "ВЫКЛ", 11, 0xFF1B1226, true);
         sw.setGravity(Gravity.CENTER);
-        sw.setBackground(solidTex(on ? GREEN : 0x33FFFFFF, dp(13)));
+        sw.setBackground(pillTex(on ? GREEN : 0x33FFFFFF, 0x55FFFFFF));
         sw.setPadding(dp(15), dp(7), dp(15), dp(7));
         final boolean[] state = {on};
         sw.setOnClickListener(v -> {
             state[0] = !state[0];
             sw.setText(state[0] ? "ВКЛ" : "ВЫКЛ");
-            sw.setBackground(solidTex(state[0] ? GREEN : 0x33FFFFFF, dp(13)));
+            sw.setBackground(pillTex(state[0] ? GREEN : 0x33FFFFFF, 0x55FFFFFF));
             audio.play("click");
             cb.run(state[0]);
         });
@@ -5799,10 +6131,14 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(4), dp(12), dp(4), dp(12));
+        row.setPadding(dp(2), dp(5), dp(2), dp(5));
         TextView t = tx(title, 14.5f, ACCENT, true);
+        t.setBackground(pillTex(0x14FFFFFF, 0x33FFFFFF));
+        t.setPadding(dp(15), dp(12), dp(15), dp(12));
         t.setOnClickListener(clk);
-        row.addView(t);
+        pressFx(t);
+        row.addView(t, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return row;
     }
 
@@ -5858,6 +6194,28 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
         return t;
     }
 
+    static final java.util.HashMap<String, Integer> ICON_TINTS = new java.util.HashMap<>();
+    static {
+        ICON_TINTS.put("icon_chart.png", 0xFF54E0A0);
+        ICON_TINTS.put("icon_wrench.png", 0xFFFFA94D);
+        ICON_TINTS.put("icon_gift.png", 0xFFFFC24B);
+        ICON_TINTS.put("icon_heart.png", 0xFFFF6B8A);
+        ICON_TINTS.put("icon_bolt.png", 0xFFFFE066);
+        ICON_TINTS.put("icon_star.png", 0xFFFFD24B);
+        ICON_TINTS.put("icon_mic.png", 0xFFFF7AD9);
+        ICON_TINTS.put("icon_flag.png", 0xFFFF8C42);
+        ICON_TINTS.put("icon_trash.png", 0xFFFF5C5C);
+        ICON_TINTS.put("icon_shield.png", 0xFF6FB7FF);
+        ICON_TINTS.put("icon_gear.png", 0xFF9FA8DA);
+        ICON_TINTS.put("icon_bell.png", 0xFFFFE066);
+        ICON_TINTS.put("icon_joystick.png", 0xFF4DE1FF);
+        ICON_TINTS.put("icon_users.png", 0xFF6FB7FF);
+        ICON_TINTS.put("icon_crown.png", 0xFFFFD24B);
+        ICON_TINTS.put("icon_play.png", 0xFF66E08A);
+        ICON_TINTS.put("icon_shop.png", 0xFFB48CFF);
+        ICON_TINTS.put("icon_players.png", 0xFF6FB7FF);
+    }
+
     android.text.SpannableString iconIco(String asset, String label) {
         android.text.SpannableString ss = new android.text.SpannableString("   " + label);
         try {
@@ -5865,6 +6223,8 @@ c.addView(actionRow(iconIco("icon_star.png", "Что нового в верси�
             int px = dp(21);
             bmp = android.graphics.Bitmap.createScaledBitmap(bmp, px, px, true);
             android.graphics.drawable.Drawable d = new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
+            Integer tc = ICON_TINTS.get(asset);
+            if (tc != null) d.setColorFilter(tc, android.graphics.PorterDuff.Mode.SRC_IN);
             d.setBounds(0, 0, px, px);
             ss.setSpan(new android.text.style.ImageSpan(d, android.text.style.ImageSpan.ALIGN_BOTTOM), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         } catch (Exception ignored) {

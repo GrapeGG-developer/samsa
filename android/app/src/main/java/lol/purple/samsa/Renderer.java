@@ -481,31 +481,42 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
         }
 
-        // статичная шкала здоровья: фиксированный размер на экране, поверх всего, без плашек
+        // статичная шкала здоровья: читаемая, с рамкой и плавной заливкой
         if (s.hp > 0 && !cleanHud3D) {
-            float frac = Math.max(0f, Math.min(1f, s.hp / s.hpMax));
             float topY = s.rad * 2.3f + 0.55f;
             float ddx = ex - bx, ddy = ey - topY, ddz = ez - bz;
             float dist = (float) Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
             if (dist < 0.01f) dist = 0.01f;
-            float u = dist * 0.0040f;
-            float yaw = (float) Math.atan2(ddx, ddz);
-            float pitch = (float) Math.atan2(ddy, (float) Math.sqrt(ddx * ddx + ddz * ddz));
-            GLES30.glEnable(GLES30.GL_BLEND);
-            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
-            GLES30.glDepthMask(false);
-            float barW = (s.boss ? 5.4f : 3.3f) * u;
-            float barH = (s.boss ? 0.62f : 0.46f) * u;
-            drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, -pitch, yaw, barW, barH, 0.015f), 0.06f, 0.05f, 0.10f, 1.7f, 0, 0, ex, ey, ez);
-            if (frac > 0.01f) {
-                float fillW = barW * frac;
-                float shift = (fillW - barW) * 0.5f;
-                float rx = (float) Math.cos(yaw), rz = -(float) Math.sin(yaw);
-                float hr = 0.30f + 1.05f * (1 - frac), hg = 0.28f + 0.92f * frac;
-                drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY, bz + rz * shift, -pitch, yaw, fillW, barH * 0.62f, 0.015f), hr, hg, 0.16f, 1.9f, 0, 0, ex, ey, ez);
+            if (perfTier < 2 || dist < 26f) {
+                if (s.hpAnim < 0f) s.hpAnim = s.hp;
+                s.hpAnim += (s.hp - s.hpAnim) * 0.18f;
+                float frac = Math.max(0f, Math.min(1f, s.hpAnim / s.hpMax));
+                float u = dist * 0.0042f;
+                float yaw = (float) Math.atan2(ddx, ddz);
+                float pitch = (float) Math.atan2(ddy, (float) Math.sqrt(ddx * ddx + ddz * ddz));
+                GLES30.glEnable(GLES30.GL_BLEND);
+                GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
+                GLES30.glDepthMask(false);
+                float barW = (s.boss ? 5.6f : 3.5f) * u;
+                float barH = (s.boss ? 0.72f : 0.54f) * u;
+                // тёмная рамка
+                drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, -pitch, yaw, barW + 0.16f * u, barH + 0.16f * u, 0.012f), 0.015f, 0.012f, 0.03f, 1.8f, 0, 0, ex, ey, ez);
+                // подложка
+                drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, -pitch, yaw, barW, barH, 0.015f), 0.10f, 0.07f, 0.13f, 1.7f, 0, 0, ex, ey, ez);
+                if (frac > 0.005f) {
+                    float fillW = barW * frac;
+                    float shift = (fillW - barW) * 0.5f;
+                    float rx = (float) Math.cos(yaw), rz = -(float) Math.sin(yaw);
+                    float hr = 0.34f + 1.15f * (1 - frac), hg = 0.30f + 1.02f * frac;
+                    drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY, bz + rz * shift, -pitch, yaw, fillW, barH * 0.68f, 0.015f), hr, hg, 0.18f, 1.9f, 0, 0, ex, ey, ez);
+                    if (perfTier == 0) {
+                        // светлая полоска-блик сверху
+                        drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY + barH * 0.22f, bz + rz * shift, -pitch, yaw, fillW, barH * 0.16f, 0.016f), Math.min(1f, hr * 1.25f), Math.min(1f, hg * 1.25f), 0.55f, 1.5f, 0, 0, ex, ey, ez);
+                    }
+                }
+                GLES30.glDepthMask(true);
+                GLES30.glDisable(GLES30.GL_BLEND);
             }
-            GLES30.glDepthMask(true);
-            GLES30.glDisable(GLES30.GL_BLEND);
         }
 
     }
@@ -521,6 +532,7 @@ public class Renderer implements GLSurfaceView.Renderer {
     SamPart[] samsaParts;
     public static int glowType = 0;
     public volatile boolean cleanHud3D = false; // скрыть 3D-UI для демо/видео
+    public volatile int perfTier = 0; // адаптивная графика: 0 полное, 1 щадящий, 2 экономный
     int texLabel = 0;
     public volatile int frameCount = 0;
     long lastFrameNs = 0;

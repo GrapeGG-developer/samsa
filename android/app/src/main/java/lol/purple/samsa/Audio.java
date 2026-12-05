@@ -93,54 +93,61 @@ public class Audio {
     }
     final java.util.ArrayList<Integer> radioOrder = new java.util.ArrayList<>();
     int radioIdx = 0, radioFails = 0;
-    boolean streamMode = true, streamStarted = false;
+    boolean streamMode = false, streamStarted = false;
     long streamCreatedAt = 0;
+
+    // ---- локальные треки: играют всегда, без интернета (главный источник) ----
+    static final String[] MUSIC_MENU = {"music_menu", "music_menu2", "music_menu3"};
+    static final String[] MUSIC_BATTLE = {"music_battle", "music_battle2", "music_battle3"};
+    static final String[] MUSIC_WIN = {"music_win"};
+    int localIdx = 0;
+    String desiredMusic = "";
 
     public void music(String name) {
         if (name.isEmpty()) {
+            desiredMusic = "";
             stopMusic();
+            musicName = "";
             return;
         }
-        if (streamMode) {
-            int want = name.equals("battle") ? 1 : name.equals("win") ? 2 : 0;
-            if (want != radioMode) {
-                radioMode = want;
-                radioOrder.clear();
-                radioIdx = 0;
-                for (int i = 0; i < radioSet().length; i++) radioOrder.add(i);
-                java.util.Collections.shuffle(radioOrder);
-                streamStarted = true;
-                stopMusic();
-                startStream();
-                return;
-            }
-            if (!streamStarted) {
-                streamStarted = true;
-                for (int i = 0; i < radioSet().length; i++) radioOrder.add(i);
-                java.util.Collections.shuffle(radioOrder);
-            }
-            if (music == null) {
-                startStream();
-            } else if (!music.isPlaying() && System.currentTimeMillis() - streamCreatedAt > 9000) {
-                startStream(); // застрял в prepareAsync — перезапуск
-            }
-            return;
-        }
-        // локальный запасной трек, если интернет недоступен
-        if (name.equals(musicName)) return;
-        musicName = name;
-        stopMusic();
+        desiredMusic = name;
         if (!enabled) return;
+        if (name.equals(musicName) && music != null && music.isPlaying()) return;
+        if (!name.equals(musicName)) localIdx = 0;
+        musicName = name;
+        playLocalNext();
+    }
+
+    void playLocalNext() {
+        stopMusic();
+        if (!enabled || desiredMusic.isEmpty()) return;
+        String[] list = desiredMusic.equals("battle") ? MUSIC_BATTLE
+                : desiredMusic.equals("win") ? MUSIC_WIN : MUSIC_MENU;
+        String track = list[Math.abs(localIdx) % list.length];
+        localIdx++;
         try {
             music = new MediaPlayer();
-            AssetFileDescriptor fd = ctx.getAssets().openFd("audio/music_" + name + ".wav");
+            AssetFileDescriptor fd = ctx.getAssets().openFd("audio/" + track + ".wav");
             music.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
-            music.setLooping(true);
             music.setVolume(0.32f * musVol, 0.32f * musVol);
+            music.setOnCompletionListener(p -> playLocalNext());
+            music.setOnErrorListener((p, w, e) -> {
+                music = null;
+                return true;
+            });
             music.prepare();
             music.start();
         } catch (Exception e) {
             music = null;
+        }
+    }
+
+    /** Пульс: если музыка затихла (сбой декодера/фокуса) — перезапускаем ту же пластинку. */
+    public void pump() {
+        if (!enabled || desiredMusic.isEmpty()) return;
+        if (music == null || !music.isPlaying()) {
+            musicName = desiredMusic;
+            playLocalNext();
         }
     }
 

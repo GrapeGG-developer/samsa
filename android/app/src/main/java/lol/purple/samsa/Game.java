@@ -86,7 +86,7 @@ public class Game {
 
     public static class Samsa {
         float atkT = 0, atkAnim = 0;
-        public float x, z, hp, hpMax, speed, hop, rot, rad, atkCd, flash;
+        public float x, z, hp, hpMax, speed, hop, rot, rad, atkCd, flash, hpAnim = -1f;
         public int type;
         public boolean boss;
     }
