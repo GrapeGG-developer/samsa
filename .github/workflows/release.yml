@@ -95,6 +95,7 @@ jobs:
           # 2) внешнее зеркало HuggingFace (если задан HF_TOKEN)
           MIRRORS=""
           cd "$GITHUB_WORKSPACE"
+          python3 -m pip install -q huggingface_hub || true
           if [ -n "$HF_TOKEN" ]; then
             if python3 tools/hf_upload.py "android/app/build/outputs/apk/Samsa-v${VER}-release.apk" "Samsa-v${VER}-release.apk"; then
               MIRRORS="https://huggingface.co/datasets/fdsdfsfds/samsa/resolve/main/Samsa-v${VER}-release.apk"

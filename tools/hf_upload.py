@@ -16,7 +16,8 @@ def main():
     try:
         from huggingface_hub import HfApi
     except Exception:
-        os.system("pip install -q huggingface_hub")
+        import subprocess
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub"])
         from huggingface_hub import HfApi
     api = HfApi(token=token)
     repo = "fdsdfsfds/samsa"
