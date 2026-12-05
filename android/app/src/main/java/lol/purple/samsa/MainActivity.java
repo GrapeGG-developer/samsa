@@ -182,6 +182,7 @@ public class MainActivity extends Activity {
     TextView hudHp, hudXp, hudWave, hudCoins, hudLevel, hudWeapon;
     View hpFill, xpFill;
     int lastHpState = -1;
+    static boolean showFps = false;
     LinearLayout levelCards, deathStats, shopList, friendsList;
     TextView waveBanner;
     Typeface fontReg, fontBold;
@@ -584,6 +585,15 @@ public class MainActivity extends Activity {
             c.addView(fb, fblp);
         }
 
+        if (isGrapeAcct() || prefs.dev() || prefs.channel().equals("tester") || prefs.channel().equals("pilot")) {
+            TextView tchip = tx(" \u0422\u0415\u0421\u0422\u0415\u0420-\u0421\u0411\u041E\u0420\u041A\u0410 ", 10.5f, 0xFF1B1226, true);
+            tchip.setBackground(solidTex(GOLD, dp(10)));
+            tchip.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tcp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tcp.bottomMargin = dp(6);
+            c.addView(tchip, tcp);
+        }
         // === игровой расклад как в Archero: В БОЙ по центру снизу ===
         View menuSpacer = new View(this);
         c.addView(menuSpacer, new LinearLayout.LayoutParams(1, 0, 1f));
@@ -1570,7 +1580,28 @@ public class MainActivity extends Activity {
         }
 
         c.addView(sectionLabel("\uD83D\uDD04 ОБНОВЛЕНИЯ"));
-        c.addView(actionRow("✨ Что нового в версии", v -> {
+                if (isGrapeAcct() || prefs.dev() || prefs.channel().equals("tester") || prefs.channel().equals("pilot")) {
+            c.addView(sectionLabel("\uD83E\uDDEA \u0422\u0415\u0421\u0422\u0415\u0420\u0421\u041A\u0418\u0415 \u0418\u041D\u0421\u0422\u0420\u0423\u041C\u0415\u041D\u0422\u042B"));
+            c.addView(toggleRow("FPS-\u0441\u0447\u0451\u0442\u0447\u0438\u043A", showFps, v -> showFps = v));
+            c.addView(toggleRow(" \u0427\u0438\u0441\u0442\u044B\u0439 HUD (\u0434\u043B\u044F \u0432\u0438\u0434\u0435\u043E)", gameView != null && gameView.renderer.cleanHud3D, v -> {
+                if (gameView != null) gameView.renderer.cleanHud3D = v;
+            }));
+            c.addView(actionRow("\uD83C\uDF81 +1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432 (\u0442\u0435\u0441\u0442)", v -> {
+                prefs.setCoins(prefs.coins() + 1000);
+                refreshCoinsLabels();
+                toast("+1000 \u0421-\u043A\u043E\u0438\u043D\u043E\u0432 (\u0442\u0435\u0441\u0442)");
+            }));
+            c.addView(actionRow("❤ Полное здоровье", v -> {
+                game.hp = game.hpMax;
+                toast("HP \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E");
+            }));
+            c.addView(actionRow("⚡ Пропустить волну", v -> {
+                game.samsas.clear();
+                game.spawned = game.waveQuota;
+                toast(" \u0412\u043E\u043B\u043D\u0430 \u0431\u0443\u0434\u0435\u0442 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u0430");
+            }));
+        }
+c.addView(actionRow("✨ Что нового в версии", v -> {
             audio.play("click");
             showWhatsNew();
         }));
@@ -2457,13 +2488,16 @@ public class MainActivity extends Activity {
     }
 
     void showDeath() {
-        prefs.setCoins(prefs.coins() + game.runCoins);
+        int earned = game.runCoins;
+        prefs.setCoins(prefs.coins() + earned);
+        game.runCoins = 0;
+        refreshCoinsLabels();
         prefs.bestWave(game.wave);
         prefs.bestKills(game.kills);
         deathStats.removeAllViews();
         deathStats.addView(center("Волна: " + game.wave, 16, TXT, true));
         deathStats.addView(center("Убито самс: " + game.kills, 14, SUB, false));
-        deathStats.addView(center("Монет заработано: " + game.runCoins, 14, GOLD, false));
+        deathStats.addView(center("Монет заработано: " + earned, 14, GOLD, false));
         showOnly(scrDeath);
         audio.play("death");
         audio.music("menu");
@@ -2507,7 +2541,7 @@ public class MainActivity extends Activity {
                     hudCoins.setScaleY(1.22f);
                     hudCoins.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
                 }
-                hudHp.setText(Math.round(game.hp) + "/" + Math.round(game.hpMax));
+                hudHp.setText(Math.round(game.hp) + "/" + Math.round(game.hpMax) + (showFps ? "  \u00B7  " + Math.round(fpsAvg) + " fps" : ""));
                 if (lastHpShown > 0 && game.hp < lastHpShown && damageVignette != null
                         && System.currentTimeMillis() - lastVigilAt > 420) {
                     lastVigilAt = System.currentTimeMillis();
@@ -2875,6 +2909,11 @@ public class MainActivity extends Activity {
         }));
         c.addView(menuBtn("\u2302  В меню", 0x22FFFFFF, TXT, v -> {
             audio.play("click");
+                if (game.runCoins > 0) {
+                    prefs.setCoins(prefs.coins() + game.runCoins);
+                    game.runCoins = 0;
+                    refreshCoinsLabels();
+                }
             showMenu();
         }));
     }
@@ -2911,6 +2950,17 @@ public class MainActivity extends Activity {
             o.put("shockCdMax", (double) game.shockCdMax);
             o.put("shockR", (double) game.shockR);
             o.put("shockDmg", (double) game.shockDmg);
+            o.put("armor", (double) game.armor);
+            o.put("coinMul", (double) game.coinMul);
+            o.put("xpMul", (double) game.xpMul);
+            o.put("revive", game.revive);
+            o.put("pierce", game.pierce);
+            o.put("homing", (double) game.homing);
+            o.put("shotSpd", (double) game.shotSpd);
+            o.put("bulletSize", (double) game.bulletSize);
+            o.put("spawned", game.spawned);
+            o.put("waveQuota", game.waveQuota);
+            o.put("gameMode", game.gameMode);
             o.put("hpRegen", (double) game.hpRegen);
             o.put("kills", game.kills);
             o.put("runCoins", game.runCoins);
@@ -2947,10 +2997,22 @@ public class MainActivity extends Activity {
             game.shockR = (float) o.optDouble("shockR", 3.2);
             game.shockDmg = (float) o.optDouble("shockDmg", 22);
             game.hpRegen = (float) o.optDouble("hpRegen", 0);
+            game.armor = (float) o.optDouble("armor", 0);
+            game.coinMul = (float) o.optDouble("coinMul", 1);
+            game.xpMul = (float) o.optDouble("xpMul", 1);
+            game.revive = o.optInt("revive", 0);
+            game.pierce = o.optInt("pierce", 0);
+            game.homing = (float) o.optDouble("homing", 0);
+            game.shotSpd = (float) o.optDouble("shotSpd", 1);
+            game.bulletSize = (float) o.optDouble("bulletSize", 1);
+            game.spawned = o.optInt("spawned", 0);
+            game.waveQuota = o.optInt("waveQuota", 5 + game.wave * 2);
+            game.gameMode = o.optInt("gameMode", 0);
             game.kills = o.optInt("kills", 0);
             game.runCoins = o.optInt("runCoins", 0);
             audio.play("level");
             toast("Загружено: волна " + game.wave);
+            prefs.putSlot(slot, ""); // слот одноразовый — повторная загрузка невозможна
         } catch (Exception e) {
             toast("Не удалось загрузить слот " + slot);
         }
@@ -2980,17 +3042,37 @@ public class MainActivity extends Activity {
 
     void loadSlotDialog() {
         final AlertDialog[] dd = new AlertDialog[1];
-        LinearLayout body = dialogBody("Загрузка", "Выбери сохранение");
+        LinearLayout body = dialogBody(" \u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430", "\u0421\u043B\u043E\u0442 \u043E\u0434\u043D\u043E\u0440\u0430\u0437\u043E\u0432\u044B\u0439: \u0443\u0434\u0430\u043B\u044F\u0435\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438");
         for (int i = 1; i <= 3; i++) {
             final int slot = i;
             String meta = slotMeta(slot);
-            body.addView(menuBtn("Слот " + slot + (meta.isEmpty() ? "  ·  пуст" : "  ·  " + meta), meta.isEmpty() ? 0x14FFFFFF : 0x22FFFFFF, meta.isEmpty() ? SUB : TXT, v -> {
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout btn = menuBtn(" \u0421\u043B\u043E\u0442 " + slot + (meta.isEmpty() ? "  \u00B7  \u043F\u0443\u0441\u0442" : "  \u00B7  " + meta), 0x22FFFFFF, TXT, v -> {
                 audio.play("click");
-                if (dd[0] != null) dd[0].dismiss();
+                if (prefs.slot(slot).isEmpty()) {
+                    toast(" \u0421\u043B\u043E\u0442 " + slot + " \u043F\u0443\u0441\u0442");
+                    return;
+                }
                 loadRun(slot);
-            }));
+                if (dd[0] != null) dd[0].dismiss();
+            });
+            r.addView(btn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (!meta.isEmpty()) {
+                TextView del = tx("  \uD83D\uDDD1  ", 15, 0xFFFF6B7A, true);
+                del.setOnClickListener(v -> {
+                    audio.play("hurt");
+                    prefs.putSlot(slot, "");
+                    toast(" \u0421\u043B\u043E\u0442 " + slot + " \u0443\u0434\u0430\u043B\u0451\u043D");
+                    if (dd[0] != null) dd[0].dismiss();
+                    loadSlotDialog();
+                });
+                r.addView(del);
+            }
+            body.addView(r);
         }
-        body.addView(menuBtn("Отмена", 0x22FFFFFF, SUB, v -> {
+        body.addView(menuBtn(" \u041E\u0442\u043C\u0435\u043D\u0430", 0x22FFFFFF, SUB, v -> {
             audio.play("click");
             if (dd[0] != null) dd[0].dismiss();
         }));
@@ -2998,9 +3080,6 @@ public class MainActivity extends Activity {
         dd[0].getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         dd[0].show();
     }
-
-    // ---------- админ-панель ----------
-
     void renameDialog(final long pid, final String oldNick) {
         final EditText input = new EditText(this);
         input.setText(oldNick);
@@ -3392,8 +3471,8 @@ public class MainActivity extends Activity {
                             head.setGravity(Gravity.CENTER_VERTICAL);
                             head.addView(tx(o.optString("version", "?") + "  (" + o.optString("build", "?") + ")", 15, TXT, true),
                                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                            TextView chip = tx(" " + relChannelLabel(ch) + " ", 11, 0xFF1B1226, true);
-                            chip.setBackground(solidTex(ch.equals("pilot") ? 0xFFFF8A3D : ch.equals("tester") ? GOLD : GREEN, dp(10)));
+                            TextView chip = tx(" " + (ch.equals("revoked") ? "\u2715 \u041E\u0442\u043E\u0437\u0432\u0430\u043D\u043E" : relChannelLabel(ch)) + " ", 11, 0xFF1B1226, true);
+                            chip.setBackground(solidTex(ch.equals("revoked") ? 0xFF8A8A9A : ch.equals("pilot") ? 0xFFFF8A3D : ch.equals("tester") ? GOLD : GREEN, dp(10)));
                             head.addView(chip);
                             row.addView(head);
                             String notes = o.optString("notes", "");
@@ -3419,6 +3498,14 @@ public class MainActivity extends Activity {
                                 bts.addView(shopBtn(" \u2190 \u0422\u0435\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F ", 0x33FFC94A, 0xFFFFC94A, v -> promote(rid, "tester", list)));
                                 bts.addView(shopBtn(" \u2190 \u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C \u0432 \u043F\u0438\u043B\u043E\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
                             }
+                            if (isGrapeAcct()) {
+                                if (ch.equals("revoked")) {
+                                    bts.addView(shopBtn(" \u2190 \u0412 \u043F\u0438\u043B\u043E\u0442 ", 0x33FF8A3D, 0xFFFF8A3D, v -> promote(rid, "pilot", list)));
+                                    bts.addView(shopBtn(" \uD83D\uDDD1 \u0423\u0434\u0430\u043B\u0438\u0442\u044C ", 0x33FF4D5E, 0xFFFF6B7A, v -> deleteRel(rid, list)));
+                                } else {
+                                    bts.addView(shopBtn(" \u2715 \u041E\u0442\u043E\u0437\u0432\u0430\u0442\u044C ", 0x33FF4D5E, 0xFFFF6B7A, v -> promote(rid, "revoked", list)));
+                                }
+                            }
                             if (bts.getChildCount() > 0) row.addView(bts);
                             list.addView(row);
                         } catch (Exception ignored) {}
@@ -3440,6 +3527,17 @@ public class MainActivity extends Activity {
             try { Net.promoteRelease(rid, ch); } catch (Exception ignored) {}
             runOnUiThread(() -> {
                 toast("\u041A\u0430\u043D\u0430\u043B: " + relChannelLabel(ch));
+                adminChannelsDialogRefresh(list);
+            });
+        }).start();
+    }
+
+    void deleteRel(final long rid, final LinearLayout list) {
+        audio.play("click");
+        new Thread(() -> {
+            try { Net.deleteRelease(rid); } catch (Exception ignored) {}
+            runOnUiThread(() -> {
+                toast(" \u0420\u0435\u043B\u0438\u0437 \u0443\u0434\u0430\u043B\u0451\u043D");
                 adminChannelsDialogRefresh(list);
             });
         }).start();
@@ -4212,6 +4310,7 @@ public class MainActivity extends Activity {
                 if (build <= buildNumber()) continue;
                 long target = 0;
                 try { target = Long.parseLong(r.optString("target_id", "0")); } catch (Exception ignored) {}
+                if (ch.equals("revoked")) { hold = true; continue; }
                 boolean ok;
                 if (ch.equals("pilot")) ok = isGrapeAcct();
                 else if (ch.equals("tester")) ok = tester;

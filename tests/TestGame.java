@@ -427,6 +427,21 @@ public class TestGame {
         float probe = Math.max(0f, (7 + 3 * 0.75f) * (1 - 1.8f));
         check("dmg.clampMath", probe == 0f);
 
+        // 63. компактное сохранение: пули/броня/возрождение переживают save/load
+        g = newGame();
+        g.bulletSize = 1.35f; g.armor = 0.3f; g.revive = 2; g.shotSpd = 1.25f;
+        Game gSv = new Game();
+        gSv.loadState(g.saveState());
+        check("save.bulletsArmor", Math.abs(gSv.bulletSize - 1.35f) < 0.01f
+                && Math.abs(gSv.armor - 0.3f) < 0.01f && gSv.revive == 2
+                && Math.abs(gSv.shotSpd - 1.25f) < 0.01f);
+
+        // 64. формула очков стабильна
+        g = newGame();
+        g.gameMode = 1;
+        g.kills = 7; g.wave = 4; g.runCoins = 30;
+        check("score.survivalStable", g.score() == 7 * 10 + 4 * 25 + 30 / 5);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }
