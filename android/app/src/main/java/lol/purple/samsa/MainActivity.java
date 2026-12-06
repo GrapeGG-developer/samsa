@@ -259,6 +259,7 @@ public class MainActivity extends Activity {
     int lastHpState = -1;
     static boolean showFps = false;
     LinearLayout levelCards, deathStats, shopList, friendsList;
+    TextView deathTitle;
     TextView waveBanner;
     Typeface fontReg, fontBold;
 
@@ -306,7 +307,14 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> toast(" \u0415\u0436\u0435\u0434\u043D\u0435\u0432\u043A\u0430: 3 \u0432\u043E\u043B\u043D\u044B \u0437\u0430 \u0434\u0435\u043D\u044C \u2014 +250 \u043C\u043E\u043D\u0435\u0442!"));
                     }
                 } catch (Exception ignored) {}
-                runOnUiThread(() -> showBanner("\u2705 \u0412\u043E\u043B\u043D\u0430 " + wave + " \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430! \u0422\u043E\u0440\u0433\u043E\u0432\u0435\u0446 \u043F\u0440\u0438\u0431\u044B\u043B \u00B7 \u0431\u043E\u043D\u0443\u0441 \u043C\u043E\u043D\u0435\u0442"));
+                runOnUiThread(() -> {
+                    if (game.gameMode == 2) {
+                        if (game.runWon) showVictory();
+                        else showBanner("✅ Волна " + wave + " пройдена!");
+                    } else {
+                        showBanner("✅ Волна " + wave + " пройдена! Торговец прибыл · бонус монет");
+                    }
+                });
             }
             @Override public void onHurt() {
                 runOnUiThread(() -> {
@@ -808,10 +816,10 @@ public class MainActivity extends Activity {
         scrMap.setBackground(orbsBg());
         LinearLayout head = header("\u25B6 Выбор карты");
         scrMap.addView(head);
-        final TextView modeBtn = shopBtn(menuMode == 1 ? " \u0420\u0435\u0436\u0438\u043C: \u0412\u042B\u0416\u0418\u0412\u0410\u041D\u0418\u0415 " : " \u0420\u0435\u0436\u0438\u043C: \u0412\u041E\u041B\u041D\u042B ",
-                menuMode == 1 ? GOLD : ACCENT, 0xFF1B1226, v -> {
+        final TextView modeBtn = shopBtn(menuMode == 1 ? " Режим: ВЫЖИВАНИЕ " : menuMode == 2 ? " Режим: ЗАБЕГ " : " Режим: ВОЛНЫ ",
+                menuMode == 2 ? 0xFFFF8C42 : menuMode == 1 ? GOLD : ACCENT, 0xFF1B1226, v -> {
             audio.play("click");
-            menuMode = menuMode == 1 ? 0 : 1;
+            menuMode = (menuMode + 1) % 3;
             scrMap.removeAllViews();
             buildMapSelect();
             showOnly(scrMap);
@@ -1005,7 +1013,8 @@ public class MainActivity extends Activity {
         c.setPadding(dp(24), 0, dp(24), 0);
         scrDeath.addView(c, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        c.addView(center("\uD83E\uDD5F САМСЫ ПОБЕДИЛИ", 23, 0xFFFF6B7A, true));
+        deathTitle = center("САМСЫ ПОБЕДИЛИ", 23, 0xFFFF6B7A, true);
+        c.addView(deathTitle);
         deathStats = new LinearLayout(this);
         deathStats.setOrientation(LinearLayout.VERTICAL);
         deathStats.setGravity(Gravity.CENTER);
@@ -1687,6 +1696,14 @@ public class MainActivity extends Activity {
             rebuildSettings();
         }));
         c.addView(toggleRow(iconIco("icon_chart.png", "FPS-счётчик"), showFps, v -> showFps = v));
+        c.addView(toggleRow(iconIco("icon_bolt.png", "Автоогонь (стреляет сам)"), prefs.autoFire(), v -> {
+            prefs.setAutoFire(v);
+            Game.autoFire = v;
+        }));
+        c.addView(toggleRow(iconIco("icon_shield.png", "Прицел-помощь"), prefs.aimAssist(), v -> {
+            prefs.setAimAssist(v);
+            Game.aimAssist = v;
+        }));
         c.addView(actionRow(iconIco("icon_chart.png", "Диагностика и отчёт"), v -> {
             audio.play("click");
             openDiagnostics();
@@ -3007,6 +3024,8 @@ public class MainActivity extends Activity {
 
     void startGame(int mapId) {
         game.gameMode = menuMode;
+        Game.autoFire = prefs.autoFire();
+        Game.aimAssist = prefs.aimAssist();
         game.weapon = prefs.weapon();
         game.wskin = prefs.wskin();
         game.start(mapId);
@@ -3015,7 +3034,8 @@ public class MainActivity extends Activity {
         showOnly(scrHud);
         audio.music("battle");
         Telemetry.onGameStart(this, game);
-        showBanner("Волна 1");
+        if (game.gameMode == 2) showBanner("Забег · " + Game.runModName(game.runMod));
+        else showBanner("Волна 1");
     }
 
     String weaponTitle() {
@@ -3095,7 +3115,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    void showVictory() {
+        int earned = Math.round(game.runCoins * 1.5f);
+        prefs.setCoins(prefs.coins() + earned);
+        game.runCoins = 0;
+        refreshCoinsLabels();
+        prefs.bestWave(game.wave);
+        prefs.bestKills(game.kills);
+        if (deathTitle != null) deathTitle.setText("РАН ПРОЙДЕН!");
+        deathStats.removeAllViews();
+        deathStats.addView(center("Модификатор: " + Game.runModName(game.runMod), 12.5f, SUB, false));
+        deathStats.addView(center("Убито самс: " + game.kills, 14, TXT, false));
+        deathStats.addView(center("Монет заработано: " + earned + " (бонус x1.5)", 14, GOLD, false));
+        showOnly(scrDeath);
+        audio.play("level");
+        audio.music("win");
+    }
+
     void showDeath() {
+        if (deathTitle != null) deathTitle.setText("САМСЫ ПОБЕДИЛИ");
         int earned = game.runCoins;
         prefs.setCoins(prefs.coins() + earned);
         game.runCoins = 0;
@@ -3124,9 +3162,14 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             if (scrHud.getVisibility() == View.VISIBLE) {
-                hudWave.setText(game.waveActive
-                        ? "Волна " + game.wave + " \u00B7 \u0432рагов: " + Math.max(0, game.waveQuota - game.spawned + game.samsas.size())
-                        : "\u041F\u0435\u0440\u0435\u0440\u044B\u0432 \u00B7 " + Math.max(0, (int) Math.ceil(game.breakLen() - game.waveT)) + " \u0441");
+                if (game.gameMode == 2) {
+                    hudWave.setText(game.waveActive
+                            ? "Забег · волна " + game.wave + "/" + Game.RUN_WAVES + " · врагов: " + Math.max(0, game.waveQuota - game.spawned + game.samsas.size())
+                            : (game.runWon ? "Ран пройден!" : "Перерыв · " + Math.max(0, (int) Math.ceil(game.breakLen() - game.waveT)) + " с"));
+                } else
+                    hudWave.setText(game.waveActive
+                            ? "Волна " + game.wave + " · врагов: " + Math.max(0, game.waveQuota - game.spawned + game.samsas.size())
+                            : "Перерыв · " + Math.max(0, (int) Math.ceil(game.breakLen() - game.waveT)) + " с");
                 if (merchantBtn != null) {
                     boolean showM = game.merchant != null && game.running && !game.paused && !game.dead;
                     merchantBtn.setVisibility(showM ? View.VISIBLE : View.GONE);
@@ -4773,6 +4816,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.10.0", "V1.6.6.10.0-Build 53 «Забег»: первый шаг к роглайту — новый режим «Забег»"},
+            {"1.6.6.10.0", "Забег: 10 волн, процедурная арена, случайный модификатор, финал с боссом"},
+            {"1.6.6.10.0", "Управление прокачано: автоогонь, прицел-помощь, крупнее стики, точнее прицел"},
+            {"1.6.6.10.0", "Победа в забеге — отдельный экран с бонусом x1.5 монет"},
             {"1.6.6.9.0", "V1.6.6.9.0-Build 52 «Лоск»: настоящее размытие, удобный интерфейс, живая музыка"},
             {"1.6.6.9.0", "Размытие по-настоящему гладкое; при просадках FPS графика чуть снижается сама"},
             {"1.6.6.9.0", "Настройки без дублей, цветные иконки, границы у кнопок, аватарка — явно и понятно"},
@@ -5178,6 +5225,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.10")) return "«Забег»";
         if (v.startsWith("1.6.6.9")) return "«Лоск»";
         if (v.startsWith("1.6.6.8")) return "«Маяк»";
         if (v.startsWith("1.6.6.7")) return "«Надёжный»";

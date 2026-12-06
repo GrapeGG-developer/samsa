@@ -248,6 +248,14 @@ public class Prefs {
 
     public void setEulaAccepted(boolean v) { sp.edit().putBoolean("eula", v).apply(); }
 
+    public boolean autoFire() { return sp.getBoolean("autofire", true); }
+
+    public void setAutoFire(boolean v) { sp.edit().putBoolean("autofire", v).apply(); }
+
+    public boolean aimAssist() { return sp.getBoolean("aimassist", true); }
+
+    public void setAimAssist(boolean v) { sp.edit().putBoolean("aimassist", v).apply(); }
+
     public boolean musicOn() { return sp.getBoolean("muson", true); }
 
     public void setMusicOn(boolean v) { sp.edit().putBoolean("muson", v).apply(); }

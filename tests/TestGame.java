@@ -442,6 +442,31 @@ public class TestGame {
         g.kills = 7; g.wave = 4; g.runCoins = 30;
         check("score.survivalStable", g.score() == 7 * 10 + 4 * 25 + 30 / 5);
 
+        // 66. забег: имена модификаторов определены для всех5
+        boolean namesOk = true;
+        for (int mi = 0; mi < 5; mi++) {
+            if (Game.runModName(mi) == null || Game.runModName(mi).length() < 5) namesOk = false;
+        }
+        check("run.modNames", namesOk);
+
+        // 67. забег: короткий перерыв между волнами
+        g = newGame();
+        g.gameMode = 2;
+        check("run.breakLen", g.breakLen() == 3.5f);
+
+        // 68. забег: модификатор «Богатые» применяется
+        g = newGame();
+        g.gameMode = 2;
+        g.applyRunMod(4);
+        check("run.modRich", g.runCoinMul == 2f && Math.abs(g.runEnemyHp - 1.2f) < 0.001f && g.runMod == 4);
+
+        // 69. забег: квота волн масштабируется модификатором «Орда»
+        g = newGame();
+        g.gameMode = 2;
+        g.applyRunMod(2);
+        int quota = Math.round((6 + 3 * 2) * g.runQuotaMul);
+        check("run.quotaOrda", quota == 18 && g.runXpMul == 1.5f);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }

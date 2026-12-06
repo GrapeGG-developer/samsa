@@ -40,7 +40,7 @@ public class JoystickView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        rad = Math.min(w * 0.148f, h * 0.082f); // компактные
+        rad = Math.min(w * 0.168f, h * 0.094f); // удобные для больших пальцев
         lhx = lcx = w * 0.235f;
         rhx = rcx = w * 0.765f;
         lhy = rhy = lcy = rcy = h - rad - dpx(58);
@@ -150,24 +150,24 @@ public class JoystickView extends View {
         }
         tInX *= sensMul; tInZ *= sensMul;
         tAimX *= sensMul; tAimZ *= sensMul;
-        // мягкий дедзон
-        float dz = 0.12f;
+        // мягкий дедзон: движение — как раньше, прицел — чувствительнее
+        float dzI = 0.12f, dzA = 0.085f;
         float mI = (float) Math.sqrt(tInX * tInX + tInZ * tInZ);
-        if (mI < dz) { tInX = 0; tInZ = 0; }
+        if (mI < dzI) { tInX = 0; tInZ = 0; }
         else {
-            float kI = (mI - dz) / (1 - dz) / mI;
+            float kI = (mI - dzI) / (1 - dzI) / mI;
             tInX *= kI; tInZ *= kI;
         }
         float mA = (float) Math.sqrt(tAimX * tAimX + tAimZ * tAimZ);
-        if (mA < dz) { tAimX = 0; tAimZ = 0; }
+        if (mA < dzA) { tAimX = 0; tAimZ = 0; }
         else {
-            float kA = (mA - dz) / (1 - dz) / mA;
+            float kA = (mA - dzA) / (1 - dzA) / mA;
             tAimX *= kA; tAimZ *= kA;
         }
         // плавный разгон: квадратичная кривая — точнее у центра
         tInX = signPow(tInX); tInZ = signPow(tInZ);
         tAimX = signPow(tAimX); tAimZ = signPow(tAimZ);
-        float k = 0.55f;
+        float k = 0.68f;
         if (lAct) {
             smInX += (clamp(tInX) - smInX) * k;
             smInZ += (clamp(tInZ) - smInZ) * k;

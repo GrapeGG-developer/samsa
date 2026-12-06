@@ -48,8 +48,37 @@ public class Game {
     public float waveT = 0, spawnT = 0, time = 0, fireT = 0;
     public boolean running = false, paused = false, dead = false;
     public boolean demo = false;
-    public int gameMode = 0; // 0 — волны, 1 — выживание
-    public float breakLen() { return gameMode == 1 ? 2f : 7f; }
+    public int gameMode = 0; // 0 — волны, 1 — выживание, 2 — забег (роглайт)
+    public static final int RUN_WAVES = 10;
+    public int runMod = -1;
+    public boolean runWon = false;
+    public long runSeed = 0;
+    public float runCoinMul = 1, runEnemySpd = 1, runEnemyHp = 1, runDmgIn = 1, runDmgOut = 1, runXpMul = 1, runQuotaMul = 1;
+    public static boolean autoFire = true, aimAssist = true;
+    public float breakLen() { return gameMode == 1 ? 2f : gameMode == 2 ? 3.5f : 7f; }
+
+    public static String runModName(int m) {
+        switch (m) {
+            case 0: return "Разогретые: быстрые враги, x1.5 монет";
+            case 1: return "Хрупкие: x1.6 урона по тебе, x1.5 твой";
+            case 2: return "Орда: врагов больше, x1.5 опыта";
+            case 3: return "Крепкие: враги живучее, крит +10%";
+            case 4: return "Богатые: x2 монеты, враги живучее";
+        }
+        return "Без модификатора";
+    }
+
+    void applyRunMod(int m) {
+        runMod = m;
+        runCoinMul = runEnemySpd = runEnemyHp = runDmgIn = runDmgOut = runXpMul = runQuotaMul = 1;
+        switch (m) {
+            case 0: runEnemySpd = 1.25f; runCoinMul = 1.5f; break;
+            case 1: runDmgIn = 1.6f; runDmgOut = 1.5f; break;
+            case 2: runQuotaMul = 1.5f; runXpMul = 1.5f; break;
+            case 3: runEnemyHp = 1.35f; crit = 0.16f; break;
+            case 4: runCoinMul = 2f; runEnemyHp = 1.2f; break;
+        }
+    }
 
     public int score() { return kills * 10 + wave * 25 + runCoins / 5; }
     float demoT = 0;
@@ -178,6 +207,9 @@ public class Game {
         tracers.clear();
         bullets.clear();
         dmgNums.clear();
+        runWon = false;
+        runSeed = 0;
+        applyRunMod(-1);
         buildObsts(map);
         px = 0;
         pz = 0;
@@ -213,6 +245,11 @@ public class Game {
         paused = false;
         running = true;
         shake = 0;
+        if (gameMode == 2) {
+            runSeed = rnd.nextLong() & Long.MAX_VALUE;
+            applyRunMod(rnd.nextInt(5));
+            buildObsts(map);
+        }
     }
 
     public synchronized void update(float dt) {
@@ -275,6 +312,28 @@ public class Game {
             while (dsa > Math.PI) dsa -= 2 * Math.PI;
             while (dsa < -Math.PI) dsa += 2 * Math.PI;
             aimAngle += dsa * Math.min(1, dt * 12);
+            // прицел-помощь: мягкое притяжение к врагу в конусе
+            if (aimAssist) {
+                Samsa best = null;
+                float bestD = 24f;
+                for (Samsa sm : samsas) {
+                    float nbx = sm.x - px, nbz = sm.z - pz;
+                    float dist = (float) Math.sqrt(nbx * nbx + nbz * nbz);
+                    if (dist > bestD) continue;
+                    float ta = (float) Math.atan2(nbx, nbz);
+                    float da2 = ta - aimAngle;
+                    while (da2 > Math.PI) da2 -= 2 * Math.PI;
+                    while (da2 < -Math.PI) da2 += 2 * Math.PI;
+                    if (Math.abs(da2) < 0.5f) { best = sm; bestD = dist; }
+                }
+                if (best != null) {
+                    float ta = (float) Math.atan2(best.x - px, best.z - pz);
+                    float da2 = ta - aimAngle;
+                    while (da2 > Math.PI) da2 -= 2 * Math.PI;
+                    while (da2 < -Math.PI) da2 += 2 * Math.PI;
+                    aimAngle += da2 * Math.min(1, dt * 9);
+                }
+            }
         } else
         // поворот к ближайшей цели
         {
@@ -299,9 +358,16 @@ public class Game {
         fireT -= dt;
         if (viewKick > 0) viewKick -= dt * 3.2f;
         if (muzzleT > 0) muzzleT -= dt * 9;
-        // стреляем ТОЛЬКО когда держим правый стик — никакой авто-стрельбы
+        // правый стик — всегда стреляет; автоогонь добавляет стрельбу и без стика
         boolean aimStick = aimX * aimX + aimZ * aimZ > 0.06f;
-        if (aimStick && fireT <= 0) fire();
+        boolean wantFire = aimStick;
+        if (!wantFire && autoFire) {
+            for (Samsa sm : samsas) {
+                float sdx = sm.x - px, sdz = sm.z - pz;
+                if (sdx * sdx + sdz * sdz < 576f) { wantFire = true; break; }
+            }
+        }
+        if (wantFire && fireT <= 0) fire();
 
         // шок-навык применяется сам, когда готов и рядом враги
         if (shockCd <= 0) {
@@ -334,17 +400,18 @@ public class Game {
                 waveT = 0;
                 runCoins = addSat(runCoins, 25 + wave * 6);
                 if (gameMode == 0) spawnMerchant();
+                if (gameMode == 2 && wave >= RUN_WAVES) runWon = true;
                 if (listener != null) listener.onWaveCleared(wave);
             }
         } else {
             waveT += dt;
-            if (waveT > breakLen()) {
+            if (waveT > breakLen() && !runWon) {
                 waveT = 0;
                 wave++;
                 sfx("wave");
-                setMap((wave - 1) % 7);
+                if (gameMode != 2) setMap((wave - 1) % 7);
                 if (merchant != null && merchant.used) merchant = null;
-                waveQuota = gameMode == 1 ? (8 + wave * 3) : (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
+                waveQuota = gameMode == 1 ? (8 + wave * 3) : gameMode == 2 ? Math.round((6 + wave * 2) * runQuotaMul) : (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
                 spawned = 0;
                 waveActive = true;
                 if (wave % 10 == 0) spawnMegaBoss(); else if (wave % 5 == 0) spawnBoss();
@@ -418,7 +485,7 @@ public class Game {
                     float dd2 = (float) Math.sqrt(ddx * ddx + ddz * ddz);
                     if (dd2 < sm.rad + 1.5f) {
                         float dmgIn = Math.max(0f, (7 + wave * 0.75f) * (1 - armor));
-                        hp -= dmgIn;
+                        hp -= dmgIn * runDmgIn;
                         if (dmgIn > 0) sfx("hurt");
                         shake = 0.55f;
                         burst((px + sm.x) / 2, 1.25f, (pz + sm.z) / 2, 7, 1f, 0.55f, 0.25f);
@@ -477,7 +544,7 @@ public class Game {
                     float ddx = pp.x - px, ddz = pp.z - pz;
                     if (ddx * ddx + ddz * ddz < 49f) { teamMul = 120; break; }
                 }
-                runCoins = addSat(runCoins, Math.round(cn.value * teamMul / 100f * coinMul));
+                runCoins = addSat(runCoins, Math.round(cn.value * teamMul / 100f * coinMul * runCoinMul));
                 if (listener != null) listener.onSound("coin");
             }
         }
@@ -595,7 +662,7 @@ public class Game {
             b.vx = (float) Math.sin(a) * speed;
             b.vz = (float) Math.cos(a) * speed;
             boolean isCrit = rnd.nextFloat() < crit;
-            b.dmg = st[0] * Math.max(1, st[2]) * 0.9f * dmgMul * (isCrit ? critMul : 1);
+            b.dmg = st[0] * Math.max(1, st[2]) * 0.9f * dmgMul * runDmgOut * (isCrit ? critMul : 1);
             b.crit = isCrit;
             b.life = 2.2f;
             b.size = size;
@@ -768,7 +835,7 @@ public class Game {
     }
 
     void gainXp(int v) {
-        xp = addSat(xp, Math.round(v * xpMul));
+        xp = addSat(xp, Math.round(v * xpMul * runXpMul));
         if (xp >= xpNeed && !dead) {
             xp -= xpNeed;
             level++;
@@ -923,6 +990,8 @@ public class Game {
             case 5: sm.hp = 125 * diff; sm.speed = 2.05f; sm.rad = 1.42f; break;
             default: sm.hp = 36 * diff; sm.speed = 2.96f; sm.rad = 0.93f;
         }
+        sm.hp *= runEnemyHp;
+        sm.speed *= runEnemySpd;
         sm.hpMax = sm.hp;
         sm.rot = rnd.nextFloat() * 6.28f;
         sm.atkCd = 0;
@@ -930,8 +999,29 @@ public class Game {
     }
 
     void buildObsts(int map) {
-        // карты чистые — никаких лишних объектов
+        // в обычных режимах арены чистые; в забеге — процедурная рассадка по сиду
         obsts.clear();
+        if (gameMode == 2) {
+            java.util.Random rr = new java.util.Random(runSeed);
+            int n = 8 + rr.nextInt(6);
+            for (int i = 0; i < n; i++) {
+                Obst o = new Obst();
+                double a = rr.nextDouble() * Math.PI * 2;
+                double r = 4.2 + rr.nextDouble() * (ARENA_R - 8);
+                o.x = (float) (Math.cos(a) * r);
+                o.z = (float) (Math.sin(a) * r);
+                o.shape = rr.nextBoolean() ? 0 : 1;
+                if (o.shape == 0) {
+                    o.sx = 1.1f + rr.nextFloat() * 1.3f;
+                    o.sy = 1.0f + rr.nextFloat() * 1.2f;
+                    o.sz = 1.1f + rr.nextFloat() * 1.3f;
+                } else {
+                    o.sx = o.sz = 0.8f + rr.nextFloat() * 0.7f;
+                    o.sy = 2.2f + rr.nextFloat() * 2.4f;
+                }
+                obsts.add(o);
+            }
+        }
     }
 
     void setMap(int m) {
