@@ -38,7 +38,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import lol.purple.samsa.gen.R;
 public class MainActivity extends Activity {
 
     static final int BG1 = 0xFF16101F, BG2 = 0xFF251B31;
