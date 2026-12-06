@@ -60,6 +60,8 @@ public class Game {
     public boolean runRicho = false, runBombs = false;
     public float petX = 0, petZ = 0, petT = 0, petOrbit = 0, petRateMax = 1.35f;
     public int petLvl = 0;
+    public int chapter = 1; // кампания: глава 1 или 2
+    public int chapterWaves() { return chapter == 1 ? 5 : 6; }
     public static final String[] CLASS_NAMES = {"Новобранец", "Берсерк", "Снайпер", "Маг", "Инженер"};
     public static final String[] CLASS_DESCS = {
             "без бонусов — чистый вызов",
@@ -68,7 +70,7 @@ public class Game {
             "стартует с огненными пулями, быстрый шок",
             "+броня, +магнит, быстрый шок, +темп",
     };
-    public float breakLen() { return gameMode == 1 ? 2f : gameMode == 2 ? 3.5f : 7f; }
+    public float breakLen() { return gameMode == 1 ? 2f : (gameMode == 2 || gameMode == 3) ? 3.5f : 7f; }
 
     public static String runModName(int m) {
         switch (m) {
@@ -82,6 +84,7 @@ public class Game {
             case 7: return "Стеклянная пушка: x2.2 урона в обе стороны";
             case 8: return "Вампиры: вампиризм +5%, враги живучее";
             case 9: return "Ветер: ты быстрее, враги тоже";
+            case 10: return "Хаос: всё и сразу — благословение и проклятие";
         }
         return "Без модификатора";
     }
@@ -102,6 +105,8 @@ public class Game {
             case 7: runDmgOut = 2.2f; runDmgIn = 2.2f; break;
             case 8: lifesteal += 0.05f; runEnemyHp = 1.2f; break;
             case 9: speed *= 1.25f; runEnemySpd = 1.15f; runXpMul = 1.2f; break;
+            case 10: runCoinMul = 1.4f; runEnemySpd = 1.15f; runDmgOut = 1.35f; runDmgIn = 1.35f;
+                     runQuotaMul = 1.25f; runXpMul = 1.3f; runBombs = true; break;
         }
     }
 
@@ -142,8 +147,8 @@ public class Game {
         float atkT = 0, atkAnim = 0;
         public float x, z, hp, hpMax, speed, hop, rot, rad, atkCd, flash, hpAnim = -1f;
         public float burnT = 0, burnDps = 0, slowT = 0, poisonT = 0, poisonDps = 0, shockT = 0;
-        public int bossKind = 0; // 0 обычный босс, 1 Круассан-Тиран
-        public float summonT = 0;
+        public int bossKind = 0; // 0 обычный босс, 1 Круассан-Тиран, 2 Хачапури-Хозяин
+        public float summonT = 0, healT = 0;
         public int type;
         public boolean boss;
     }
@@ -282,7 +287,7 @@ public class Game {
         petRateMax = 1.35f;
         if (gameMode == 2) {
             runSeed = rnd.nextLong() & Long.MAX_VALUE;
-            applyRunMod(rnd.nextInt(10));
+            applyRunMod(rnd.nextInt(11));
             buildObsts(map);
         }
         if (classId == 1) { hpMax += 30; hp = hpMax; speed += 0.8f; lifesteal += 0.02f; }
@@ -477,6 +482,7 @@ public class Game {
                 runCoins = addSat(runCoins, 25 + wave * 6);
                 if (gameMode == 0) spawnMerchant();
                 if (gameMode == 2 && wave >= RUN_WAVES) runWon = true;
+                if (gameMode == 3 && wave >= chapterWaves()) runWon = true;
                 if (listener != null) listener.onWaveCleared(wave);
             }
         } else {
@@ -487,10 +493,16 @@ public class Game {
                 sfx("wave");
                 if (gameMode != 2) setMap((wave - 1) % 7);
                 if (merchant != null && merchant.used) merchant = null;
-                waveQuota = gameMode == 1 ? (8 + wave * 3) : gameMode == 2 ? Math.round((6 + wave * 2) * runQuotaMul) : (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
+                waveQuota = gameMode == 1 ? (8 + wave * 3)
+                        : gameMode == 2 ? Math.round((6 + wave * 2) * runQuotaMul)
+                        : gameMode == 3 ? (chapter == 1 ? 5 + wave * 2 : 7 + wave * 2)
+                        : (wave % 5 == 0) ? (2 + wave / 2) : (5 + wave * 2);
                 spawned = 0;
                 waveActive = true;
-                if (wave % 10 == 0) spawnMegaBoss(); else if (wave % 5 == 0) spawnBoss();
+                if (gameMode == 3) {
+                    if (wave == chapterWaves()) spawnBoss();
+                } else if (wave % 10 == 0) spawnMegaBoss();
+                else if (wave % 5 == 0) spawnBoss();
                 if (listener != null) listener.onWave(wave);
             }
         }
@@ -501,11 +513,24 @@ public class Game {
             if (sm.burnT > 0) { sm.burnT -= dt; sm.hp -= sm.burnDps * dt; if (sm.hp <= 0) { killSamsa(i, sm); continue; } }
             if (sm.poisonT > 0) { sm.poisonT -= dt; sm.hp -= sm.poisonDps * dt; if (sm.hp <= 0) { killSamsa(i, sm); continue; } }
             if (sm.slowT > 0) sm.slowT -= dt;
-            if (sm.bossKind == 1 && sm.summonT > 0) {
+            if (sm.bossKind == 2 && sm.healT > 0) {
+                sm.healT -= dt;
+                if (sm.healT <= 0) {
+                    sm.healT = 6.5f;
+                    for (Samsa ally : samsas) {
+                        float adx = ally.x - sm.x, adz = ally.z - sm.z;
+                        if (adx * adx + adz * adz < 64f) {
+                            ally.hp = Math.min(ally.hpMax, ally.hp + ally.hpMax * 0.06f);
+                        }
+                    }
+                    burst(sm.x, 1.2f, sm.z, 14, 1f, 0.88f, 0.55f);
+                }
+            }
+            if (sm.bossKind >= 1 && sm.summonT > 0) {
                 sm.summonT -= dt;
                 if (sm.summonT <= 0) {
-                    sm.summonT = 7.5f;
-                    for (int mk = 0; mk < 2; mk++) {
+                    sm.summonT = sm.bossKind == 2 ? 8.5f : 7.5f;
+                    for (int mk = 0; mk < (sm.bossKind == 2 ? 1 : 2); mk++) {
                         Samsa m = new Samsa();
                         double ma = rnd.nextDouble() * Math.PI * 2;
                         m.x = sm.x + (float) Math.cos(ma) * 2.6f;
@@ -1192,6 +1217,15 @@ public class Game {
     }
 
     void spawnBoss() {
+        int kind;
+        if (gameMode == 3) kind = chapter == 1 ? 1 : 2;
+        else if (wave % 20 == 15) kind = 2;
+        else if (wave % 10 == 5) kind = 1;
+        else kind = 0;
+        spawnBoss(kind);
+    }
+
+    void spawnBoss(int kind) {
         Samsa sm = new Samsa();
         sm.x = 0;
         sm.z = -(ARENA_R - 2.5f);
@@ -1200,13 +1234,20 @@ public class Game {
         sm.hp = 420 * (1 + wave * 0.25f);
         sm.speed = 1.89f;
         sm.rad = 1.9f;
-        if (wave % 10 == 5) {
+        sm.bossKind = kind;
+        if (kind == 1) {
             // КРУАСАН-ТИРАН: золотой гигант, зовёт подмогу
-            sm.bossKind = 1;
             sm.hp *= 1.4f;
             sm.speed = 1.62f;
             sm.rad = 2.35f;
             sm.summonT = 6.5f;
+        } else if (kind == 2) {
+            // ХАЧАПУРИ-ХОЗЯИН: сырный властелин, лечит прислужников
+            sm.hp *= 1.55f;
+            sm.speed = 1.5f;
+            sm.rad = 2.5f;
+            sm.summonT = 8f;
+            sm.healT = 5.5f;
         }
         sm.hpMax = sm.hp;
         sm.rot = 0;

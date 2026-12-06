@@ -381,6 +381,15 @@ public class Net {
                 myId, myNick, version, text);
     }
 
+    // ===== Голосования за фичи =====
+    public static org.json.JSONArray listPolls() throws Exception {
+        return query("SELECT id, question, options, counts FROM votes WHERE active = 1 ORDER BY id DESC LIMIT 3");
+    }
+
+    public static void voteOption(long id, String newCounts) throws Exception {
+        execute("UPDATE votes SET counts = ? WHERE id = ?", newCounts, id);
+    }
+
     public static org.json.JSONArray listFeedback() throws Exception {
         return query("SELECT id, nick, version, text, status, created_at FROM feedback ORDER BY id DESC LIMIT 60");
     }

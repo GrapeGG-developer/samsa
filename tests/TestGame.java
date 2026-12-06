@@ -530,6 +530,39 @@ public class TestGame {
         Game.Samsa boss2 = g.samsas.get(g.samsas.size() - 1);
         check("boss.normal", boss2.bossKind == 0 && boss2.boss);
 
+        // 79. Хачапури-Хозяин: 15-я волна бесконечного режима
+        g = newGame();
+        g.wave = 15;
+        g.spawnBoss();
+        Game.Samsa hb = g.samsas.get(g.samsas.size() - 1);
+        check("boss.hachapuri", hb.bossKind == 2 && hb.boss && hb.healT > 0);
+
+        // 80. кампания: глава 2 даёт Хачапури, глава 1 — Круассана
+        g = newGame();
+        g.gameMode = 3;
+        g.chapter = 2;
+        g.spawnBoss();
+        Game.Samsa cb = g.samsas.get(g.samsas.size() - 1);
+        g = newGame();
+        g.gameMode = 3;
+        g.chapter = 1;
+        g.spawnBoss();
+        Game.Samsa cb2 = g.samsas.get(g.samsas.size() - 1);
+        check("campaign.bossKinds", cb.bossKind == 2 && cb2.bossKind == 1);
+
+        // 81. мутатор «Хаос» включает взрывы и щедрость
+        g = newGame();
+        g.applyRunMod(10);
+        check("run.chaos", g.runBombs && g.runCoinMul == 1.4f && g.runDmgIn == 1.35f);
+
+        // 82. кампания: волны до босса
+        g = newGame();
+        g.gameMode = 3;
+        g.chapter = 1;
+        boolean w1 = g.chapterWaves() == 5;
+        g.chapter = 2;
+        check("campaign.waves", w1 && g.chapterWaves() == 6);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }

@@ -38,6 +38,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import lol.purple.samsa.gen.R;
 public class MainActivity extends Activity {
 
     static final int BG1 = 0xFF16101F, BG2 = 0xFF251B31;
@@ -96,7 +97,9 @@ public class MainActivity extends Activity {
     String updUrl = "", updVer = "", updNotes = "", updMirrors = "";
     String myFcode = "";
     int menuMode = 0; // 0 — волны, 1 — выживание, 2 — забег
-    int menuClass = 0; // 0 берсерк, 1 снайпер, 2 маг, 3 инженер
+    int menuClass = 0; // 0 новобранец..4 инженер
+    int menuChapter = 1;
+    boolean campaignSkip = false;
 
     final java.util.HashMap<Long, Integer> notifiedMsg = new java.util.HashMap<>();
     final java.util.ArrayList<Long> notifiedCalls = new java.util.ArrayList<>();
@@ -296,10 +299,21 @@ public class MainActivity extends Activity {
                 runOnUiThread(MainActivity.this::showDeath);
             }
             @Override public void onWave(final int wave) {
-                runOnUiThread(() -> showBanner(wave % 10 == 5 ? "⚠ Волна " + wave + " — КРУАСАН-ТИРАН!"
-                        : wave % 10 == 0 ? "⚠ Волна " + wave + " — МЕГА-БОСС!"
-                        : wave % 5 == 0 ? "⚠ Волна " + wave + " — САМСА-БОСС!"
-                        : "Волна " + wave + " · бонус за пройденную"));
+                runOnUiThread(() -> {
+                    String bn;
+                    if (game.gameMode == 3 && wave == game.chapterWaves()) {
+                        bn = "⚠ " + (game.chapter == 1 ? "КРУАСАН-ТИРАН!" : "ХАЧАПУРИ-ХОЗЯИН!");
+                    } else if (game.gameMode == 3) {
+                        bn = "Волна " + wave;
+                    } else {
+                        bn = wave % 20 == 15 ? "⚠ Волна " + wave + " — ХАЧАПУРИ-ХОЗЯИН!"
+                                : wave % 10 == 5 ? "⚠ Волна " + wave + " — КРУАСАН-ТИРАН!"
+                                : wave % 10 == 0 ? "⚠ Волна " + wave + " — МЕГА-БОСС!"
+                                : wave % 5 == 0 ? "⚠ Волна " + wave + " — САМСА-БОСС!"
+                                : "Волна " + wave + " · бонус за пройденную";
+                    }
+                    showBanner(bn);
+                });
             }
             @Override public void onWaveCleared(final int wave) {
                 try {
@@ -314,6 +328,9 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (game.gameMode == 2) {
                         if (game.runWon) showVictory();
+                        else showBanner("✅ Волна " + wave + " пройдена!");
+                    } else if (game.gameMode == 3) {
+                        if (game.runWon) showCampaignWin();
                         else showBanner("✅ Волна " + wave + " пройдена!");
                     } else {
                         showBanner("✅ Волна " + wave + " пройдена! Торговец прибыл · бонус монет");
@@ -820,10 +837,10 @@ public class MainActivity extends Activity {
         scrMap.setBackground(orbsBg());
         LinearLayout head = header("\u25B6 Выбор карты");
         scrMap.addView(head);
-        final TextView modeBtn = shopBtn(menuMode == 1 ? " Режим: ВЫЖИВАНИЕ " : menuMode == 2 ? " Режим: ЗАБЕГ " : " Режим: ВОЛНЫ ",
-                menuMode == 2 ? 0xFFFF8C42 : menuMode == 1 ? GOLD : ACCENT, 0xFF1B1226, v -> {
+        final TextView modeBtn = shopBtn(menuMode == 1 ? " Режим: ВЫЖИВАНИЕ " : menuMode == 2 ? " Режим: ЗАБЕГ " : menuMode == 3 ? " Режим: КАМПАНИЯ " : " Режим: ВОЛНЫ ",
+                menuMode == 3 ? 0xFFB48CFF : menuMode == 2 ? 0xFFFF8C42 : menuMode == 1 ? GOLD : ACCENT, 0xFF1B1226, v -> {
             audio.play("click");
-            menuMode = (menuMode + 1) % 3;
+            menuMode = (menuMode + 1) % 4;
             scrMap.removeAllViews();
             buildMapSelect();
             showOnly(scrMap);
@@ -1854,6 +1871,10 @@ public class MainActivity extends Activity {
         c.addView(actionRow(iconIco("icon_mic.png", "Фидбек разработчикам"), v -> {
             audio.play("click");
             feedbackComposeDialog();
+        }));
+        c.addView(actionRow(iconIco("icon_crown.png", "Голосование за фичи"), v -> {
+            audio.play("click");
+            voteDialog();
         }));
         c.addView(actionRow(iconIco("icon_gear.png", "Полная версия: " + versionFull()), v -> onVersionTap()));
         c.addView(actionRow(iconIco("icon_trash.png", "Сбросить прогресс"), v -> {
@@ -3044,8 +3065,14 @@ public class MainActivity extends Activity {
     }
 
     void startGame(int mapId) {
+        if (menuMode == 3 && !campaignSkip) {
+            showCampaignDialog(mapId);
+            return;
+        }
+        campaignSkip = false;
         game.gameMode = menuMode;
         game.classId = menuClass;
+        game.chapter = menuChapter;
         Game.autoFire = prefs.autoFire();
         Game.aimAssist = prefs.aimAssist();
         game.weapon = prefs.weapon();
@@ -3057,6 +3084,7 @@ public class MainActivity extends Activity {
         audio.music("battle");
         Telemetry.onGameStart(this, game);
         if (game.gameMode == 2) showBanner("Забег · " + Game.CLASS_NAMES[game.classId] + " · " + Game.runModName(game.runMod));
+        else if (game.gameMode == 3) showBanner("Глава " + game.chapter + (game.chapter == 1 ? " · Крошки бунта" : " · Сырный дворец"));
         else showBanner(Game.CLASS_NAMES[game.classId] + " · Волна 1");
     }
 
@@ -3141,6 +3169,165 @@ public class MainActivity extends Activity {
             case 16: return "phoenix";
             default: return "shield";
         }
+    }
+
+    void voteDialog() {
+        toast("Загружаю голосование…");
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray polls = Net.listPolls();
+                runOnUiThread(() -> {
+                    if (polls == null || polls.length() == 0) {
+                        toast("Сейчас нет активных голосований");
+                        return;
+                    }
+                    try {
+                        org.json.JSONObject p = polls.getJSONObject(0);
+                        final long pid = Long.parseLong(p.optString("id", "0"));
+                        final String q = p.optString("question", "Голосование");
+                        final String[] opts = p.optString("options", "").split("\\|");
+                        final String[] cnts = p.optString("counts", "").split("\\|");
+                        LinearLayout body = dialogBody("  Голосование за фичи", q);
+                        for (int i = 0; i < opts.length; i++) {
+                            final int oi = i;
+                            int votes = 0;
+                            try { votes = Integer.parseInt(cnts[i].trim()); } catch (Exception ignored) {}
+                            TextView ob = shopBtn("  " + opts[i] + "  ·  " + votes, 0x22FFFFFF, TXT, v -> {
+                                audio.play("click");
+                                castVote(pid, opts, cnts, oi);
+                            });
+                            LinearLayout.LayoutParams obp = new LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                            obp.topMargin = dp(8);
+                            body.addView(ob, obp);
+                        }
+                        TextView skip = tx("Закрыть", 12, SUB, false);
+                        skip.setPadding(0, dp(12), 0, 0);
+                        body.addView(skip);
+                        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
+                        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                        blurify(d);
+                        skip.setOnClickListener(v -> { audio.play("click"); d.dismiss(); });
+                        showDlg(d);
+                    } catch (Exception e) {
+                        toast("Ошибка голосования");
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Нет соединения"));
+            }
+        }).start();
+    }
+
+    void castVote(final long pid, final String[] opts, final String[] cnts, final int oi) {
+        new Thread(() -> {
+            try {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < cnts.length; i++) {
+                    int v = 0;
+                    try { v = Integer.parseInt(cnts[i].trim()); } catch (Exception ignored) {}
+                    if (i == oi) v++;
+                    if (i > 0) sb.append("|");
+                    sb.append(v);
+                }
+                Net.voteOption(pid, sb.toString());
+                runOnUiThread(() -> {
+                    toast("Голос учтён — спасибо!");
+                    voteDialog();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Не удалось проголосовать"));
+            }
+        }).start();
+    }
+
+    void showCampaignDialog(final int mapId) {
+        LinearLayout body = dialogBody("  Кампания вселенной «Самса»",
+                "Книга первая. Две главы, два босса-хозяина, один дерзкий сюжет.");
+        TextView c1 = shopBtn("  Глава 1 · Крошки бунта — Круассан-Тиран", 0x2AFFC24B, 0xFFFFC24B, v -> {
+            audio.play("click");
+            menuChapter = 1;
+            campaignSkip = true;
+            startGame(mapId);
+        });
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p1.topMargin = dp(14);
+        body.addView(c1, p1);
+        body.addView(tx("«Где-то в тесте Круассан-Тиран поднял армию крошек и объявил бой всем, кто не любит слоёное. Ты — последняя самса на его пути.»", 11.5f, SUB, false));
+        if (prefs.campaignCh() >= 2) {
+            TextView c2 = shopBtn("  Глава 2 · Сырный дворец — Хачапури-Хозяин", 0x2AB48CFF, 0xFFB48CFF, v -> {
+                audio.play("click");
+                menuChapter = 2;
+                campaignSkip = true;
+                startGame(mapId);
+            });
+            LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            p2.topMargin = dp(12);
+            body.addView(c2, p2);
+            body.addView(tx("«Хачапури-Хозяин правит дворцом из расплавленного сыра. Его аура лечит прислужников, а шутки ранят самолюбие.»", 11.5f, SUB, false));
+        } else {
+            body.addView(tx("Глава 2 откроется после победы над Круассаном.", 11.5f, SUB, false));
+        }
+        TextView cancel = tx("  Позже  ", 12.5f, SUB, true);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setBackground(pillTex(0x22FFFFFF, 0x33FFFFFF));
+        cancel.setPadding(dp(14), dp(11), dp(14), dp(11));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(14);
+        body.addView(cancel, clp);
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        blurify(d);
+        cancel.setOnClickListener(v -> { audio.play("click"); d.dismiss(); });
+        showDlg(d);
+    }
+
+    void showCampaignWin() {
+        final int ch = game.chapter;
+        int earned = ch == 1 ? 300 : 600;
+        prefs.setCoins(prefs.coins() + earned);
+        game.runCoins = 0;
+        refreshCoinsLabels();
+        prefs.bestWave(game.wave);
+        prefs.bestKills(game.kills);
+        if (ch == 1 && prefs.campaignCh() < 2) prefs.setCampaignCh(2);
+        String epilogue = ch == 1
+                ? "Круассан пал! Крошки разбежались по щелям. Но запах топлёного масла ведёт дальше — к Сырному дворцу, где Хачапури-Хозяин ждёт с расплавленной свитой…"
+                : "Сырный дворец пал! Хачапури растворился в собственном соусе. На этом первая книга приключений заканчивается — но вселенная «Самса» только просыпается. Продолжение следует!";
+        LinearLayout body = dialogBody("  Глава " + ch + " пройдена!", epilogue);
+        TextView reward = center("Награда: +" + earned + " Самса", 15, GOLD, true);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(12);
+        body.addView(reward, rlp);
+        TextView next = tx(ch == 1 ? "  К главе 2 →  " : "  В меню  ", 14, 0xFF1B1226, true);
+        next.setGravity(Gravity.CENTER);
+        next.setBackground(solidTex(GOLD, dp(16)));
+        next.setPadding(dp(18), dp(12), dp(18), dp(12));
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = dp(16);
+        body.addView(next, nlp);
+        final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
+        d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        blurify(d);
+        next.setOnClickListener(v -> {
+            audio.play("level");
+            d.dismiss();
+            if (ch == 1) {
+                menuChapter = 2;
+                campaignSkip = true;
+                startGame(game.mapId);
+            } else {
+                showMenu();
+            }
+        });
+        showDlg(d);
+        audio.play("level");
+        audio.music("win");
     }
 
     void showVictory() {
@@ -4844,6 +5031,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.13.0", "V1.6.6.13.0-Build 56 «Хачапури»: кампания, второй босс-еда, голосования"},
+            {"1.6.6.13.0", "Кампания: главы «Крошки бунта» и «Сырный дворец» с лором и эпилогами"},
+            {"1.6.6.13.0", "Хачапури-Хозяин: лечит прислужников сырной аурой и зовёт подмогу"},
+            {"1.6.6.13.0", "Голосование за фичи прямо в игре + мутатор «Хаос» в забегах"},
             {"1.6.6.12.0", "V1.6.6.12.0-Build 55 «Круассан»: питомец-спутник и первый босс-еда"},
             {"1.6.6.12.0", "Боевой питомец летает рядом и стреляет по врагам — прокачивается картами"},
             {"1.6.6.12.0", "Круассан-Тиран: золотой гигант на 5-й волне, зовёт крошку-подмогу"},
@@ -5261,6 +5452,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.13")) return "«Хачапури»";
         if (v.startsWith("1.6.6.12")) return "«Круассан»";
         if (v.startsWith("1.6.6.11")) return "«Стихии»";
         if (v.startsWith("1.6.6.10")) return "«Забег»";

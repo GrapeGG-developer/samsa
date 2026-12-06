@@ -248,6 +248,10 @@ public class Prefs {
 
     public void setEulaAccepted(boolean v) { sp.edit().putBoolean("eula", v).apply(); }
 
+    public int campaignCh() { return sp.getInt("campch", 1); }
+
+    public void setCampaignCh(int v) { sp.edit().putInt("campch", v).apply(); }
+
     public boolean autoFire() { return sp.getBoolean("autofire", true); }
 
     public void setAutoFire(boolean v) { sp.edit().putBoolean("autofire", v).apply(); }
