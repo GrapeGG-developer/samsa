@@ -373,7 +373,7 @@ public class TestGame {
         g = newGame();
         List<Integer> oChk = g.offers();
         boolean idsOk = oChk != null && !oChk.isEmpty() && oChk.size() <= 3;
-        if (idsOk) for (int id : oChk) if (id < 0 || id > 27) idsOk = false;
+        if (idsOk) for (int id : oChk) if (id < 0 || id > 31) idsOk = false;
         check("offers.ids", idsOk);
 
         // 55. описания всех апгрейдов 0..27
@@ -466,6 +466,41 @@ public class TestGame {
         g.applyRunMod(2);
         int quota = Math.round((6 + 3 * 2) * g.runQuotaMul);
         check("run.quotaOrda", quota == 18 && g.runXpMul == 1.5f);
+
+        // 70. стихии: имена и описания улучшений 28–31 на месте
+        boolean elOk = true;
+        for (int ui = 28; ui <= 31; ui++) {
+            if (Game.upgName(ui).length() < 4 || Game.upgDesc(ui).length() < 8) elOk = false;
+        }
+        check("elem.upgNames", elOk);
+
+        // 71. стихия: выбор и повторная прокачка
+        g = newGame();
+        g.applyUpgrade(28);
+        boolean e1 = g.element == 1 && g.elemLvl == 1;
+        g.applyUpgrade(28);
+        check("elem.applyLevel", e1 && g.elemLvl == 2 && g.element == 1);
+
+        // 72. класс: берсерк получает бонусы при старте
+        g = new Game();
+        g.gameMode = 2;
+        g.classId = 1;
+        g.start(0);
+        check("class.berserk", g.hpMax >= 130 && g.speed > 6.5f);
+
+        // 73. мутаторы: новые имена и «стеклянная пушка»
+        boolean modOk = true;
+        for (int mi = 5; mi <= 9; mi++) {
+            if (Game.runModName(mi).length() < 8) modOk = false;
+        }
+        g = newGame();
+        g.applyRunMod(7);
+        check("run.newMods", modOk && g.runDmgOut == 2.2f && g.runDmgIn == 2.2f);
+
+        // 74. мутатор: рикошет ставит флаг и поднимает монеты
+        g = newGame();
+        g.applyRunMod(5);
+        check("run.ricochet", g.runRicho && !g.runBombs && g.runCoinMul == 1.2f);
 
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);

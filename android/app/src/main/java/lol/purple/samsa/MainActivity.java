@@ -95,7 +95,8 @@ public class MainActivity extends Activity {
     TextView updatePill;
     String updUrl = "", updVer = "", updNotes = "", updMirrors = "";
     String myFcode = "";
-    int menuMode = 0; // 0 — волны, 1 — выживание
+    int menuMode = 0; // 0 — волны, 1 — выживание, 2 — забег
+    int menuClass = 0; // 0 берсерк, 1 снайпер, 2 маг, 3 инженер
 
     final java.util.HashMap<Long, Integer> notifiedMsg = new java.util.HashMap<>();
     final java.util.ArrayList<Long> notifiedCalls = new java.util.ArrayList<>();
@@ -824,6 +825,23 @@ public class MainActivity extends Activity {
             buildMapSelect();
             showOnly(scrMap);
         });
+        final TextView classBtn = shopBtn("  Класс: " + Game.CLASS_NAMES[menuClass] + " ",
+                0xFF6FB7FF, 0xFF1B1226, v -> {
+            audio.play("click");
+            menuClass = (menuClass + 1) % 5;
+            scrMap.removeAllViews();
+            buildMapSelect();
+            showOnly(scrMap);
+        });
+        LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cblp.leftMargin = dp(18); cblp.rightMargin = dp(18); cblp.bottomMargin = dp(4);
+        scrMap.addView(classBtn, cblp);
+        TextView clsDesc = tx("  " + Game.CLASS_DESCS[menuClass], 12, SUB, false);
+        LinearLayout.LayoutParams cdlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cdlp.leftMargin = dp(22); cdlp.bottomMargin = dp(8);
+        scrMap.addView(clsDesc, cdlp);
         LinearLayout.LayoutParams mblp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mblp.leftMargin = dp(18); mblp.rightMargin = dp(18); mblp.topMargin = dp(4); mblp.bottomMargin = dp(6);
@@ -3024,6 +3042,7 @@ public class MainActivity extends Activity {
 
     void startGame(int mapId) {
         game.gameMode = menuMode;
+        game.classId = menuClass;
         Game.autoFire = prefs.autoFire();
         Game.aimAssist = prefs.aimAssist();
         game.weapon = prefs.weapon();
@@ -3034,8 +3053,8 @@ public class MainActivity extends Activity {
         showOnly(scrHud);
         audio.music("battle");
         Telemetry.onGameStart(this, game);
-        if (game.gameMode == 2) showBanner("Забег · " + Game.runModName(game.runMod));
-        else showBanner("Волна 1");
+        if (game.gameMode == 2) showBanner("Забег · " + Game.CLASS_NAMES[game.classId] + " · " + Game.runModName(game.runMod));
+        else showBanner(Game.CLASS_NAMES[game.classId] + " · Волна 1");
     }
 
     String weaponTitle() {
@@ -3094,6 +3113,10 @@ public class MainActivity extends Activity {
 
     String upgIcon(int id) {
         switch (id) {
+            case 28: return "potion";
+            case 29: return "ball";
+            case 30: return "fang";
+            case 31: return "bolt";
             case 0: return "sword";
             case 1: return "bolt";
             case 2: return "heart";
@@ -4816,6 +4839,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.11.0", "V1.6.6.11.0-Build 54 «Стихии»: билды «класс × стихии × мутаторы»"},
+            {"1.6.6.11.0", "4 класса: Берсерк, Снайпер, Маг, Инженер — выбор перед стартом"},
+            {"1.6.6.11.0", "Стихии: огонь (жжёт), лёд (замедляет), яд (точит), молния (оглушает)"},
+            {"1.6.6.11.0", "10 мутаторов забега: рикошет, пули-бомбы, стеклянная пушка, вампиры, ветер"},
             {"1.6.6.10.0", "V1.6.6.10.0-Build 53 «Забег»: первый шаг к роглайту — новый режим «Забег»"},
             {"1.6.6.10.0", "Забег: 10 волн, процедурная арена, случайный модификатор, финал с боссом"},
             {"1.6.6.10.0", "Управление прокачано: автоогонь, прицел-помощь, крупнее стики, точнее прицел"},
@@ -5225,6 +5252,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.11")) return "«Стихии»";
         if (v.startsWith("1.6.6.10")) return "«Забег»";
         if (v.startsWith("1.6.6.9")) return "«Лоск»";
         if (v.startsWith("1.6.6.8")) return "«Маяк»";

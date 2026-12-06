@@ -55,6 +55,17 @@ public class Game {
     public long runSeed = 0;
     public float runCoinMul = 1, runEnemySpd = 1, runEnemyHp = 1, runDmgIn = 1, runDmgOut = 1, runXpMul = 1, runQuotaMul = 1;
     public static boolean autoFire = true, aimAssist = true;
+    public int classId = 0; // 0 новобранец, 1 берсерк, 2 снайпер, 3 маг, 4 инженер
+    public int element = 0, elemLvl = 0; // 0 нет, 1 огонь, 2 лёд, 3 яд, 4 молния
+    public boolean runRicho = false, runBombs = false;
+    public static final String[] CLASS_NAMES = {"Новобранец", "Берсерк", "Снайпер", "Маг", "Инженер"};
+    public static final String[] CLASS_DESCS = {
+            "без бонусов — чистый вызов",
+            "+30 HP, +скорость, +вампиризм",
+            "+35% урона, +12% крит, медленнее темп",
+            "стартует с огненными пулями, быстрый шок",
+            "+броня, +магнит, быстрый шок, +темп",
+    };
     public float breakLen() { return gameMode == 1 ? 2f : gameMode == 2 ? 3.5f : 7f; }
 
     public static String runModName(int m) {
@@ -64,6 +75,11 @@ public class Game {
             case 2: return "Орда: врагов больше, x1.5 опыта";
             case 3: return "Крепкие: враги живучее, крит +10%";
             case 4: return "Богатые: x2 монеты, враги живучее";
+            case 5: return "Рикошет: пули пробивают врага насквозь";
+            case 6: return "Пули-бомбы: каждая пуля взрывается";
+            case 7: return "Стеклянная пушка: x2.2 урона в обе стороны";
+            case 8: return "Вампиры: вампиризм +5%, враги живучее";
+            case 9: return "Ветер: ты быстрее, враги тоже";
         }
         return "Без модификатора";
     }
@@ -71,12 +87,19 @@ public class Game {
     void applyRunMod(int m) {
         runMod = m;
         runCoinMul = runEnemySpd = runEnemyHp = runDmgIn = runDmgOut = runXpMul = runQuotaMul = 1;
+        runRicho = false;
+        runBombs = false;
         switch (m) {
             case 0: runEnemySpd = 1.25f; runCoinMul = 1.5f; break;
             case 1: runDmgIn = 1.6f; runDmgOut = 1.5f; break;
             case 2: runQuotaMul = 1.5f; runXpMul = 1.5f; break;
             case 3: runEnemyHp = 1.35f; crit = 0.16f; break;
             case 4: runCoinMul = 2f; runEnemyHp = 1.2f; break;
+            case 5: runRicho = true; runCoinMul = 1.2f; break;
+            case 6: runBombs = true; runDmgOut = 0.85f; break;
+            case 7: runDmgOut = 2.2f; runDmgIn = 2.2f; break;
+            case 8: lifesteal += 0.05f; runEnemyHp = 1.2f; break;
+            case 9: speed *= 1.25f; runEnemySpd = 1.15f; runXpMul = 1.2f; break;
         }
     }
 
@@ -116,6 +139,7 @@ public class Game {
     public static class Samsa {
         float atkT = 0, atkAnim = 0;
         public float x, z, hp, hpMax, speed, hop, rot, rad, atkCd, flash, hpAnim = -1f;
+        public float burnT = 0, burnDps = 0, slowT = 0, poisonT = 0, poisonDps = 0, shockT = 0;
         public int type;
         public boolean boss;
     }
@@ -138,6 +162,7 @@ public class Game {
         public boolean crit;
         public int pierce = 0;
     public float homing = 0;
+    public int elem = 0;
     }
 
     public static class DmgNum {
@@ -247,9 +272,13 @@ public class Game {
         shake = 0;
         if (gameMode == 2) {
             runSeed = rnd.nextLong() & Long.MAX_VALUE;
-            applyRunMod(rnd.nextInt(5));
+            applyRunMod(rnd.nextInt(10));
             buildObsts(map);
         }
+        if (classId == 1) { hpMax += 30; hp = hpMax; speed += 0.8f; lifesteal += 0.02f; }
+        else if (classId == 2) { dmgMul *= 1.35f; crit += 0.12f; critMul += 0.5f; rateMul *= 0.88f; }
+        else if (classId == 3) { element = 1; elemLvl = 1; shockCdMax -= 2f; bulletSize *= 1.1f; }
+        else if (classId == 4) { armor = Math.min(0.45f, armor + 0.15f); magnet += 1.5f; shockCdMax -= 1.5f; rateMul *= 1.08f; }
     }
 
     public synchronized void update(float dt) {
@@ -422,6 +451,14 @@ public class Game {
         // самсы бегут к игроку
         for (int i = samsas.size() - 1; i >= 0; i--) {
             Samsa sm = samsas.get(i);
+            if (sm.burnT > 0) { sm.burnT -= dt; sm.hp -= sm.burnDps * dt; if (sm.hp <= 0) { killSamsa(i, sm); continue; } }
+            if (sm.poisonT > 0) { sm.poisonT -= dt; sm.hp -= sm.poisonDps * dt; if (sm.hp <= 0) { killSamsa(i, sm); continue; } }
+            if (sm.slowT > 0) sm.slowT -= dt;
+            if (sm.shockT > 0) {
+                sm.shockT -= dt;
+                sm.flash = Math.max(sm.flash, 0.5f);
+                continue; // оглушён — стоит на месте
+            }
             float dx = px - sm.x, dz = pz - sm.z;
             float dist = (float) Math.sqrt(dx * dx + dz * dz);
             sm.hop += dt * (2.6f + sm.speed * 0.5f);
@@ -458,8 +495,9 @@ public class Game {
                 }
                 float ml2 = (float) Math.sqrt(mvx * mvx + mvz * mvz);
                 if (ml2 > 0.001f) { mvx /= ml2; mvz /= ml2; }
-                sm.x += mvx * sm.speed * hopBoost * dt;
-                sm.z += mvz * sm.speed * hopBoost * dt;
+                float slowMul = sm.slowT > 0 ? 0.58f : 1f;
+                sm.x += mvx * sm.speed * slowMul * hopBoost * dt;
+                sm.z += mvz * sm.speed * slowMul * hopBoost * dt;
             }
             // расталкивание самс, чтобы не слипались
             for (Samsa other : samsas) {
@@ -668,8 +706,14 @@ public class Game {
             b.size = size;
             b.aoe = st[4];
             b.r = br; b.g = bg; b.b = bb;
-            b.pierce = pierce;
+            b.pierce = pierce + (runRicho ? 1 : 0);
             b.homing = homing;
+            if (runBombs) b.aoe = Math.max(b.aoe, 1.1f);
+            b.elem = element;
+            if (element == 1) { b.r = b.r * 0.3f + 1f * 0.7f; b.g = b.g * 0.3f + 0.45f * 0.7f; b.b = b.b * 0.3f + 0.15f * 0.7f; }
+            else if (element == 2) { b.r = b.r * 0.3f + 0.35f * 0.7f; b.g = b.g * 0.3f + 0.8f * 0.7f; b.b = b.b * 0.3f + 1f * 0.7f; }
+            else if (element == 3) { b.r = b.r * 0.3f + 0.4f * 0.7f; b.g = b.g * 0.3f + 1f * 0.7f; b.b = b.b * 0.3f + 0.25f * 0.7f; }
+            else if (element == 4) { b.r = b.r * 0.3f + 1f * 0.7f; b.g = b.g * 0.3f + 0.95f * 0.7f; b.b = b.b * 0.3f + 0.35f * 0.7f; }
             bullets.add(b);
         }
     }
@@ -677,6 +721,7 @@ public class Game {
     void hitSamsa(Samsa best, Bullet b) {
         best.hp -= b.dmg;
         best.flash = 1;
+        applyStatus(best, b);
         DmgNum dn = new DmgNum();
         dn.x = best.x + (rnd.nextFloat() * 0.5f - 0.25f);
         dn.y = best.rad * 2f + 1f;
@@ -705,6 +750,27 @@ public class Game {
             if (idx >= 0) killSamsa(idx, best);
         } else if (listener != null) {
             listener.onSound("hit");
+        }
+    }
+
+    void applyStatus(Samsa s, Bullet b) {
+        int e = b.elem;
+        if (e == 0) return;
+        float k = 1 + 0.35f * Math.max(0, elemLvl - 1);
+        if (e == 1) {
+            s.burnT = 2.2f;
+            s.burnDps = Math.max(s.burnDps, b.dmg * 0.22f * k);
+            burst(b.x, 1.2f, b.z, 5, 1f, 0.5f, 0.15f);
+        } else if (e == 2) {
+            s.slowT = 1.9f;
+            burst(b.x, 1.2f, b.z, 5, 0.4f, 0.8f, 1f);
+        } else if (e == 3) {
+            s.poisonT = 3f;
+            s.poisonDps = Math.max(s.poisonDps, b.dmg * 0.2f * k);
+            burst(b.x, 1.2f, b.z, 5, 0.45f, 1f, 0.3f);
+        } else if (e == 4) {
+            s.shockT = 0.32f;
+            burst(b.x, 1.2f, b.z, 5, 1f, 0.95f, 0.4f);
         }
     }
 
@@ -769,6 +835,7 @@ public class Game {
         try {
             return "px=" + px + ";pz=" + pz + ";hp=" + hp + ";hpMax=" + hpMax
                     + ";speed=" + speed + ";dmgMul=" + dmgMul + ";rateMul=" + rateMul
+                    + ";elem=" + element + ";elemLvl=" + elemLvl + ";cls=" + classId
                     + ";crit=" + crit + ";critMul=" + critMul + ";lifesteal=" + lifesteal
                     + ";magnet=" + magnet + ";hpRegen=" + hpRegen + ";armor=" + armor
                     + ";coinMul=" + coinMul + ";xpMul=" + xpMul + ";revive=" + revive
@@ -789,6 +856,9 @@ public class Game {
                 String[] p2 = part.split("=", 2);
                 if (p2.length == 2) kv.put(p2[0], p2[1]);
             }
+            element = kv.containsKey("elem") ? Integer.parseInt(kv.get("elem")) : 0;
+            elemLvl = kv.containsKey("elemLvl") ? Integer.parseInt(kv.get("elemLvl")) : 0;
+            classId = kv.containsKey("cls") ? Integer.parseInt(kv.get("cls")) : 0;
             px = Float.parseFloat(kv.get("px"));
             pz = Float.parseFloat(kv.get("pz"));
             hp = Float.parseFloat(kv.get("hp"));
@@ -853,7 +923,7 @@ public class Game {
 
     public synchronized List<Integer> offers() {
         List<Integer> all = new ArrayList<>();
-        for (int i = 0; i <= 27; i++) all.add(i);
+        for (int i = 0; i <= 31; i++) all.add(i);
         List<Integer> out = new ArrayList<>();
         while (out.size() < 3 && !all.isEmpty()) {
             out.add(all.remove(rnd.nextInt(all.size())));
@@ -891,6 +961,10 @@ public class Game {
             case 25: return "Феникс";
             case 26: return "Золотая лихорадка";
             case 27: return "Шок-мастер";
+            case 28: return "Огненные пули";
+            case 29: return "Ледяные пули";
+            case 30: return "Ядовитые пули";
+            case 31: return "Разрядные пули";
             default: return "Улучшение";
         }
     }
@@ -925,6 +999,10 @@ public class Game {
             case 25: return "Воскрешение +1 и здоровье +20%";
             case 26: return "Монеты +25%";
             case 27: return "Шок-волна: радиус +20%, откат -20%";
+            case 28: return "Поджигает врагов — урон со временем (прокачивается повторно)";
+            case 29: return "Замедляет врагов (прокачивается повторно)";
+            case 30: return "Отравляет врагов — сильный урон со временем (прокачивается повторно)";
+            case 31: return "Оглушает врагов разрядом (прокачивается повторно)";
             default: return "";
         }
     }
@@ -959,6 +1037,10 @@ public class Game {
             case 25: revive++; hpMax *= 1.2f; break;
             case 26: coinMul *= 1.25f; break;
             case 27: shockR *= 1.2f; shockCdMax *= 0.8f; break;
+            case 28: if (element != 1) { element = 1; elemLvl = 1; } else elemLvl++; break;
+            case 29: if (element != 2) { element = 2; elemLvl = 1; } else elemLvl++; break;
+            case 30: if (element != 3) { element = 3; elemLvl = 1; } else elemLvl++; break;
+            case 31: if (element != 4) { element = 4; elemLvl = 1; } else elemLvl++; break;
         }
         paused = false;
     }
