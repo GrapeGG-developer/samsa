@@ -373,7 +373,7 @@ public class TestGame {
         g = newGame();
         List<Integer> oChk = g.offers();
         boolean idsOk = oChk != null && !oChk.isEmpty() && oChk.size() <= 3;
-        if (idsOk) for (int id : oChk) if (id < 0 || id > 31) idsOk = false;
+        if (idsOk) for (int id : oChk) if (id < 0 || id > 33) idsOk = false;
         check("offers.ids", idsOk);
 
         // 55. описания всех апгрейдов 0..27
@@ -501,6 +501,34 @@ public class TestGame {
         g = newGame();
         g.applyRunMod(5);
         check("run.ricochet", g.runRicho && !g.runBombs && g.runCoinMul == 1.2f);
+
+        // 75. питомец: сброс при старте
+        g = new Game();
+        g.gameMode = 0;
+        g.classId = 0;
+        g.start(0);
+        check("pet.start", g.petLvl == 0 && g.petT > 0 && g.petRateMax == 1.35f);
+
+        // 76. питомец: прокачка силы и темпа
+        g = newGame();
+        g.applyUpgrade(32);
+        boolean pl1 = g.petLvl == 1;
+        g.applyUpgrade(33);
+        check("pet.upgrade", pl1 && g.petRateMax < 1.35f);
+
+        // 77. Круассан-Тиран появляется на 5-й волне
+        g = newGame();
+        g.wave = 5;
+        g.spawnBoss();
+        Game.Samsa boss = g.samsas.get(g.samsas.size() - 1);
+        check("boss.croissant", boss.bossKind == 1 && boss.boss && boss.rad > 2.2f);
+
+        // 78. обычный босс не Круассан
+        g = newGame();
+        g.wave = 3;
+        g.spawnBoss();
+        Game.Samsa boss2 = g.samsas.get(g.samsas.size() - 1);
+        check("boss.normal", boss2.bossKind == 0 && boss2.boss);
 
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);

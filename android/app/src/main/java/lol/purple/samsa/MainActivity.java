@@ -296,7 +296,10 @@ public class MainActivity extends Activity {
                 runOnUiThread(MainActivity.this::showDeath);
             }
             @Override public void onWave(final int wave) {
-                runOnUiThread(() -> showBanner(wave % 5 == 0 ? "\u26A0 \u0412\u043E\u043B\u043D\u0430 " + wave + " \u2014 \u0421\u0410\u041C\u0421\u0410-\u0411\u041E\u0421\u0421!" : "\u0412\u043E\u043B\u043D\u0430 " + wave + " \u00B7 \u0431\u043E\u043D\u0443\u0441 \u0437\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u043D\u0443\u044E"));
+                runOnUiThread(() -> showBanner(wave % 10 == 5 ? "⚠ Волна " + wave + " — КРУАСАН-ТИРАН!"
+                        : wave % 10 == 0 ? "⚠ Волна " + wave + " — МЕГА-БОСС!"
+                        : wave % 5 == 0 ? "⚠ Волна " + wave + " — САМСА-БОСС!"
+                        : "Волна " + wave + " · бонус за пройденную"));
             }
             @Override public void onWaveCleared(final int wave) {
                 try {
@@ -3117,6 +3120,8 @@ public class MainActivity extends Activity {
             case 29: return "ball";
             case 30: return "fang";
             case 31: return "bolt";
+            case 32: return "star";
+            case 33: return "boot";
             case 0: return "sword";
             case 1: return "bolt";
             case 2: return "heart";
@@ -4839,6 +4844,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.12.0", "V1.6.6.12.0-Build 55 «Круассан»: питомец-спутник и первый босс-еда"},
+            {"1.6.6.12.0", "Боевой питомец летает рядом и стреляет по врагам — прокачивается картами"},
+            {"1.6.6.12.0", "Круассан-Тиран: золотой гигант на 5-й волне, зовёт крошку-подмогу"},
+            {"1.6.6.12.0", "За Круассана — щедрая награда и золотой фейерверк"},
             {"1.6.6.11.0", "V1.6.6.11.0-Build 54 «Стихии»: билды «класс × стихии × мутаторы»"},
             {"1.6.6.11.0", "4 класса: Берсерк, Снайпер, Маг, Инженер — выбор перед стартом"},
             {"1.6.6.11.0", "Стихии: огонь (жжёт), лёд (замедляет), яд (точит), молния (оглушает)"},
@@ -5252,6 +5261,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.12")) return "«Круассан»";
         if (v.startsWith("1.6.6.11")) return "«Стихии»";
         if (v.startsWith("1.6.6.10")) return "«Забег»";
         if (v.startsWith("1.6.6.9")) return "«Лоск»";

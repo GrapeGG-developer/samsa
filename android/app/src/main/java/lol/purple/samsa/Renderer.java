@@ -338,6 +338,21 @@ public class Renderer implements GLSurfaceView.Renderer {
         // самсы
         for (Game.Samsa s : game.samsas) drawSamsa(vp, s, ex, ey, ez);
 
+        // питомец-спутник: золотой дружок с глазками, смотрит на камеру
+        try {
+            if (game.running && !game.dead && !cleanHud3D) {
+                float phx = game.petX, phz = game.petZ;
+                float bob2 = Math.abs((float) Math.sin(System.currentTimeMillis() * 0.0042)) * 0.22f;
+                drawMesh(vaoSphere, sphereN, vp, trs(phx, 0.62f + bob2, phz, 0, 0.52f), 1f, 0.82f, 0.3f, 0.35f, 0, 0, ex, ey, ez);
+                float edx = ex - phx, edz = ez - phz;
+                float edl = (float) Math.sqrt(edx * edx + edz * edz) + 0.001f;
+                edx /= edl; edz /= edl;
+                float sxp = -edz, szp = edx;
+                drawMesh(vaoSphere, sphereN, vp, trs(phx + sxp * 0.2f + edx * 0.4f, 0.8f + bob2, phz + szp * 0.2f + edz * 0.4f, 0, 0.11f), 0.1f, 0.08f, 0.06f, 0.2f, 0, 0, ex, ey, ez);
+                drawMesh(vaoSphere, sphereN, vp, trs(phx - sxp * 0.2f + edx * 0.4f, 0.8f + bob2, phz - szp * 0.2f + edz * 0.4f, 0, 0.11f), 0.1f, 0.08f, 0.06f, 0.2f, 0, 0, ex, ey, ez);
+            }
+        } catch (Exception ignored) {}
+
         // торговец между волнами
         if (game.merchant != null) drawMerchant(vp, game.merchant, ex, ey, ez);
 

@@ -58,6 +58,8 @@ public class Game {
     public int classId = 0; // 0 новобранец, 1 берсерк, 2 снайпер, 3 маг, 4 инженер
     public int element = 0, elemLvl = 0; // 0 нет, 1 огонь, 2 лёд, 3 яд, 4 молния
     public boolean runRicho = false, runBombs = false;
+    public float petX = 0, petZ = 0, petT = 0, petOrbit = 0, petRateMax = 1.35f;
+    public int petLvl = 0;
     public static final String[] CLASS_NAMES = {"Новобранец", "Берсерк", "Снайпер", "Маг", "Инженер"};
     public static final String[] CLASS_DESCS = {
             "без бонусов — чистый вызов",
@@ -140,6 +142,8 @@ public class Game {
         float atkT = 0, atkAnim = 0;
         public float x, z, hp, hpMax, speed, hop, rot, rad, atkCd, flash, hpAnim = -1f;
         public float burnT = 0, burnDps = 0, slowT = 0, poisonT = 0, poisonDps = 0, shockT = 0;
+        public int bossKind = 0; // 0 обычный босс, 1 Круассан-Тиран
+        public float summonT = 0;
         public int type;
         public boolean boss;
     }
@@ -270,6 +274,12 @@ public class Game {
         paused = false;
         running = true;
         shake = 0;
+        petX = px;
+        petZ = pz;
+        petT = 0.8f;
+        petOrbit = 0;
+        petLvl = 0;
+        petRateMax = 1.35f;
         if (gameMode == 2) {
             runSeed = rnd.nextLong() & Long.MAX_VALUE;
             applyRunMod(rnd.nextInt(10));
@@ -398,6 +408,43 @@ public class Game {
         }
         if (wantFire && fireT <= 0) fire();
 
+        // питомец-спутник: летает по орбите и стреляет по врагам
+        petOrbit += dt * 0.85f;
+        float petRad2 = 2.3f;
+        float petTx = px + (float) Math.sin(petOrbit) * petRad2;
+        float petTz = pz + (float) Math.cos(petOrbit) * petRad2;
+        petX += (petTx - petX) * Math.min(1, dt * 3.2f);
+        petZ += (petTz - petZ) * Math.min(1, dt * 3.2f);
+        petT -= dt;
+        if (petT <= 0) {
+            Samsa petTgt = null;
+            float petBest = 400f;
+            for (Samsa sm : samsas) {
+                float sdx = sm.x - petX, sdz = sm.z - petZ;
+                float d2 = sdx * sdx + sdz * sdz;
+                if (d2 < petBest) { petBest = d2; petTgt = sm; }
+            }
+            if (petTgt != null) {
+                petT = Math.max(0.55f, petRateMax * (float) Math.pow(0.87, petLvl));
+                Bullet b = new Bullet();
+                b.x = petX;
+                b.y = 1.1f;
+                b.z = petZ;
+                float pdx = petTgt.x - petX, pdz = petTgt.z - petZ;
+                float pdd = (float) Math.sqrt(pdx * pdx + pdz * pdz) + 0.001f;
+                b.vx = pdx / pdd * 13.5f;
+                b.vz = pdz / pdd * 13.5f;
+                b.dmg = 9f * (1 + 0.6f * petLvl) * Math.max(1f, dmgMul * 0.5f) * runDmgOut;
+                b.life = 1.6f;
+                b.size = 0.7f;
+                b.aoe = 0;
+                b.r = 1f;
+                b.g = 0.85f;
+                b.b = 0.35f;
+                bullets.add(b);
+            }
+        }
+
         // шок-навык применяется сам, когда готов и рядом враги
         if (shockCd <= 0) {
             for (Samsa sm : samsas) {
@@ -454,6 +501,28 @@ public class Game {
             if (sm.burnT > 0) { sm.burnT -= dt; sm.hp -= sm.burnDps * dt; if (sm.hp <= 0) { killSamsa(i, sm); continue; } }
             if (sm.poisonT > 0) { sm.poisonT -= dt; sm.hp -= sm.poisonDps * dt; if (sm.hp <= 0) { killSamsa(i, sm); continue; } }
             if (sm.slowT > 0) sm.slowT -= dt;
+            if (sm.bossKind == 1 && sm.summonT > 0) {
+                sm.summonT -= dt;
+                if (sm.summonT <= 0) {
+                    sm.summonT = 7.5f;
+                    for (int mk = 0; mk < 2; mk++) {
+                        Samsa m = new Samsa();
+                        double ma = rnd.nextDouble() * Math.PI * 2;
+                        m.x = sm.x + (float) Math.cos(ma) * 2.6f;
+                        m.z = sm.z + (float) Math.sin(ma) * 2.6f;
+                        float mrr = (float) Math.sqrt(m.x * m.x + m.z * m.z);
+                        if (mrr > ARENA_R - 1.2f) { m.x *= (ARENA_R - 1.2f) / mrr; m.z *= (ARENA_R - 1.2f) / mrr; }
+                        m.type = 1;
+                        m.hp = m.hpMax = 26 * diffMult * (1 + wave * 0.12f);
+                        m.speed = 5.2f;
+                        m.rad = 0.62f;
+                        m.rot = rnd.nextFloat() * 6.28f;
+                        m.atkCd = 0;
+                        samsas.add(m);
+                    }
+                    sfx("spawn");
+                }
+            }
             if (sm.shockT > 0) {
                 sm.shockT -= dt;
                 sm.flash = Math.max(sm.flash, 0.5f);
@@ -787,6 +856,11 @@ public class Game {
         sfx("kill");
         samsas.remove(idx);
         kills++;
+        if (sm.bossKind == 1) {
+            runCoins = addSat(runCoins, 150);
+            burst(sm.x, 1.4f, sm.z, 46, 1f, 0.82f, 0.3f);
+            if (listener != null) listener.onSound("level");
+        }
         burst(sm.x, 0.8f, sm.z, 20, 0.93f, 0.62f, 0.25f);
         if (listener != null) listener.onSound(sm.type == 2 ? "boom" : "hit");
         Coin c = new Coin();
@@ -923,7 +997,7 @@ public class Game {
 
     public synchronized List<Integer> offers() {
         List<Integer> all = new ArrayList<>();
-        for (int i = 0; i <= 31; i++) all.add(i);
+        for (int i = 0; i <= 33; i++) all.add(i);
         List<Integer> out = new ArrayList<>();
         while (out.size() < 3 && !all.isEmpty()) {
             out.add(all.remove(rnd.nextInt(all.size())));
@@ -965,6 +1039,8 @@ public class Game {
             case 29: return "Ледяные пули";
             case 30: return "Ядовитые пули";
             case 31: return "Разрядные пули";
+            case 32: return "Друг-самса";
+            case 33: return "Ярость питомца";
             default: return "Улучшение";
         }
     }
@@ -1003,6 +1079,8 @@ public class Game {
             case 29: return "Замедляет врагов (прокачивается повторно)";
             case 30: return "Отравляет врагов — сильный урон со временем (прокачивается повторно)";
             case 31: return "Оглушает врагов разрядом (прокачивается повторно)";
+            case 32: return "Питомец бьёт на 60% сильнее (прокачивается повторно)";
+            case 33: return "Питомец стреляет быстрее (прокачивается повторно)";
             default: return "";
         }
     }
@@ -1041,6 +1119,8 @@ public class Game {
             case 29: if (element != 2) { element = 2; elemLvl = 1; } else elemLvl++; break;
             case 30: if (element != 3) { element = 3; elemLvl = 1; } else elemLvl++; break;
             case 31: if (element != 4) { element = 4; elemLvl = 1; } else elemLvl++; break;
+            case 32: petLvl++; break;
+            case 33: petRateMax = Math.max(0.5f, petRateMax * 0.85f); break;
         }
         paused = false;
     }
@@ -1118,9 +1198,17 @@ public class Game {
         sm.type = 4;
         sm.boss = true;
         sm.hp = 420 * (1 + wave * 0.25f);
-        sm.hpMax = sm.hp;
         sm.speed = 1.89f;
         sm.rad = 1.9f;
+        if (wave % 10 == 5) {
+            // КРУАСАН-ТИРАН: золотой гигант, зовёт подмогу
+            sm.bossKind = 1;
+            sm.hp *= 1.4f;
+            sm.speed = 1.62f;
+            sm.rad = 2.35f;
+            sm.summonT = 6.5f;
+        }
+        sm.hpMax = sm.hp;
         sm.rot = 0;
         samsas.add(sm);
     }
