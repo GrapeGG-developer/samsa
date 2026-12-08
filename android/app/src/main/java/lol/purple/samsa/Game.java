@@ -138,7 +138,9 @@ public class Game {
     public float aimX = 0, aimZ = 0; // правый стик — прицел
     public Random rnd = new Random();
     public volatile Audio audio;
-    public float diffMult = 1f; // сложность: <1 легче, >1 сложнее
+    public float diffMult = 1f; // темп спавна: <1 быстрее, >1 медленнее
+    public float diffHpMult = 1f, diffCoinMult = 1f; // сложность: хп врагов и монеты
+    public int hatId = 0; // 0 нет, 1 тюбетейка, 2 каляпуш, 3 калфак
     void sfx(String n) { Audio a = audio; if (a != null) a.play(n); }
     public Listener listener;
     public int qualityCap = 420;
@@ -538,7 +540,7 @@ public class Game {
                         float mrr = (float) Math.sqrt(m.x * m.x + m.z * m.z);
                         if (mrr > ARENA_R - 1.2f) { m.x *= (ARENA_R - 1.2f) / mrr; m.z *= (ARENA_R - 1.2f) / mrr; }
                         m.type = 1;
-                        m.hp = m.hpMax = 26 * diffMult * (1 + wave * 0.12f);
+                        m.hp = m.hpMax = 26 * diffHpMult * (1 + wave * 0.12f);
                         m.speed = 5.2f;
                         m.rad = 0.62f;
                         m.rot = rnd.nextFloat() * 6.28f;
@@ -676,7 +678,7 @@ public class Game {
                     float ddx = pp.x - px, ddz = pp.z - pz;
                     if (ddx * ddx + ddz * ddz < 49f) { teamMul = 120; break; }
                 }
-                runCoins = addSat(runCoins, Math.round(cn.value * teamMul / 100f * coinMul * runCoinMul));
+                runCoins = addSat(runCoins, Math.round(cn.value * teamMul / 100f * coinMul * runCoinMul * diffCoinMult));
                 if (listener != null) listener.onSound("coin");
             }
         }
@@ -1177,7 +1179,7 @@ public class Game {
             case 5: sm.hp = 125 * diff; sm.speed = 2.05f; sm.rad = 1.42f; break;
             default: sm.hp = 36 * diff; sm.speed = 2.96f; sm.rad = 0.93f;
         }
-        sm.hp *= runEnemyHp;
+        sm.hp *= runEnemyHp * diffHpMult;
         sm.speed *= runEnemySpd;
         sm.hpMax = sm.hp;
         sm.rot = rnd.nextFloat() * 6.28f;
@@ -1231,7 +1233,7 @@ public class Game {
         sm.z = -(ARENA_R - 2.5f);
         sm.type = 4;
         sm.boss = true;
-        sm.hp = 420 * (1 + wave * 0.25f);
+        sm.hp = 420 * (1 + wave * 0.25f) * diffHpMult;
         sm.speed = 1.89f;
         sm.rad = 1.9f;
         sm.bossKind = kind;

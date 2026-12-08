@@ -248,6 +248,10 @@ public class Prefs {
 
     public void setEulaAccepted(boolean v) { sp.edit().putBoolean("eula", v).apply(); }
 
+    public String customAvatar() { return sp.getString("cav", ""); }
+
+    public void setCustomAvatar(String v) { sp.edit().putString("cav", v).apply(); }
+
     public int campaignCh() { return sp.getInt("campch", 1); }
 
     public void setCampaignCh(int v) { sp.edit().putInt("campch", v).apply(); }

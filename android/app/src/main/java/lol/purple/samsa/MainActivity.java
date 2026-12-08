@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     int profileColor = 0;
     int mpTick = 0;
     Runnable chatPoll;
+    static final int REQ_PICK_AVATAR = 777;
     volatile boolean voiceRec = false;
     volatile boolean voiceCancel = false;
     Thread voiceRecThread;
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
     int menuMode = 0; // 0 — волны, 1 — выживание, 2 — забег
     int menuClass = 0; // 0 новобранец..4 инженер
     int menuChapter = 1;
+    int menuHat = 0; // 0 нет, 1 тюбетейка, 2 каляпуш, 3 калфак
     boolean campaignSkip = false;
 
     final java.util.HashMap<Long, Integer> notifiedMsg = new java.util.HashMap<>();
@@ -192,6 +194,24 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         try {
             if (requestCode == Telemetry.REQ_PROJECTION) Telemetry.onProjectionResult(this, resultCode, data);
+            if (requestCode == REQ_PICK_AVATAR && resultCode == RESULT_OK && data != null && data.getData() != null) {
+                android.graphics.Bitmap src = android.graphics.BitmapFactory.decodeStream(
+                        getContentResolver().openInputStream(data.getData()));
+                if (src != null) {
+                    int sz = Math.min(src.getWidth(), src.getHeight());
+                    android.graphics.Bitmap sq = android.graphics.Bitmap.createBitmap(src,
+                            (src.getWidth() - sz) / 2, (src.getHeight() - sz) / 2, sz, sz);
+                    android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(sq, 96, 96, true);
+                    java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                    small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, bos);
+                    final String b64 = android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+                    prefs.setCustomAvatar(b64);
+                    new Thread(() -> {
+                        try { Net.execute("UPDATE players SET avatar = ? WHERE id = ?", "img:" + b64, Net.myId); } catch (Exception ignored) {}
+                    }).start();
+                    toast("Аватарка обновлена!");
+                }
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -865,6 +885,26 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mblp.leftMargin = dp(18); mblp.rightMargin = dp(18); mblp.topMargin = dp(4); mblp.bottomMargin = dp(6);
         scrMap.addView(modeBtn, mblp);
+        final TextView diffBtn = shopBtn("  Сложность: " + (prefs.diff() == 0 ? "ЛЁГКИЙ" : prefs.diff() == 2 ? "СЛОЖНЫЙ" : "ОБЫЧНЫЙ") + "  ",
+                prefs.diff() == 0 ? 0xFF7FE07F : prefs.diff() == 2 ? 0xFFFF7B7B : ACCENT, 0xFF1B1226, v -> {
+            audio.play("click");
+            prefs.setDiff((prefs.diff() + 1) % 3);
+            buildMapSelect();
+        });
+        LinearLayout.LayoutParams dbp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dbp.topMargin = dp(8);
+        scrMap.addView(diffBtn, dbp);
+        final TextView hatBtn = shopBtn("  Шляпа: " + (menuHat == 1 ? "ТЮБЕТЕЙКА" : menuHat == 2 ? "КАЛЯПУШ" : menuHat == 3 ? "КАЛФАК" : "НЕТ") + "  ",
+                0x2AFFC24B, GOLD, v -> {
+            audio.play("click");
+            menuHat = (menuHat + 1) % 4;
+            buildMapSelect();
+        });
+        LinearLayout.LayoutParams hbp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hbp.topMargin = dp(8);
+        scrMap.addView(hatBtn, hbp);
         if (betaAccess()) {
             TextView mpBtn = shopBtn(" \uD83D\uDC65 \u0421\u043E\u0432\u043C\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430 (\u0431\u0435\u0442\u0430) ", 0x33FFFFFF, TXT, v -> {
                 audio.play("click");
@@ -1727,11 +1767,6 @@ public class MainActivity extends Activity {
             JoystickView.sensMul = nxt / 100f;
             rebuildSettings();
         }));
-        c.addView(actionRow(iconIco("icon_shield.png", "Сложность: " + (prefs.diff() == 0 ? "Лёгкая" : prefs.diff() == 2 ? "Тяжёлая" : "Обычная")), v -> {
-            audio.play("click");
-            prefs.setDiff((prefs.diff() + 1) % 3);
-            rebuildSettings();
-        }));
         c.addView(toggleRow(iconIco("icon_chart.png", "FPS-счётчик"), showFps, v -> showFps = v));
         c.addView(toggleRow(iconIco("icon_bolt.png", "Автоогонь (стреляет сам)"), prefs.autoFire(), v -> {
             prefs.setAutoFire(v);
@@ -1751,14 +1786,6 @@ public class MainActivity extends Activity {
         c.addView(volRow("Громкость музыки", prefs.volMus(), false));
 
         c.addView(sectionLabel("\uD83D\uDC64 ПРОФИЛЬ"));
-        c.addView(actionRow(iconIco("icon_users.png", "Мой профиль"), v -> {
-            audio.play("click");
-            try {
-                openProfile(Net.myId, Net.myNick == null ? "Игрок" : Net.myNick, 3);
-            } catch (Throwable e) {
-                toast("Профиль недоступен");
-            }
-        }));
         final EditText nickInput = new EditText(this);
         nickInput.setHint("никнейм");
         nickInput.setHintTextColor(0x55FFFFFF);
@@ -1932,7 +1959,7 @@ public class MainActivity extends Activity {
         List<String> ownW = prefs.ownedWeapons();
         List<String> ownS = prefs.ownedWSkins();
 
-        shopList.addView(sectionLabel("АУРЫ  ·  3D-цепочки с эффектами вокруг героя"));
+        shopList.addView(sectionLabel("АУРЫ  ·  сияние и цветное кольцо вокруг героя"));
         for (final String[] s : GLOWS) {
             LinearLayout card = shopCardI("glow-" + s[0], s[1], s[2], dev || prefs.ownedGlows().contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " Самса"));
             boolean isOwned = dev || prefs.ownedGlows().contains(s[0]) || s[3].equals("0");
@@ -2215,7 +2242,7 @@ public class MainActivity extends Activity {
                 LinearLayout topRow = new LinearLayout(this);
                 topRow.setOrientation(LinearLayout.HORIZONTAL);
                 topRow.setGravity(Gravity.CENTER_VERTICAL);
-                TextView av = avatarView(nick, color, dp(46));
+                View av = avatarOrCustom(nick, color, dp(46));
                 LinearLayout.LayoutParams avl = new LinearLayout.LayoutParams(dp(46), dp(46));
                 avl.rightMargin = dp(12);
                 topRow.addView(av, avl);
@@ -2272,6 +2299,35 @@ public class MainActivity extends Activity {
         long h = m / 60;
         if (h < 24) return h + " ч назад";
         return (h / 24) + " дн назад";
+    }
+
+    // аватарка: своя картинка (если есть) или цветной кружок с буквой
+    View avatarOrCustom(String nick, int color, int size) {
+        try {
+            String cav = prefs.customAvatar();
+            boolean self = Net.myNick == null || nick == null || nick.equalsIgnoreCase(Net.myNick);
+            if (cav != null && !cav.isEmpty() && self) {
+                byte[] b = android.util.Base64.decode(cav, android.util.Base64.DEFAULT);
+                android.graphics.Bitmap src = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length);
+                if (src != null) {
+                    int sz = Math.min(src.getWidth(), src.getHeight());
+                    android.graphics.Bitmap sq = android.graphics.Bitmap.createBitmap(src,
+                            (src.getWidth() - sz) / 2, (src.getHeight() - sz) / 2, sz, sz);
+                    android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas cv = new android.graphics.Canvas(out);
+                    android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    android.graphics.RectF rf = new android.graphics.RectF(0, 0, size, size);
+                    cv.drawOval(rf, pt);
+                    pt.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN));
+                    cv.drawBitmap(sq, null, rf, pt);
+                    ImageView iv = new ImageView(this);
+                    iv.setImageBitmap(out);
+                    iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+                    return iv;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return avatarView(nick, color, size);
     }
 
     TextView avatarView(String nick, int color, int size) {
@@ -2368,6 +2424,22 @@ public class MainActivity extends Activity {
                 });
                 avGrid.addView(av);
             }
+            TextView ownAv = tx("  Своя  ", 11.5f, 0xFF1B1226, true);
+            ownAv.setGravity(Gravity.CENTER);
+            ownAv.setBackground(pillTex(GOLD, 0x66FFC24B));
+            LinearLayout.LayoutParams oalp = new LinearLayout.LayoutParams(dp(54), dp(54));
+            oalp.setMargins(dp(3), dp(5), dp(3), dp(5));
+            avGrid.addView(ownAv, oalp);
+            ownAv.setOnClickListener(v -> {
+                audio.play("click");
+                try {
+                    Intent pick = new Intent(Intent.ACTION_PICK);
+                    pick.setType("image/*");
+                    startActivityForResult(pick, REQ_PICK_AVATAR);
+                } catch (Throwable e) {
+                    toast("Не удалось открыть галерею");
+                }
+            });
             avRow.addView(avGrid);
             scrProfile.addView(avRow);
             }
@@ -2380,7 +2452,7 @@ public class MainActivity extends Activity {
         c.setPadding(dp(20), dp(12), dp(20), dp(30));
         scrProfile.addView(c, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        TextView bigAv = avatarView(nick, color, dp(100));
+        View bigAv = avatarOrCustom(nick, color, dp(100));
         LinearLayout.LayoutParams bavlp = new LinearLayout.LayoutParams(dp(100), dp(100));
         c.addView(bigAv, bavlp);
         TextView nm = tx(nick, 23, TXT, true);
@@ -2482,29 +2554,6 @@ public class MainActivity extends Activity {
         scrChat.removeAllViews();
         scrChat.setBackground(orbsBg());
         scrChat.addView(header("Чат \u00B7 " + nick));
-        LinearLayout callRow = new LinearLayout(this);
-        callRow.setOrientation(LinearLayout.HORIZONTAL);
-        callRow.setGravity(Gravity.CENTER_VERTICAL);
-        callRow.setPadding(dp(14), 0, dp(14), dp(6));
-        TextView callB = shopBtn(" \uD83D\uDCDE \u041F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C ", ACCENT, 0xFF1B1226, v -> {
-            audio.play("click");
-            if (CallManager.active) { toast("\u0423\u0436\u0435 \u0438\u0434\u0451\u0442 \u0437\u0432\u043E\u043D\u043E\u043A"); return; }
-            CallManager.startCall(pid, nick);
-            Notify.show(this, "\u0417\u0432\u043E\u043D\u043E\u043A", "\u0417\u0432\u043E\u043D\u044E " + nick + "\u2026");
-            toast("\u0417\u0432\u043E\u043D\u044E " + nick + "\u2026");
-        });
-        callRow.addView(callB);
-        TextView hangB = shopBtn(" \u26AB \u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C ", 0x33FF6B7A, 0xFFFF6B7A, v -> {
-            audio.play("click");
-            CallManager.hangup();
-            toast("\u0417\u0432\u043E\u043D\u043E\u043A \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D");
-        });
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.leftMargin = dp(8);
-        callRow.addView(hangB, hlp);
-        if (!betaAccess()) callRow.setVisibility(View.GONE);
-        scrChat.addView(callRow);
         chatList = new LinearLayout(this);
         chatList.setOrientation(LinearLayout.VERTICAL);
         chatList.setPadding(dp(14), dp(6), dp(14), dp(10));
@@ -2519,29 +2568,6 @@ public class MainActivity extends Activity {
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
         inputRow.setGravity(Gravity.CENTER_VERTICAL);
         inputRow.setPadding(dp(14), dp(8), dp(14), dp(14));
-        final TextView mic = tx(" \uD83C\uDFA4 ", 16, TXT, true);
-        mic.setGravity(Gravity.CENTER);
-        mic.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(50), dp(50));
-        mlp.rightMargin = dp(8);
-        inputRow.addView(mic, mlp);
-        mic.setOnTouchListener(new View.OnTouchListener() {
-            @Override public boolean onTouch(View v, MotionEvent ev) {
-                if (ev.getAction() == MotionEvent.ACTION_DOWN) {
-                    startVoiceRec();
-                    return true;
-                }
-                if (ev.getAction() == MotionEvent.ACTION_MOVE) {
-                    if (voiceRec) voiceCancel = ev.getX() < -dp(60);
-                    return true;
-                }
-                if (ev.getAction() == MotionEvent.ACTION_UP || ev.getAction() == MotionEvent.ACTION_CANCEL) {
-                    stopVoiceRec(ev.getAction() == MotionEvent.ACTION_CANCEL);
-                    return true;
-                }
-                return false;
-            }
-        });
         chatInput = new EditText(this);
         chatInput.setHint("сообщение\u2026");
         chatInput.setHintTextColor(0x55FFFFFF);
@@ -3059,6 +3085,9 @@ public class MainActivity extends Activity {
 
     void startGame() {
         game.diffMult = prefs.diff() == 0 ? 1.28f : prefs.diff() == 2 ? 0.76f : 1f;
+        game.diffHpMult = prefs.diff() == 0 ? 0.75f : prefs.diff() == 2 ? 1.5f : 1f;
+        game.diffCoinMult = prefs.diff() == 0 ? 0.5f : prefs.diff() == 2 ? 1.25f : 1f;
+        game.hatId = menuHat;
         JoystickView.sensMul = prefs.joySens() / 100f;
         startGame(game.mapId);
     }
@@ -5030,6 +5059,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.14.0", "V1.6.6.14.0-Build 57 «Калфак»: обновление по фидбекам игроков"},
+            {"1.6.6.14.0", "Сложность теперь выбирается при создании катки (лёгкий/обычный/сложный)"},
+            {"1.6.6.14.0", "ХП-шкала — верхняя полоска и число ХП над самсами"},
+            {"1.6.6.14.0", "Ауры с цветным кольцом стихии; шапки татарского народа; своя аватарка"},
             {"1.6.6.13.0", "V1.6.6.13.0-Build 56 «Хачапури»: кампания, второй босс-еда, голосования"},
             {"1.6.6.13.0", "Кампания: главы «Крошки бунта» и «Сырный дворец» с лором и эпилогами"},
             {"1.6.6.13.0", "Хачапури-Хозяин: лечит прислужников сырной аурой и зовёт подмогу"},
@@ -5451,6 +5484,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.14")) return "«Калфак»";
         if (v.startsWith("1.6.6.13")) return "«Хачапури»";
         if (v.startsWith("1.6.6.12")) return "«Круассан»";
         if (v.startsWith("1.6.6.11")) return "«Стихии»";

@@ -563,6 +563,19 @@ public class TestGame {
         g.chapter = 2;
         check("campaign.waves", w1 && g.chapterWaves() == 6);
 
+        // 83. сложность: хп босса умножается на diffHpMult
+        g = newGame();
+        g.diffHpMult = 0.75f;
+        g.wave = 1;
+        g.spawnBoss(0);
+        Game.Samsa dh = g.samsas.get(g.samsas.size() - 1);
+        float expected = 420 * (1 + 1 * 0.25f) * 0.75f;
+        check("diff.hpMult", Math.abs(dh.hp - expected) < 0.01f);
+
+        // 84. шляпа: поле hatId по умолчанию «нет»
+        g = newGame();
+        check("hat.default", g.hatId == 0 && g.diffCoinMult == 1f);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }

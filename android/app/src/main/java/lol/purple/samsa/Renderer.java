@@ -496,7 +496,7 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoSphere, sphereN, vp, trs(pX + sx * side * s.rad * 0.035f + ux * s.rad * 0.03f, eyeY + s.rad * 0.105f, pZ + sz * side * s.rad * 0.035f + uz * s.rad * 0.03f, 0, s.rad * 0.028f), 1f, 1f, 1f, 1f, 0, 0, ex, ey, ez);
         }
 
-        // статичная шкала здоровья: читаемая, с рамкой и плавной заливкой
+        // шкала здоровья: ВЕРХНЯЯ горизонтальная полоска над самсой + число ХП
         if (s.hp > 0 && !cleanHud3D) {
             float topY = s.rad * 2.3f + 0.55f;
             float ddx = ex - bx, ddy = ey - topY, ddz = ez - bz;
@@ -515,25 +515,65 @@ public class Renderer implements GLSurfaceView.Renderer {
                 float barW = (s.boss ? 5.6f : 3.5f) * u;
                 float barH = (s.boss ? 0.72f : 0.54f) * u;
                 // тёмная рамка
-                drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, -pitch, yaw, barW + 0.16f * u, barH + 0.16f * u, 0.012f), 0.015f, 0.012f, 0.03f, 1.8f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, 0, yaw, barW + 0.16f * u, barH + 0.16f * u, 0.012f), 0.015f, 0.012f, 0.03f, 1.8f, 0, 0, ex, ey, ez);
                 // подложка
-                drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, -pitch, yaw, barW, barH, 0.015f), 0.10f, 0.07f, 0.13f, 1.7f, 0, 0, ex, ey, ez);
+                drawMesh(vaoCube, cubeN, vp, compose(bx, topY, bz, 0, yaw, barW, barH, 0.015f), 0.10f, 0.07f, 0.13f, 1.7f, 0, 0, ex, ey, ez);
                 if (frac > 0.005f) {
                     float fillW = barW * frac;
                     float shift = (fillW - barW) * 0.5f;
                     float rx = (float) Math.cos(yaw), rz = -(float) Math.sin(yaw);
                     float hr = 0.34f + 1.15f * (1 - frac), hg = 0.30f + 1.02f * frac;
-                    drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY, bz + rz * shift, -pitch, yaw, fillW, barH * 0.68f, 0.015f), hr, hg, 0.18f, 1.9f, 0, 0, ex, ey, ez);
+                    drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY, bz + rz * shift, 0, yaw, fillW, barH * 0.68f, 0.015f), hr, hg, 0.18f, 1.9f, 0, 0, ex, ey, ez);
                     if (perfTier == 0) {
                         // светлая полоска-блик сверху
-                        drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY + barH * 0.22f, bz + rz * shift, -pitch, yaw, fillW, barH * 0.16f, 0.016f), Math.min(1f, hr * 1.25f), Math.min(1f, hg * 1.25f), 0.55f, 1.5f, 0, 0, ex, ey, ez);
+                        drawMesh(vaoCube, cubeN, vp, compose(bx + rx * shift, topY + barH * 0.22f, bz + rz * shift, 0, yaw, fillW, barH * 0.16f, 0.016f), Math.min(1f, hr * 1.25f), Math.min(1f, hg * 1.25f), 0.55f, 1.5f, 0, 0, ex, ey, ez);
                     }
                 }
                 GLES30.glDepthMask(true);
                 GLES30.glDisable(GLES30.GL_BLEND);
+                // число ХП над полоской
+                String hps = String.valueOf((int) Math.ceil(s.hpAnim));
+                drawDigitString(vp, hps, bx, topY + barH * 1.6f, bz, 1f, 1f, 1f, 0.92f, 1f, ex, ey, ez);
             }
         }
 
+    }
+
+    // ---------- цифры на сцене (ХП над полоской) ----------
+    void drawDigitString(float[] vp, String str, float x, float y, float z,
+                         float cr, float cg, float cb, float alpha, float pop,
+                         float ex, float ey, float ez) {
+        GLES30.glEnable(GLES30.GL_BLEND);
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA);
+        GLES30.glDepthMask(false);
+        GLES30.glUseProgram(progDigit);
+        progCurrent = progDigit;
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texDigits);
+        GLES30.glUniform1i(loc("uDigits"), 0);
+        int len = str.length();
+        for (int i = 0; i < len; i++) {
+            char ch = str.charAt(i);
+            int d = ch == '!' ? 10 : ch - '0';
+            if (d < 0 || d > 10) continue;
+            float ox = (i - (len - 1) / 2f) * 0.42f * pop;
+            float[] m = trs(x + ox, y, z, 0, 1);
+            rotateX(m, -0.562f);
+            scale(m, 0.44f * pop, 1, 0.62f * pop);
+            float[] mvp = multiply(vp, m);
+            GLES30.glUniformMatrix4fv(loc("uMVP"), 1, false, mvp, 0);
+            GLES30.glUniformMatrix4fv(loc("uModel"), 1, false, m, 0);
+            GLES30.glUniform3f(loc("uColor"), cr, cg, cb);
+            GLES30.glUniform1f(loc("uEmissive"), 0.9f);
+            GLES30.glUniform1f(loc("uDigit"), d);
+            GLES30.glUniform1f(loc("uAlpha"), alpha);
+            GLES30.glUniform3f(loc("uCam"), ex, ey, ez);
+            GLES30.glBindVertexArray(vaoDigit);
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6);
+            GLES30.glBindVertexArray(0);
+        }
+        GLES30.glDepthMask(true);
+        GLES30.glDisable(GLES30.GL_BLEND);
     }
 
     // ---------- игрок (повар) ----------
@@ -650,7 +690,7 @@ public class Renderer implements GLSurfaceView.Renderer {
             c2r = 0.80f; c2g = 1.02f; c2b = 1.25f;
             sr = 0.85f; sg = 1.0f; sb = 1.2f;
         }
-        // две цепочки крутятся вокруг игрока в разные стороны
+        // аура: две цепочки крутятся вокруг игрока в разные стороны
         drawChainRing(vp, ex, ey, ez, px, pz, 1.32f, 0.62f, t * 0.85f, c1r, c1g, c1b, 14, glowType);
         drawChainRing(vp, ex, ey, ez, px, pz, 1.10f, 1.22f, -t * 0.62f, c2r, c2g, c2b, 12, glowType);
         // эффекты: искры и частицы кружатся и пульсируют
@@ -682,6 +722,57 @@ public class Renderer implements GLSurfaceView.Renderer {
         GLES30.glDisable(GLES30.GL_BLEND);
     }
 
+    // цветное кольцо ауры: переливается цветами выбранной стихии
+    void drawAuraRing(float[] vp, float ex, float ey, float ez) {
+        float t = frameCount * 0.03f;
+        float[][] pal;
+        switch (game.element) {
+            case 1: pal = new float[][]{{1f, 0.28f, 0.12f}, {1f, 0.62f, 0.15f}, {1f, 0.92f, 0.3f}}; break;
+            case 2: pal = new float[][]{{0.35f, 0.85f, 1f}, {0.2f, 0.45f, 1f}, {0.92f, 0.98f, 1f}}; break;
+            case 3: pal = new float[][]{{0.35f, 1f, 0.3f}, {0.62f, 1f, 0.2f}, {0.1f, 0.7f, 0.25f}}; break;
+            case 4: pal = new float[][]{{1f, 0.95f, 0.3f}, {1f, 1f, 1f}, {1f, 0.8f, 0.15f}}; break;
+            default: pal = new float[][]{{1f, 0.3f, 0.5f}, {0.4f, 0.9f, 1f}, {1f, 0.85f, 0.3f}};
+        }
+        int N = 22;
+        for (int i = 0; i < N; i++) {
+            float a = i * 6.28318f / N;
+            float fx = (t + i * 0.45f) % pal.length;
+            int i0 = (int) fx;
+            float fr = fx - i0;
+            float[] c0 = pal[i0 % pal.length], c1 = pal[(i0 + 1) % pal.length];
+            float cr = c0[0] + (c1[0] - c0[0]) * fr;
+            float cg = c0[1] + (c1[1] - c0[1]) * fr;
+            float cb = c0[2] + (c1[2] - c0[2]) * fr;
+            float rx = game.px + (float) Math.cos(a) * 2.35f;
+            float rz = game.pz + (float) Math.sin(a) * 2.35f;
+            drawMesh(vaoSphere, sphereN, vp, trs(rx, 0.16f, rz, 0, 0.13f), cr, cg, cb, 1.6f, 0, 0, ex, ey, ez);
+        }
+    }
+
+    // татарские шапки на герое: 1 тюбетейка, 2 каляпуш, 3 калфак
+    void drawHat(float[] vp, float ex, float ey, float ez) {
+        if (game.hatId <= 0) return;
+        float bob = (float) Math.abs(Math.sin(game.bobPhase)) * 0.06f;
+        float hy = 2.74f + bob;
+        float ang = game.aimAngle;
+        if (game.hatId == 1) {
+            // тюбетейка: маленькая с яркой вышивкой
+            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy, game.pz, 0, ang, 0.42f, 0.13f, 0.42f), 0.72f, 0.16f, 0.2f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.15f, game.pz, 0, ang, 0.44f, 0.03f, 0.44f), 1f, 0.85f, 0.3f, 0.25f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.22f, game.pz, 0, 0.07f), 1f, 0.9f, 0.35f, 0.5f, 0, 0, ex, ey, ez);
+        } else if (game.hatId == 2) {
+            // каляпуш: высокий белый колпак с алым поясом
+            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.22f, game.pz, 0, ang, 0.33f, 0.32f, 0.33f), 0.95f, 0.94f, 0.88f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.02f, game.pz, 0, ang, 0.37f, 0.055f, 0.37f), 0.72f, 0.12f, 0.16f, 0.18f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.56f, game.pz, 0, 0.09f), 0.72f, 0.12f, 0.16f, 0.3f, 0, 0, ex, ey, ez);
+        } else {
+            // калфак: бархатный с меховой оторочкой и камнем
+            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.13f, game.pz, 0, ang, 0.4f, 0.18f, 0.4f), 0.42f, 0.1f, 0.5f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.01f, game.pz, 0, ang, 0.52f, 0.055f, 0.52f), 0.96f, 0.95f, 0.92f, 0.2f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.34f, game.pz, 0, 0.1f), 0.2f, 0.75f, 0.95f, 0.5f, 0, 0, ex, ey, ez);
+        }
+    }
+
     void drawPlayer(float[] vp, float ex, float ey, float ez) {
         float ang = game.aimAngle;
         float mlv = (float) Math.sqrt(game.inX * game.inX + game.inZ * game.inZ);
@@ -706,8 +797,13 @@ public class Renderer implements GLSurfaceView.Renderer {
             drawMesh(vaoCyl, cylN, vp, compose(game.px, 2.9f + bob, game.pz, -0.16f, ang, 0.34f, 0.6f, 0.34f), 0.27f, 0.37f, 0.72f, 0.1f, 0, 0, ex, ey, ez);
         }
 
-        // ===== АУРА: 3D-цепочки с эффектами крутятся вокруг игрока (0 — без ауры) =====
-        if (glowType != 0) drawChainAura(vp, ex, ey, ez);
+        drawHat(vp, ex, ey, ez);
+
+        // ===== АУРА: цепочки + цветное кольцо стихии вокруг героя (0 — без ауры) =====
+        if (glowType != 0) {
+            drawChainAura(vp, ex, ey, ez);
+            drawAuraRing(vp, ex, ey, ez);
+        }
 
         // оружие в руках, направлено на цель
         int stx = skinTex();
