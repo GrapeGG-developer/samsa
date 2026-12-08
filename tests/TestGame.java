@@ -576,6 +576,10 @@ public class TestGame {
         g = newGame();
         check("hat.default", g.hatId == 0 && g.diffCoinMult == 1f);
 
+        // 85. ивент-множители по умолчанию нейтральны
+        g = newGame();
+        check("event.defaults", Game.eventCoinMult == 1f && !Game.eventChaos && g.hatId == 0);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }

@@ -381,6 +381,33 @@ public class Net {
                 myId, myNick, version, text);
     }
 
+    // ===== Опции ивентов (ops) + журнал админа =====
+    public static String getOp(String key) throws Exception {
+        try {
+            execute("CREATE TABLE IF NOT EXISTS ops (key TEXT PRIMARY KEY, value TEXT)");
+            org.json.JSONArray rows = query("SELECT value FROM ops WHERE key = ?", key);
+            return rows.length() > 0 ? rows.getJSONObject(0).optString("value", "") : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public static void setOp(String key, String value) throws Exception {
+        execute("CREATE TABLE IF NOT EXISTS ops (key TEXT PRIMARY KEY, value TEXT)");
+        execute("INSERT OR REPLACE INTO ops (key, value) VALUES (?, ?)", key, value);
+    }
+
+    public static void adminLog(String action) throws Exception {
+        try {
+            execute("CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, who TEXT, action TEXT)");
+            execute("INSERT INTO admin_log (ts, who, action) VALUES (?, ?, ?)", System.currentTimeMillis(), myNick == null ? "?" : myNick, action);
+        } catch (Exception ignored) {}
+    }
+
+    public static org.json.JSONArray listPollsAll() throws Exception {
+        return query("SELECT id, question, options, counts, active FROM votes ORDER BY id DESC LIMIT 10");
+    }
+
     // ===== Голосования за фичи =====
     public static org.json.JSONArray listPolls() throws Exception {
         return query("SELECT id, question, options, counts FROM votes WHERE active = 1 ORDER BY id DESC LIMIT 3");

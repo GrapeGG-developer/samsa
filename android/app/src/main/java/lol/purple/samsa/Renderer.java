@@ -463,7 +463,7 @@ public class Renderer implements GLSurfaceView.Renderer {
             // настоящая самса: цельный румяный пирожок с кунжутом
             drawParts(samsaParts, vp, m, r, g, b, s.type == 3 ? 0.3f : 0.05f, ex, ey, ez);
         } else {
-            drawMeshTex(vaoSamsa, samsaN, vp, m, r * 1.36f, g * 1.14f, b * 0.76f, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
+            drawMeshTex(vaoSamsa, samsaN, vp, m, r * 1.72f, g * 1.52f, b * 1.05f, s.type == 3 ? 0.35f : 0.04f, 1, 2.2f, texSamsa, ex, ey, ez);
         }
 
         // босс: корона и зловещее свечение
@@ -802,7 +802,6 @@ public class Renderer implements GLSurfaceView.Renderer {
         // ===== АУРА: цепочки + цветное кольцо стихии вокруг героя (0 — без ауры) =====
         if (glowType != 0) {
             drawChainAura(vp, ex, ey, ez);
-            drawAuraRing(vp, ex, ey, ez);
         }
 
         // оружие в руках, направлено на цель

@@ -140,6 +140,8 @@ public class Game {
     public volatile Audio audio;
     public float diffMult = 1f; // темп спавна: <1 быстрее, >1 медленнее
     public float diffHpMult = 1f, diffCoinMult = 1f; // сложность: хп врагов и монеты
+    public static volatile float eventCoinMult = 1f; // ивент от админа: множитель монет
+    public static volatile boolean eventChaos = false; // ивент: все забеги с мутатором «Хаос»
     public int hatId = 0; // 0 нет, 1 тюбетейка, 2 каляпуш, 3 калфак
     void sfx(String n) { Audio a = audio; if (a != null) a.play(n); }
     public Listener listener;
@@ -289,7 +291,7 @@ public class Game {
         petRateMax = 1.35f;
         if (gameMode == 2) {
             runSeed = rnd.nextLong() & Long.MAX_VALUE;
-            applyRunMod(rnd.nextInt(11));
+            applyRunMod(eventChaos ? 10 : rnd.nextInt(11));
             buildObsts(map);
         }
         if (classId == 1) { hpMax += 30; hp = hpMax; speed += 0.8f; lifesteal += 0.02f; }
@@ -678,7 +680,7 @@ public class Game {
                     float ddx = pp.x - px, ddz = pp.z - pz;
                     if (ddx * ddx + ddz * ddz < 49f) { teamMul = 120; break; }
                 }
-                runCoins = addSat(runCoins, Math.round(cn.value * teamMul / 100f * coinMul * runCoinMul * diffCoinMult));
+                runCoins = addSat(runCoins, Math.round(cn.value * teamMul / 100f * coinMul * runCoinMul * diffCoinMult * eventCoinMult));
                 if (listener != null) listener.onSound("coin");
             }
         }
