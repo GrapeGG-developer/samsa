@@ -248,6 +248,16 @@ public class Prefs {
 
     public void setEulaAccepted(boolean v) { sp.edit().putBoolean("eula", v).apply(); }
 
+    public String sskin() { return sp.getString("sskin", "classic"); }
+
+    public void setSskin(String v) { sp.edit().putString("sskin", v).apply(); }
+
+    public String ownSSkins() { return sp.getString("ownsskins", "classic"); }
+
+    public void ownSSkin(String id) {
+        if (!ownSSkins().contains(id)) sp.edit().putString("ownsskins", ownSSkins() + "," + id).apply();
+    }
+
     public String customAvatar() { return sp.getString("cav", ""); }
 
     public void setCustomAvatar(String v) { sp.edit().putString("cav", v).apply(); }

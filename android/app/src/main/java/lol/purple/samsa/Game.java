@@ -143,6 +143,26 @@ public class Game {
     public static volatile float eventCoinMult = 1f; // ивент от админа: множитель монет
     public static volatile boolean eventChaos = false; // ивент: все забеги с мутатором «Хаос»
     public int hatId = 0; // 0 нет, 1 тюбетейка, 2 каляпуш, 3 калфак
+    public String sskin = "classic"; // скин самсы (герой + питомец)
+
+    // скины самсы: id, название, цвет HEX, цена
+    public static final String[][] SKINS = {
+            {"classic", "Классика", "#E8C48A", "0"},
+            {"fire", "Огненный", "#FF7A4D", "300"},
+            {"ice", "Ледяной", "#6FC8FF", "300"},
+            {"poison", "Ядовитый", "#8CFF6F", "300"},
+            {"gold", "Золотой", "#FFD24B", "600"},
+            {"neon", "Неоновый", "#E06CFF", "900"},
+    };
+
+    public static float[] sskinTint(String id) {
+        if ("fire".equals(id)) return new float[]{1.35f, 0.8f, 0.62f};
+        if ("ice".equals(id)) return new float[]{0.8f, 1.0f, 1.42f};
+        if ("poison".equals(id)) return new float[]{0.78f, 1.3f, 0.78f};
+        if ("gold".equals(id)) return new float[]{1.45f, 1.2f, 0.62f};
+        if ("neon".equals(id)) return new float[]{1.18f, 0.68f, 1.45f};
+        return new float[]{1f, 1f, 1f};
+    }
     void sfx(String n) { Audio a = audio; if (a != null) a.play(n); }
     public Listener listener;
     public int qualityCap = 420;

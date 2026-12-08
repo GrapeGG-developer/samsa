@@ -580,6 +580,11 @@ public class TestGame {
         g = newGame();
         check("event.defaults", Game.eventCoinMult == 1f && !Game.eventChaos && g.hatId == 0);
 
+        // 86. скин самсы: дефолт «classic», тинты нейтральны
+        g = newGame();
+        float[] tint = Game.sskinTint(g.sskin);
+        check("sskin.default", g.sskin.equals("classic") && tint[0] == 1f && tint[1] == 1f && tint[2] == 1f);
+
         System.out.println("==== " + ok + "/" + (ok + fail) + " OK" + (fail > 0 ? " | FAILS: " + fails : " ===="));
         if (fail > 0) System.exit(1);
     }

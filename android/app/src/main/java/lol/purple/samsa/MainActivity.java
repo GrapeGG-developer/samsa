@@ -661,6 +661,22 @@ public class MainActivity extends Activity {
         scrMenu.addView(c, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        {
+            LinearLayout evTop = new LinearLayout(this);
+            evTop.setOrientation(LinearLayout.HORIZONTAL);
+            evTop.setGravity(Gravity.END);
+            TextView evBtn = shopBtn(iconIco("icon_flag.png", " ГОЛОСОВАНИЕ"), GOLD, 0xFF1B1226, v -> {
+                audio.play("click");
+                voteDialog();
+            });
+            evBtn.setShadowLayer(14, 0, 0, 0x88FFC24B);
+            evTop.addView(evBtn);
+            LinearLayout.LayoutParams etlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            etlp.bottomMargin = dp(4);
+            c.addView(evTop, 0, etlp);
+        }
+
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.logo);
         logo.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -1682,6 +1698,20 @@ public class MainActivity extends Activity {
         head.addView(netBadge, nbLp);
         setBadge(netBadge, netOk);
         scrFriends.addView(head);
+        {
+            LinearLayout evTopF = new LinearLayout(this);
+            evTopF.setOrientation(LinearLayout.HORIZONTAL);
+            evTopF.setGravity(Gravity.END);
+            evTopF.setPadding(dp(18), 0, dp(18), dp(2));
+            TextView evBtnF = shopBtn(iconIco("icon_flag.png", " ГОЛОСОВАНИЕ"), GOLD, 0xFF1B1226, v -> {
+                audio.play("click");
+                voteDialog();
+            });
+            evBtnF.setShadowLayer(14, 0, 0, 0x88FFC24B);
+            evTopF.addView(evBtnF);
+            scrFriends.addView(evTopF, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         friendsList = new LinearLayout(this);
@@ -2054,6 +2084,49 @@ public class MainActivity extends Activity {
             }
         }
 
+        shopList.addView(sectionLabel("СКИНЫ САМСЫ  ·  герой и питомец"));
+        {
+            String ownS2 = prefs.ownSSkins();
+            for (final String[] s : Game.SKINS) {
+                LinearLayout card = shopCard(s[1], "Окрас героя и питомца", dev || ownS2.contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " монет"));
+                View dot = new View(this);
+                GradientDrawable dd = new GradientDrawable();
+                dd.setShape(GradientDrawable.OVAL);
+                dd.setColor(android.graphics.Color.parseColor(s[2]));
+                dot.setBackground(dd);
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(34), dp(34));
+                dlp.rightMargin = dp(12);
+                card.addView(dot, 0, dlp);
+                boolean isOwned = dev || ownS2.contains(s[0]) || s[3].equals("0");
+                if (prefs.sskin().equals(s[0])) {
+                    card.addView(shopBtn("Выбран", 0x33FFFFFF, SUB, null));
+                } else if (isOwned) {
+                    card.addView(shopBtn("Выбрать", ACCENT, 0xFF1B1226, v -> {
+                        prefs.setSskin(s[0]);
+                        game.sskin = s[0];
+                        audio.play("click");
+                        toast("Скин надет: " + s[1]);
+                        refreshShop();
+                    }));
+                } else {
+                    card.addView(shopBtn("Купить", GOLD, 0xFF1B1226, v -> {
+                        if (prefs.coins() >= Integer.parseInt(s[3])) {
+                            prefs.setCoins(prefs.coins() - Integer.parseInt(s[3]));
+                            prefs.ownSSkin(s[0]);
+                            prefs.setSskin(s[0]);
+                            game.sskin = s[0];
+                            audio.play("coin");
+                            toast("Куплено: " + s[1]);
+                            refreshShop();
+                        } else {
+                            audio.play("hurt");
+                            toast("Не хватает монет (нужно " + s[3] + ", есть " + prefs.coins() + ")");
+                        }
+                    }));
+                }
+            }
+        }
+
         shopList.addView(sectionLabel("СКИНЫ ОРУЖИЯ"));
         for (final String[] s : Game.WSKINS) {
             LinearLayout card = shopCard(s[1], "Внешний вид оружия", dev || ownS.contains(s[0]) ? "Открыто" : (s[3].equals("0") ? "Бесплатно" : s[3] + " монет"));
@@ -2302,17 +2375,20 @@ public class MainActivity extends Activity {
                 btns.setOrientation(LinearLayout.HORIZONTAL);
                 LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
                 blp.rightMargin = dp(7);
-                TextView chatB = shopBtn(iconIco("icon_users.png", " Чат"), 0x2AFF7AD9, 0xFFFF7AD9, v -> {
+                TextView chatB = shopBtn(iconIco("icon_profile.png", " Чат"), 0x2AFF7AD9, 0xFFFF7AD9, v -> {
                     audio.play("click");
                     openChat(pid, nick0);
                 });
+                chatB.setMinHeight(dp(46));
                 btns.addView(chatB, blp);
                 TextView giftB = shopBtn(iconIco("icon_gift.png", " Подарок"), 0x2AFFC24B, 0xFFFFC24B, v -> sendGift(pid, nick));
+                giftB.setMinHeight(dp(46));
                 btns.addView(giftB, blp);
                 TextView open = shopBtn(iconIco("icon_players.png", " Профиль"), 0x2A6FB7FF, 0xFF9FC4FF, v -> {
                     audio.play("click");
                     openProfile(pid, nick, color);
                 });
+                open.setMinHeight(dp(46));
                 btns.addView(open, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 LinearLayout.LayoutParams btnsLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -3118,6 +3194,7 @@ public class MainActivity extends Activity {
         game.diffHpMult = prefs.diff() == 0 ? 0.75f : prefs.diff() == 2 ? 1.5f : 1f;
         game.diffCoinMult = prefs.diff() == 0 ? 0.5f : prefs.diff() == 2 ? 1.25f : 1f;
         game.hatId = menuHat;
+        game.sskin = prefs.sskin();
         JoystickView.sensMul = prefs.joySens() / 100f;
         startGame(game.mapId);
     }
@@ -5480,6 +5557,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.16.0", "V1.6.6.16.0-Build 59 «Отклик»: доделываем правки тестеров по разметке"},
+            {"1.6.6.16.0", "Кнопка «Голосование» — в правом верхнем углу меню и экрана «Игроки» (как на скрине)"},
+            {"1.6.6.16.0", "«Чат» — большая кнопка как «Подарок»/«Профиль», с иконкой-человеком"},
+            {"1.6.6.16.0", "Скины самсы: 6 окрасов героя и питомца в магазине, шляпа теперь и на питомце"},
             {"1.6.6.15.0", "V1.6.6.15.0-Build 58 «Ярмарка»: правки тестеров + живые ассеты"},
             {"1.6.6.15.0", "Голосование — теперь ивент-карточка в главном меню + «Что нового» со списком всех изменений"},
             {"1.6.6.15.0", "Настоящая музыка и звуки: CC0-треки композиторов вместо синтеза (Kenney, Juhani Junkala и др.)"},
@@ -5910,6 +5991,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.16")) return "«Отклик»";
         if (v.startsWith("1.6.6.15")) return "«Ярмарка»";
         if (v.startsWith("1.6.6.14")) return "«Калфак»";
         if (v.startsWith("1.6.6.13")) return "«Хачапури»";

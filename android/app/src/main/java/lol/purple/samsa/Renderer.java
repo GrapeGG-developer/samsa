@@ -343,7 +343,9 @@ public class Renderer implements GLSurfaceView.Renderer {
             if (game.running && !game.dead && !cleanHud3D) {
                 float phx = game.petX, phz = game.petZ;
                 float bob2 = Math.abs((float) Math.sin(System.currentTimeMillis() * 0.0042)) * 0.22f;
-                drawMesh(vaoSphere, sphereN, vp, trs(phx, 0.62f + bob2, phz, 0, 0.52f), 1f, 0.82f, 0.3f, 0.35f, 0, 0, ex, ey, ez);
+                float[] stk = Game.sskinTint(game.sskin);
+                drawMesh(vaoSphere, sphereN, vp, trs(phx, 0.62f + bob2, phz, 0, 0.52f), stk[0], stk[1] * 0.82f, stk[2] * 0.3f, 0.35f, 0, 0, ex, ey, ez);
+                drawHatAt(vp, ex, ey, ez, phx, phz, 1.16f + bob2, 0.5f);
                 float edx = ex - phx, edz = ez - phz;
                 float edl = (float) Math.sqrt(edx * edx + edz * edz) + 0.001f;
                 edx /= edl; edz /= edl;
@@ -753,23 +755,27 @@ public class Renderer implements GLSurfaceView.Renderer {
     void drawHat(float[] vp, float ex, float ey, float ez) {
         if (game.hatId <= 0) return;
         float bob = (float) Math.abs(Math.sin(game.bobPhase)) * 0.06f;
-        float hy = 2.74f + bob;
+        drawHatAt(vp, ex, ey, ez, game.px, game.pz, 2.74f + bob, 1f);
+    }
+
+    void drawHatAt(float[] vp, float ex, float ey, float ez, float px, float pz, float hy, float s) {
+        if (game.hatId <= 0) return;
         float ang = game.aimAngle;
         if (game.hatId == 1) {
             // тюбетейка: маленькая с яркой вышивкой
-            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy, game.pz, 0, ang, 0.42f, 0.13f, 0.42f), 0.72f, 0.16f, 0.2f, 0.12f, 0, 0, ex, ey, ez);
-            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.15f, game.pz, 0, ang, 0.44f, 0.03f, 0.44f), 1f, 0.85f, 0.3f, 0.25f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.22f, game.pz, 0, 0.07f), 1f, 0.9f, 0.35f, 0.5f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(px, hy, pz, 0, ang, 0.42f * s, 0.13f * s, 0.42f * s), 0.72f, 0.16f, 0.2f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(px, hy + 0.15f * s, pz, 0, ang, 0.44f * s, 0.03f * s, 0.44f * s), 1f, 0.85f, 0.3f, 0.25f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(px, hy + 0.22f * s, pz, 0, 0.07f * s), 1f, 0.9f, 0.35f, 0.5f, 0, 0, ex, ey, ez);
         } else if (game.hatId == 2) {
             // каляпуш: высокий белый колпак с алым поясом
-            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.22f, game.pz, 0, ang, 0.33f, 0.32f, 0.33f), 0.95f, 0.94f, 0.88f, 0.12f, 0, 0, ex, ey, ez);
-            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.02f, game.pz, 0, ang, 0.37f, 0.055f, 0.37f), 0.72f, 0.12f, 0.16f, 0.18f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.56f, game.pz, 0, 0.09f), 0.72f, 0.12f, 0.16f, 0.3f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(px, hy + 0.22f * s, pz, 0, ang, 0.33f * s, 0.32f * s, 0.33f * s), 0.95f, 0.94f, 0.88f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(px, hy + 0.02f * s, pz, 0, ang, 0.37f * s, 0.055f * s, 0.37f * s), 0.72f, 0.12f, 0.16f, 0.18f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(px, hy + 0.56f * s, pz, 0, 0.09f * s), 0.72f, 0.12f, 0.16f, 0.3f, 0, 0, ex, ey, ez);
         } else {
             // калфак: бархатный с меховой оторочкой и камнем
-            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.13f, game.pz, 0, ang, 0.4f, 0.18f, 0.4f), 0.42f, 0.1f, 0.5f, 0.12f, 0, 0, ex, ey, ez);
-            drawMesh(vaoCyl, cylN, vp, compose(game.px, hy + 0.01f, game.pz, 0, ang, 0.52f, 0.055f, 0.52f), 0.96f, 0.95f, 0.92f, 0.2f, 0, 0, ex, ey, ez);
-            drawMesh(vaoSphere, sphereN, vp, trs(game.px, hy + 0.34f, game.pz, 0, 0.1f), 0.2f, 0.75f, 0.95f, 0.5f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(px, hy + 0.13f * s, pz, 0, ang, 0.4f * s, 0.18f * s, 0.4f * s), 0.42f, 0.1f, 0.5f, 0.12f, 0, 0, ex, ey, ez);
+            drawMesh(vaoCyl, cylN, vp, compose(px, hy + 0.01f * s, pz, 0, ang, 0.52f * s, 0.055f * s, 0.52f * s), 0.96f, 0.95f, 0.92f, 0.2f, 0, 0, ex, ey, ez);
+            drawMesh(vaoSphere, sphereN, vp, trs(px, hy + 0.34f * s, pz, 0, 0.1f * s), 0.2f, 0.75f, 0.95f, 0.5f, 0, 0, ex, ey, ez);
         }
     }
 
@@ -787,7 +793,8 @@ public class Renderer implements GLSurfaceView.Renderer {
         if (mageParts != null) {
             // готовая 3D-модель волшебника (KayKit Mage, CC0), цельная, не рассыпается
             float[] m = compose(game.px, 0.42f + bob, game.pz, walk * 0.18f + sway, ang, 2.55f, 2.55f, 2.55f);
-            drawParts(mageParts, vp, m, 1f, 1f, 1f, 0.05f, ex, ey, ez);
+            float[] stk = Game.sskinTint(game.sskin);
+            drawParts(mageParts, vp, m, stk[0], stk[1], stk[2], 0.05f, ex, ey, ez);
         } else {
             // запасной вид, если модель не загрузилась
             float hy = 1.3f + bob;
