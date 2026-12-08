@@ -386,10 +386,39 @@ public class Net {
         try {
             execute("CREATE TABLE IF NOT EXISTS ops (key TEXT PRIMARY KEY, value TEXT)");
             org.json.JSONArray rows = query("SELECT value FROM ops WHERE key = ?", key);
+            if (rows.length() > 0) return rows.getJSONObject(0).optString("value", "");
+        } catch (Exception ignored) {}
+        try {
+            org.json.JSONArray rows = query("SELECT value FROM config WHERE keyy = ?", key);
             return rows.length() > 0 ? rows.getJSONObject(0).optString("value", "") : "";
         } catch (Exception e) {
             return "";
         }
+    }
+
+    // ===== Промо-коды =====
+    public static void ensurePromo() throws Exception {
+        execute("CREATE TABLE IF NOT EXISTS promo (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT, coins INTEGER, uses INTEGER, used INTEGER)");
+    }
+
+    public static org.json.JSONArray listPromos() throws Exception {
+        ensurePromo();
+        return query("SELECT id, code, coins, uses, used FROM promo ORDER BY id DESC LIMIT 20");
+    }
+
+    public static String redeemPromo(String code) throws Exception {
+        ensurePromo();
+        org.json.JSONArray rows = query("SELECT id, coins, uses, used FROM promo WHERE code = ?", code);
+        if (rows.length() == 0) return "err:нет такого кода";
+        org.json.JSONObject o = rows.getJSONObject(0);
+        long id = Long.parseLong(o.optString("id", "0"));
+        int uses = Integer.parseInt(o.optString("uses", "1"));
+        int used = Integer.parseInt(o.optString("used", "0"));
+        if (used >= uses) return "err:код уже использован";
+        execute("UPDATE promo SET used = used + 1 WHERE id = ?", id);
+        int coins = Integer.parseInt(o.optString("coins", "0"));
+        execute("UPDATE players SET coins = CAST(coins AS INTEGER) + ? WHERE id = ?", coins, myId);
+        return "ok:" + coins;
     }
 
     public static void setOp(String key, String value) throws Exception {

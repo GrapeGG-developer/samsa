@@ -1961,6 +1961,10 @@ public class MainActivity extends Activity {
             audio.play("click");
             showWhatsNew();
         }));
+        c.addView(actionRow(iconIco("icon_gift.png", "Активировать промо-код"), v -> {
+            audio.play("click");
+            promoRedeemDialog();
+        }));
         c.addView(actionRow(iconIco("icon_mic.png", "Фидбек разработчикам"), v -> {
             audio.play("click");
             feedbackComposeDialog();
@@ -2698,6 +2702,15 @@ public class MainActivity extends Activity {
             final String m = msg;
             new Thread(() -> {
                 try {
+                    boolean muted = false;
+                    try {
+                        org.json.JSONArray mq = Net.query("SELECT muted FROM players WHERE id = ?", Net.myId);
+                        muted = mq.length() > 0 && mq.getJSONObject(0).optString("muted", "0").equals("1");
+                    } catch (Exception ignored) {}
+                    if (muted) {
+                        runOnUiThread(() -> toast("  Чат ограничен администратором"));
+                        return;
+                    }
                     Net.execute("INSERT INTO messages (from_id, to_id, text, ts) VALUES (?, ?, ?, ?)",
                             Net.myId, fpid, m, System.currentTimeMillis());
                 } catch (Exception ignored) {}
@@ -3521,6 +3534,326 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    // ===== КОНТРОЛЬ 3000: SQL-консоль =====
+    void adminSqlDialog() {
+        LinearLayout body = dialogBody("⚡ SQL-консоль", "ПОЛНЫЙ контроль базы. Осторожно!");
+        final EditText sql = new EditText(this);
+        sql.setHint("SELECT * FROM players LIMIT 20…");
+        sql.setTextColor(TXT);
+        sql.setHintTextColor(0x55FFFFFF);
+        sql.setTextSize(12);
+        sql.setMinLines(3);
+        sql.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        body.addView(sql);
+        final TextView out = tx("Результат появится здесь", 11f, SUB, false);
+        body.addView(out);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(menuBtnSm("SELECT", 0x2A6FB7FF, 0xFF9FC4FF, v -> {
+            audio.play("click");
+            final String q = sql.getText().toString().trim();
+            if (q.isEmpty()) return;
+            new Thread(() -> {
+                try {
+                    org.json.JSONArray rows = Net.query(q);
+                    StringBuilder sb = new StringBuilder();
+                    int max = Math.min(rows.length(), 20);
+                    for (int i = 0; i < max; i++) sb.append(rows.getJSONObject(i).toString()).append("\n");
+                    if (rows.length() == 0) sb.append("(пусто)");
+                    else sb.append("… строк: ").append(rows.length());
+                    final String o = sb.toString();
+                    runOnUiThread(() -> out.setText(o));
+                } catch (Exception e) {
+                    runOnUiThread(() -> out.setText("Ошибка: " + e.getMessage()));
+                }
+            }).start();
+        }));
+        row.addView(menuBtnSm("ИЗМЕНИТЬ", 0x33FF6B7A, 0xFFFF8C8C, v -> {
+            audio.play("click");
+            final String q = sql.getText().toString().trim();
+            if (q.isEmpty()) return;
+            LinearLayout cf = dialogBody("⚠ Подтверждение", "Выполнить изменение в БД?");
+            cf.addView(tx(q, 11f, SUB, false));
+            cf.addView(menuBtn("  ДА, ВЫПОЛНИТЬ", 0x33FF6B7A, 0xFFFF8C8C, v2 -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try {
+                        long r = Net.execute(q);
+                        Net.adminLog("SQL: " + (q.length() > 60 ? q.substring(0, 60) + "…" : q));
+                        runOnUiThread(() -> out.setText("Готово, строк затронуто: " + r));
+                    } catch (Exception e) {
+                        runOnUiThread(() -> out.setText("Ошибка: " + e.getMessage()));
+                    }
+                }).start();
+            }));
+            showDlgFrom(cf);
+        }));
+        body.addView(row);
+        showDlgFrom(body);
+    }
+
+    // ===== КОНТРОЛЬ 3000: промо-коды =====
+    void adminPromoDialog() {
+        toast("Загружаю промо-коды…");
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.listPromos();
+                runOnUiThread(() -> {
+                    LinearLayout body = dialogBody("✨ Промо-коды", "Игроки вводят их в Настройках");
+                    body.addView(menuBtn("  Новый промо-код", GOLD, 0xFF1B1226, v -> {
+                        audio.play("click");
+                        adminPromoCreateDialog();
+                    }));
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            final org.json.JSONObject o = rows.getJSONObject(i);
+                            final long pid = Long.parseLong(o.optString("id", "0"));
+                            body.addView(tx(o.optString("code", "?") + "  ·  +" + o.optString("coins", "0")
+                                    + " Самса  ·  " + o.optString("used", "0") + "/" + o.optString("uses", "1"), 12f, TXT, false));
+                            body.addView(menuBtnSm("Удалить", 0x22FF6B7A, 0xFFFF8C8C, v2 -> {
+                                audio.play("click");
+                                new Thread(() -> {
+                                    try {
+                                        Net.execute("DELETE FROM promo WHERE id = ?", pid);
+                                        Net.adminLog("promo delete " + pid);
+                                    } catch (Exception ignored) {}
+                                }).start();
+                                toast("Удалён");
+                            }));
+                        } catch (Exception ignored) {}
+                    }
+                    showDlgFrom(body);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Ошибка"));
+            }
+        }).start();
+    }
+
+    void adminPromoCreateDialog() {
+        LinearLayout body = dialogBody("✨ Новый промо-код", "Код, награда и число использований");
+        final EditText code = new EditText(this);
+        code.setHint("код (например SAMSA2026)");
+        code.setTextColor(TXT);
+        code.setSingleLine(true);
+        code.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        final EditText coins = new EditText(this);
+        coins.setHint("монет (например 500)");
+        coins.setTextColor(TXT);
+        coins.setSingleLine(true);
+        coins.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        coins.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        final EditText uses = new EditText(this);
+        uses.setHint("число использований (например 100)");
+        uses.setTextColor(TXT);
+        uses.setSingleLine(true);
+        uses.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        uses.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        body.addView(code); body.addView(coins); body.addView(uses);
+        body.addView(menuBtn("  Создать", GOLD, 0xFF1B1226, v -> {
+            audio.play("click");
+            final String c = code.getText().toString().trim().toUpperCase();
+            final String cn = coins.getText().toString().trim();
+            final String us = uses.getText().toString().trim();
+            if (c.isEmpty() || cn.isEmpty()) { toast("Заполни код и монеты"); return; }
+            new Thread(() -> {
+                try {
+                    Net.ensurePromo();
+                    Net.execute("INSERT INTO promo (code, coins, uses, used) VALUES (?, ?, ?, 0)",
+                            c, Integer.parseInt(cn), us.isEmpty() ? 100 : Integer.parseInt(us));
+                    Net.adminLog("promo create " + c);
+                } catch (Exception ignored) {}
+            }).start();
+            toast("Промо-код создан: " + c);
+        }));
+        showDlgFrom(body);
+    }
+
+    void promoRedeemDialog() {
+        LinearLayout body = dialogBody("✨ Промо-код", "Введи код и получи награду");
+        final EditText code = new EditText(this);
+        code.setHint("код…");
+        code.setTextColor(TXT);
+        code.setSingleLine(true);
+        code.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        body.addView(code);
+        body.addView(menuBtn("  Активировать", GOLD, 0xFF1B1226, v -> {
+            audio.play("click");
+            final String c = code.getText().toString().trim().toUpperCase();
+            if (c.isEmpty()) return;
+            new Thread(() -> {
+                try {
+                    final String res = Net.redeemPromo(c);
+                    runOnUiThread(() -> {
+                        if (res.startsWith("ok:")) {
+                            audio.play("level");
+                            toast("  Промо-код активирован: +" + res.substring(3) + " Самса!");
+                            refreshCoinsLabels();
+                        } else {
+                            audio.play("hurt");
+                            toast(res.substring(4));
+                        }
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> toast("Нет соединения"));
+                }
+            }).start();
+        }));
+        showDlgFrom(body);
+    }
+
+    // ===== КОНТРОЛЬ 3000: масс-подарок =====
+    void adminMassGiftDialog() {
+        LinearLayout body = dialogBody("⭐ Масс-подарок", "Каждому игроку добавится монет");
+        final EditText amt = new EditText(this);
+        amt.setHint("сколько монет (например 500)");
+        amt.setTextColor(TXT);
+        amt.setSingleLine(true);
+        amt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        amt.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        body.addView(amt);
+        body.addView(menuBtn("  ВСЕМ игрокам!", GOLD, 0xFF1B1226, v -> {
+            audio.play("click");
+            final String a = amt.getText().toString().trim();
+            if (a.isEmpty()) return;
+            LinearLayout cf = dialogBody("⚠ Подтверждение", "Начислить +" + a + " Самса ВСЕМ игрокам?");
+            cf.addView(menuBtn("  ДА, ВСЕМ", GOLD, 0xFF1B1226, v2 -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try {
+                        Net.execute("UPDATE players SET coins = CAST(coins AS INTEGER) + ?", Integer.parseInt(a));
+                        Net.adminLog("mass gift +" + a);
+                    } catch (Exception ignored) {}
+                }).start();
+                toast("  Подарок отправлен всем!");
+            }));
+            showDlgFrom(cf);
+        }));
+        showDlgFrom(body);
+    }
+
+    // ===== КОНТРОЛЬ 3000: чат-лог =====
+    void adminChatLogDialog() {
+        toast("Загружаю чат…");
+        new Thread(() -> {
+            try {
+                final org.json.JSONArray rows = Net.query(
+                        "SELECT m.id, m.text, p.nickname FROM messages m LEFT JOIN players p ON p.id = m.from_id ORDER BY m.id DESC LIMIT 30");
+                runOnUiThread(() -> {
+                    LinearLayout body = dialogBody("✉ Чат-лог", "Последние 30 сообщений игроков");
+                    if (rows.length() == 0) body.addView(tx("Сообщений нет", 12f, SUB, false));
+                    for (int i = 0; i < rows.length(); i++) {
+                        try {
+                            final org.json.JSONObject o = rows.getJSONObject(i);
+                            final long mid = Long.parseLong(o.optString("id", "0"));
+                            body.addView(tx(o.optString("nickname", "?") + ": " + o.optString("text", ""), 11.5f, TXT, false));
+                            body.addView(menuBtnSm("Удалить сообщение", 0x22FF6B7A, 0xFFFF8C8C, v2 -> {
+                                audio.play("click");
+                                new Thread(() -> {
+                                    try {
+                                        Net.execute("DELETE FROM messages WHERE id = ?", mid);
+                                        Net.adminLog("msg delete " + mid);
+                                    } catch (Exception ignored) {}
+                                }).start();
+                                toast("Удалено");
+                            }));
+                        } catch (Exception ignored) {}
+                    }
+                    showDlgFrom(body);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Ошибка"));
+            }
+        }).start();
+    }
+
+    // ===== КОНТРОЛЬ 3000: форс-обновление =====
+    void adminForceUpdateDialog() {
+        LinearLayout body = dialogBody("⛔ Форс-обновление", "Игроки со старой версией увидят требование обновиться");
+        body.addView(tx("Текущая версия: " + versionName(), 12f, SUB, false));
+        body.addView(menuBtn("⚠ Форс: обновись до " + versionName(), 0x33FF6B7A, 0xFFFF8C8C, v -> {
+            audio.play("click");
+            new Thread(() -> {
+                try { Net.setOp("force_update", versionName()); Net.adminLog("force_update=" + versionName()); } catch (Exception ignored) {}
+            }).start();
+            toast("Форс-обновление включено");
+        }));
+        final EditText ver = new EditText(this);
+        ver.setHint("другая версия (например 1.6.6.17.0)");
+        ver.setTextColor(TXT);
+        ver.setSingleLine(true);
+        ver.setBackground(pillTex(0x14FFFFFF, 0x2EFFFFFF));
+        body.addView(ver);
+        body.addView(menuBtn("Форс до введённой версии", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            final String vv = ver.getText().toString().trim();
+            if (vv.isEmpty()) return;
+            new Thread(() -> {
+                try { Net.setOp("force_update", vv); Net.adminLog("force_update=" + vv); } catch (Exception ignored) {}
+            }).start();
+            toast("Форс до " + vv);
+        }));
+        body.addView(menuBtn("✔ Снять форс-обновление", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            new Thread(() -> {
+                try { Net.setOp("force_update", ""); Net.adminLog("force_update off"); } catch (Exception ignored) {}
+            }).start();
+            toast("Форс снят");
+        }));
+        showDlgFrom(body);
+    }
+
+    // ===== КОНТРОЛЬ 3000: топ игроков =====
+    void adminTopDialog() {
+        toast("Считаю…");
+        new Thread(() -> {
+            try {
+                org.json.JSONArray byWaves = Net.query("SELECT nickname, waves, kills FROM players ORDER BY CAST(waves AS INTEGER) DESC LIMIT 5");
+                org.json.JSONArray byKills = Net.query("SELECT nickname, waves, kills FROM players ORDER BY CAST(kills AS INTEGER) DESC LIMIT 5");
+                StringBuilder sb = new StringBuilder();
+                sb.append("  ПО ВОЛНАМ:\n");
+                for (int i = 0; i < byWaves.length(); i++) {
+                    org.json.JSONObject o = byWaves.getJSONObject(i);
+                    sb.append(i + 1).append(". ").append(o.optString("nickname", "?"))
+                      .append(" — волн: ").append(o.optString("waves", "0")).append("\n");
+                }
+                sb.append("\n  ПО УБИЙСТВАМ:\n");
+                for (int i = 0; i < byKills.length(); i++) {
+                    org.json.JSONObject o = byKills.getJSONObject(i);
+                    sb.append(i + 1).append(". ").append(o.optString("nickname", "?"))
+                      .append(" — убийств: ").append(o.optString("kills", "0")).append("\n");
+                }
+                final String out = sb.toString();
+                runOnUiThread(() -> {
+                    LinearLayout body = dialogBody("  Топ игроков", "Расширенная статистика");
+                    body.addView(tx(out, 12.5f, TXT, false));
+                    showDlgFrom(body);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Ошибка"));
+            }
+        }).start();
+    }
+
+    // ===== КОНТРОЛЬ 3000: очистка =====
+    void adminCleanupDialog() {
+        LinearLayout body = dialogBody("♻ Очистка старых данных", "Удалит старые сообщения, рассылки и журнал (30+ дней)");
+        body.addView(menuBtn("  ОЧИСТИТЬ", 0x33FF6B7A, 0xFFFF8C8C, v -> {
+            audio.play("click");
+            new Thread(() -> {
+                try {
+                    long lim = System.currentTimeMillis() - 30L * 24 * 3600 * 1000;
+                    try { Net.execute("DELETE FROM messages WHERE ts < ?", lim); } catch (Exception ignored) {}
+                    try { Net.execute("DELETE FROM broadcasts WHERE ts < ?", lim); } catch (Exception ignored) {}
+                    try { Net.execute("DELETE FROM admin_log WHERE ts < ?", lim); } catch (Exception ignored) {}
+                    Net.adminLog("cleanup 30d");
+                } catch (Exception ignored) {}
+            }).start();
+            toast("Старые данные удалены");
+        }));
+        showDlgFrom(body);
+    }
+
     void showDlgFrom(LinearLayout body) {
         final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
         d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
@@ -3566,12 +3899,18 @@ public class MainActivity extends Activity {
                 String cm = Net.getOp("coin_mult");
                 String ch = Net.getOp("chaos");
                 String mt = Net.getOp("maintenance");
+                String fu = Net.getOp("force_update");
                 Game.eventCoinMult = cm.isEmpty() ? 1f : Math.max(1f, Float.parseFloat(cm));
                 Game.eventChaos = "1".equals(ch);
                 final String ftext = text;
+                final String ffu = fu;
                 runOnUiThread(() -> {
                     if (eventTxt != null && !ftext.isEmpty()) eventTxt.setText(ftext);
                     if ("1".equals(mt)) toast("  Техработы: возможны перебои");
+                    if (!ffu.isEmpty() && versionName().compareTo(ffu) < 0) {
+                        updatePill.setVisibility(View.VISIBLE);
+                        updatePill.setText("⚠ Обновись до " + ffu + " обязательно!");
+                    }
                 });
             } catch (Exception ignored) {}
         }).start();
@@ -5123,6 +5462,34 @@ public class MainActivity extends Activity {
             audio.play("click");
             adminLogDialog();
         }));
+        glob.addView(menuBtn("\u26A1 SQL-\u043A\u043E\u043D\u0441\u043E\u043B\u044C (\u043F\u043E\u043B\u043D\u044B\u0439 \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u044C \u0431\u0430\u0437\u044B)", 0x22FFD9D9, 0xFFFF8C8C, v -> {
+            audio.play("click");
+            adminSqlDialog();
+        }));
+        glob.addView(menuBtn("\u2728 \u041F\u0440\u043E\u043C\u043E-\u043A\u043E\u0434\u044B (\u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0438 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C)", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminPromoDialog();
+        }));
+        glob.addView(menuBtn("\u2B50 \u041C\u0430\u0441\u0441-\u043F\u043E\u0434\u0430\u0440\u043E\u043A \u0412\u0421\u0415\u041C \u0438\u0433\u0440\u043E\u043A\u0430\u043C", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminMassGiftDialog();
+        }));
+        glob.addView(menuBtn("\u2709 \u0427\u0430\u0442-\u043B\u043E\u0433 (\u0432\u0441\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0438\u0433\u0440\u043E\u043A\u043E\u0432)", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminChatLogDialog();
+        }));
+        glob.addView(menuBtn("\u26D4 \u0424\u043E\u0440\u0441-\u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 (\u0437\u0430\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C\u0441\u044F)", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminForceUpdateDialog();
+        }));
+        glob.addView(menuBtn("\u2651 \u0422\u043E\u043F \u0438\u0433\u0440\u043E\u043A\u043E\u0432 (\u0432\u043E\u043B\u043D\u044B, \u0443\u0431\u0438\u0439\u0441\u0442\u0432\u0430)", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminTopDialog();
+        }));
+        glob.addView(menuBtn("\u267B \u041E\u0447\u0438\u0441\u0442\u043A\u0430 \u0441\u0442\u0430\u0440\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445 (30 \u0434\u043D\u0435\u0439)", 0x22FFFFFF, TXT, v -> {
+            audio.play("click");
+            adminCleanupDialog();
+        }));
         LinearLayout.LayoutParams glp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         glp2.leftMargin = dp(18); glp2.rightMargin = dp(18); glp2.topMargin = dp(8);
@@ -5311,6 +5678,40 @@ public class MainActivity extends Activity {
                     try { Net.execute("UPDATE players SET coins = CAST(coins AS INTEGER) + " + gift + " WHERE id = ?", pid); Net.adminLog("surprise " + gift + " to " + pid); } catch (Exception ignored) {}
                 }).start();
                 toast(nick + ": сюрприз +" + gift + " Самса");
+            }));
+            body.addView(menuBtn("\u26D4 \u0411\u0430\u043D \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430", 0x33FF6B7A, 0xFFFF6B7A, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try {
+                        Net.execute("UPDATE players SET blocked = 1 WHERE id = ?", pid);
+                        Net.adminLog("BAN " + pid);
+                    } catch (Exception ignored) {}
+                }).start();
+                toast(nick + ": забанен");
+            }));
+            body.addView(menuBtn("  Мут чата", 0x22FFFFFF, TXT, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try {
+                        Net.execute("ALTER TABLE players ADD COLUMN muted INTEGER DEFAULT 0");
+                    } catch (Exception ignored) {}
+                    try {
+                        Net.execute("UPDATE players SET muted = 1 WHERE id = ?", pid);
+                        Net.adminLog("MUTE " + pid);
+                    } catch (Exception ignored) {}
+                }).start();
+                toast(nick + ": чат ограничен");
+            }));
+            body.addView(menuBtn("  Снять все ограничения", 0x22FFFFFF, TXT, v -> {
+                audio.play("click");
+                new Thread(() -> {
+                    try {
+                        Net.execute("UPDATE players SET blocked = 0 WHERE id = ?", pid);
+                        try { Net.execute("UPDATE players SET muted = 0 WHERE id = ?", pid); } catch (Exception ignored) {}
+                        Net.adminLog("UNBAN " + pid);
+                    } catch (Exception ignored) {}
+                }).start();
+                toast(nick + ": ограничения сняты");
             }));
             body.addView(menuBtn("Закрыть", 0x22FFFFFF, SUB, v -> audio.play("click")));
             final AlertDialog d = new AlertDialog.Builder(this).setView(scrollWrap(body)).create();
@@ -5557,6 +5958,10 @@ public class MainActivity extends Activity {
     }
 
     static final String[][] CHANGES = {
+            {"1.6.6.17.0", "V1.6.6.17.0-Build 60 «Скипетр»: СУПЕРУЛЬТРА МЕГА КОНТРОЛЬ 3000"},
+            {"1.6.6.17.0", "Админка: SQL-консоль, промо-коды, масс-подарок всем, чат-лог, бан/мут, форс-обновление, топ, очистка"},
+            {"1.6.6.17.0", "Промо-коды: вводи в Настройках и получай монеты!"},
+            {"1.6.6.17.0", "Форс-обновление: игроки со старой версией увидят требование обновиться"},
             {"1.6.6.16.0", "V1.6.6.16.0-Build 59 «Отклик»: доделываем правки тестеров по разметке"},
             {"1.6.6.16.0", "Кнопка «Голосование» — в правом верхнем углу меню и экрана «Игроки» (как на скрине)"},
             {"1.6.6.16.0", "«Чат» — большая кнопка как «Подарок»/«Профиль», с иконкой-человеком"},
@@ -5991,6 +6396,7 @@ public class MainActivity extends Activity {
 
     String codename() {
         String v = versionName();
+        if (v.startsWith("1.6.6.17")) return "«Скипетр»";
         if (v.startsWith("1.6.6.16")) return "«Отклик»";
         if (v.startsWith("1.6.6.15")) return "«Ярмарка»";
         if (v.startsWith("1.6.6.14")) return "«Калфак»";
